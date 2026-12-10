@@ -24,7 +24,7 @@ const LABEL_GAP: f32 = 6.0;
 /// Boolean toggle with a checkmark glyph and an optional text label.
 ///
 /// Clicking anywhere in the widget bounds inverts `checked`.
-/// `on_toggle` fires after the state change with the new value.
+/// `on_toggled` fires after the state change with the new value.
 pub struct Checkbox {
     /// Current checked state.
     pub(crate) checked: Value<bool>,
@@ -52,7 +52,7 @@ impl Checkbox {
     }
 
     /// Callback fired with the new `bool` value after every toggle.
-    pub fn on_toggle(mut self, f: impl Fn(bool) + 'static) -> Self {
+    pub fn on_toggled(mut self, f: impl Fn(bool) + 'static) -> Self {
         self.on_toggle = Some(Box::new(f));
         self
     }

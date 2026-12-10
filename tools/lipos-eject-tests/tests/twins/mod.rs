@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Every `.lps` fixture has a hand-written Rust twin built from the public
+//! widget API. Both are run side by side through the same input; they must
+//! draw the same pixels and hold the same state after each step.
+
+mod widgets_twin;
+
+use lipos::prelude::widget::*;
+use lipos::testing::Harness;
+
+use super::{counter, widgets};
+
+/// One input step, delivered to both trees.
+enum Step {
+    Click(f32, f32),
+    Type(&'static str),
+    Press(KeyCode),
+}
+
+/// Clicks down two columns of the window, then types into whatever took focus.
+fn sweep(width: f32, height: f32) -> Vec<Step> {
+    let mut steps = Vec::new();
+    let mut y = 4.0;
+    while y < height {
+        steps.push(Step::Click(20.0, y));
+        steps.push(Step::Click(width / 2.0, y));
+        y += 9.0;
+    }
+    steps.push(Step::Type("ok"));
+    steps.push(Step::Press(KeyCode::Enter));
+    steps
+}
+
+/// Runs `ejected` and `twin` through `steps`, comparing frames and the state
+/// `ejected_state`/`twin_state` read after the build and after every step.
+fn assert_twins<S: PartialEq + core::fmt::Debug>(
+    size: (u32, u32),
+    (ejected, ejected_state): (Box<dyn Node>, impl Fn() -> S),
+    (twin, twin_state): (Box<dyn Node>, impl Fn() -> S),
+    steps: &[Step],
+) {
+    let mut a = Harness::new(ejected, size);
+    let mut b = Harness::new(twin, size);
+    let check = |a: &mut Harness, b: &mut Harness, when: &str| {
+        assert_eq!(ejected_state(), twin_state(), "state {when}");
+        assert!(a.frame() == b.frame(), "frames differ {when}");
+    };
+    check(&mut a, &mut b, "after the build");
+    for (i, step) in steps.iter().enumerate() {
+        for ui in [&mut a, &mut b] {
+            match *step {
+                Step::Click(x, y) => ui.click(x, y),
+                Step::Type(text) => ui.type_text(text),
+                Step::Press(key) => ui.press(key),
+            }
+        }
+        check(&mut a, &mut b, &format!("after step {i}"));
+    }
+}
+
+fn counter_twin() -> (impl IntoNode, Signal<i32>) {
+    let count = Signal::new(0);
+    let c = count.clone();
+    let root = lipos::column![
+        Text::new(count.map(|n| format!("Count: {n}"))).color(Color::rgb(255, 255, 255)),
+        Button::new("Increment").on_clicked(move || c.update(|n| *n += 1)),
+    ]
+    .padding(16.0)
+    .gap(8.0);
+    (root, count)
+}
+
+#[test]
+fn counter_matches_its_rust_twin() {
+    let ejected = counter::Counter::new();
+    let ejected_count = ejected.count.clone();
+    let (twin, twin_count) = counter_twin();
+    assert_twins(
+        (160, 120),
+        (ejected.into_node(), || *ejected_count.get()),
+        (twin.into_node(), || *twin_count.get()),
+        &sweep(160.0, 120.0),
+    );
+    // Clicks on the button changed the count, so the sweep reached it.
+    assert!(*twin_count.get() > 0);
+}
+
+#[test]
+fn widgets_match_their_rust_twin() {
+    let ejected = widgets::Widgets::new();
+    let e = (
+        ejected.level.clone(),
+        ejected.enabled.clone(),
+        ejected.name.clone(),
+        ejected.taps.clone(),
+        ejected.size.clone(),
+    );
+    let (twin, t) = widgets_twin::build();
+    let state = |(level, enabled, name, taps, size): &widgets_twin::State| {
+        (
+            *level.get(),
+            *enabled.get(),
+            name.get().clone(),
+            *taps.get(),
+            size.get().clone(),
+        )
+    };
+    assert_twins(
+        (320, 960),
+        (ejected.into_node(), || state(&e)),
+        (twin.into_node(), || state(&t)),
+        &sweep(320.0, 960.0),
+    );
+    // The sweep reached the widgets: some state moved off its defaults.
+    assert_ne!(
+        state(&t),
+        (0.5, true, String::from("Lipos"), 0, String::from("Medium"))
+    );
+}

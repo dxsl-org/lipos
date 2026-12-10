@@ -2,10 +2,12 @@
 
 **Version**: 1 (generated-code ABI `ABI_V1`)
 **Status**: Normative for `lipos-compiler` 0.3
-**Last Updated**: 2026-12-10
+**Last Updated**: 2026-12-11
 
-`.lps` declares Lipos components. `lipos-compiler` turns a `.lps` source into
-Rust builder code. The code reaches a crate in one of three ways:
+`.lps` declares Lipos components. It is the second way to write Lipos' one
+widget API; the first is Rust. `lipos-compiler` turns a `.lps` source into the
+Rust a person would write with that API. The code reaches a crate in one of
+three ways:
 
 - `lipos-build` from `build.rs`;
 - the `lps!` macro;
@@ -136,7 +138,7 @@ A binding may hold a `rust { }` block or read properties, but not both. Inside a
 
 ## 6. Widgets
 
-One table in the compiler defines every widget: its builder, its properties and its handlers. Unknown names give an error, with the current name when a familiar one is used (for example, `VBox` suggests `Column`).
+One table in the compiler defines every widget: its Rust constructor, its properties and its handlers. Unknown names give an error, with the current name when a familiar one is used (for example, `VBox` suggests `Column`).
 
 ### 6.1 Property kinds
 
@@ -196,6 +198,16 @@ Statements run in order:
 
 Only properties can be assigned. A value that reads a signal is computed before the write.
 
+### 6.4 Names
+
+`.lps` and Rust use one vocabulary, so code reads the same written either way:
+
+- **Element = type.** A widget element is built by the Rust type of the same name (`Button { }` is `Button::new(..)`). The exceptions are the stacks, `Column`/`Row` (`column!`/`row!`, a `FlexBox` that hugs its content), and `FlexRow`/`FlexColumn` (`FlexBox::row()`/`FlexBox::column()`).
+- **Handler `x` = method `on_x`.** `clicked` is `.on_clicked(..)`, `toggled` is `.on_toggled(..)`.
+- **Property = method of the same name**, or a constructor argument for the values a widget needs (`Text`'s `text`, `Slider`'s `value`). The exceptions are `Drawing.event` (`.on_event`) and `ListView.selection` (`.selected`).
+
+A test in the compiler checks the widget table against these rules.
+
 ## 7. Generated code (ABI v1)
 
 - **Module.** Each component is a module `__lps_<Name>`, with the struct re-exported into the including scope. The struct's tree is held in a private field `__lps_root`.
@@ -204,6 +216,9 @@ Only properties can be assigned. A value that reads a signal is computed before 
 - **Lints.** The modules allow `non_snake_case`, `unused_*`, `dead_code` and `clippy::all`.
 - **Requirements on the including crate.** It needs only a `lipos` dependency, under that name; `alloc` is not named.
 - **Stability.** Output stability is promised for ejected code, not byte-exact output across compiler versions.
+- **Public API only.** Every name `__lps` provides is a re-export of an item with a public path (`__lps::ui` is `lipos::widgets` plus `column!`/`row!`), so ejected code can be rewritten against the public API. A test in `lipos` checks each name.
+- **Rust first.** Every construct lowers to public Rust API a person could write. A feature adds its Rust API in the same change as its `.lps` syntax.
+- **Equivalence.** Each fixture in `tools/lipos-compiler/tests/fixtures` has a hand-written Rust twin in `tools/lipos-eject-tests`; both are run through the same input and must draw the same frames and hold the same state.
 
 ## 8. Diagnostics
 
@@ -219,5 +234,5 @@ Only properties can be assigned. A value that reads a signal is computed before 
 
 ## See also
 
-- [Spec 28](28-viui.md): the Lipos runtime this language targets.
-- [Lipos guide](../guides/lipos-guide.md): authoring guide.
+- [`lipos` crate documentation](../libs/lipos/README.md): the runtime this language targets, and the Rust way to write the same UI.
+- [`lipos::testing`](../libs/lipos/src/testing.rs): headless runs for comparing a component with its Rust twin.

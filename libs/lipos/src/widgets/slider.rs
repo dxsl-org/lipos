@@ -52,7 +52,7 @@ impl Slider {
     }
 
     /// Register a callback fired with the new value on every drag update.
-    pub fn on_change(mut self, f: impl Fn(f32) + 'static) -> Self {
+    pub fn on_changed(mut self, f: impl Fn(f32) + 'static) -> Self {
         self.on_change = Some(Box::new(f));
         self
     }

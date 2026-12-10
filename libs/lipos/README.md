@@ -21,11 +21,14 @@ A platform plugs in through `lipos::render::PixelTarget` (a CPU pixel buffer
 plus damage), feeds `lipos::event::Event`s and may set the system palette with
 `lipos::theme::set_system`. `lipos` itself depends on no OS crate.
 
-## Three ways to build UI
+## One API, two ways to write it
 
-All three produce the same widget tree.
+Lipos has one widget API on one runtime. It is written either way, and both
+build the same widget tree:
 
-- **Rust builder** (`use lipos::prelude::*`):
+- **Rust** (`use lipos::prelude::*`): each widget is its type, built with a
+  constructor that takes only what it needs and chained setters;
+  `lipos::column!`/`lipos::row!` stack any widgets:
 
   ```rust
   use lipos::prelude::*;
@@ -33,16 +36,22 @@ All three produce the same widget tree.
   let count = Signal::new(0);
   let inc = count.clone();
   let ui = lipos::column![
-      text(count.map(|n| format!("Count: {n}"))),
-      button("Increment").on_click(move || inc.update(|n| *n += 1)),
+      Text::new(count.map(|n| format!("Count: {n}"))),
+      Button::new("Increment").on_clicked(move || inc.update(|n| *n += 1)),
   ];
   ```
 
-- **`.lps` files** compiled by `lipos-build` in `build.rs`
-  (`lipos_build::compile("*.lps")`), then
-  `include!(concat!(env!("OUT_DIR"), "/counter.rs"))` and `Counter::new()`.
-- **`lps!`**: the same markup inline in a Rust file (feature `macros`, on by
-  default).
+- **`.lps`**: markup compiled to exactly that Rust, by `lipos-build` in
+  `build.rs` (`lipos_build::compile("*.lps")`, then
+  `include!(concat!(env!("OUT_DIR"), "/counter.rs"))` and `Counter::new()`) or
+  inline with `lps!` (feature `macros`, on by default).
+
+The names are the same in both: the `.lps` element `Button` is the type
+`Button`, its handler `clicked` is the method `on_clicked`, and a property is
+set by the method of the same name.
+
+`lipos::testing` runs a tree without a window: send clicks and keys, compare
+frames.
 
 ## Running it
 

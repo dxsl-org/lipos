@@ -140,7 +140,7 @@ impl ListView {
     }
 
     /// Register a callback fired with the selected item index on each selection change.
-    pub fn on_select(mut self, f: impl Fn(usize) + 'static) -> Self {
+    pub fn on_selected(mut self, f: impl Fn(usize) + 'static) -> Self {
         self.on_select = Some(Box::new(f));
         self
     }
@@ -611,7 +611,7 @@ impl VirtualListView {
     }
 
     /// Register a selection callback fired with the clicked item index.
-    pub fn on_select(mut self, f: impl Fn(usize) + 'static) -> Self {
+    pub fn on_selected(mut self, f: impl Fn(usize) + 'static) -> Self {
         self.on_select = Some(Box::new(f));
         self
     }
@@ -929,7 +929,7 @@ mod tests {
     fn list(items: usize, item_h: f32) -> VirtualListView {
         let rows = Signal::new((0..items).collect::<alloc::vec::Vec<usize>>());
         VirtualListView::new(VecProvider::new(rows, item_h, |_, _| {
-            alloc::boxed::Box::new(crate::build::text("row"))
+            alloc::boxed::Box::new(crate::widgets::Text::new("row"))
         }))
     }
 

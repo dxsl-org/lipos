@@ -79,7 +79,7 @@ const FLEX: &[PropSpec] = &[
         Slot::Enum("AlignContent", ALIGN_CONTENT),
         "align_content",
     ),
-    method("wrap", Slot::Enum("FlexWrap", WRAP), "wrap_mode"),
+    method("wrap", Slot::Enum("FlexWrap", WRAP), "wrap"),
 ];
 
 const fn widget(
@@ -107,66 +107,72 @@ pub(crate) const WIDGETS: &[Widget] = &[
         Children::Stack("ui::column!["),
     ),
     widget("Row", "ui::row![", STACK, &[], Children::Stack("ui::row![")),
-    widget("FlexRow", "ui::flex_row()", FLEX, &[], Children::Flex),
-    widget("FlexColumn", "ui::flex_column()", FLEX, &[], Children::Flex),
+    widget("FlexRow", "ui::FlexBox::row()", FLEX, &[], Children::Flex),
+    widget(
+        "FlexColumn",
+        "ui::FlexBox::column()",
+        FLEX,
+        &[],
+        Children::Flex,
+    ),
     widget(
         "Text",
-        "ui::text",
+        "ui::Text::new",
         &[arg("text", Slot::Value(Kind::Str), Some("\"\"")), COLOR],
         &[],
         Children::None,
     ),
     widget(
         "Button",
-        "ui::button",
+        "ui::Button::new",
         &[arg("text", Slot::Fixed(Kind::Str), Some("\"\""))],
-        &[on("clicked", "on_click", &[], Args::Direct)],
+        &[on("clicked", "on_clicked", &[], Args::Direct)],
         Children::None,
     ),
     widget(
         "ProgressBar",
-        "ui::progress",
+        "ui::ProgressBar::new",
         &[
             arg("value", Slot::Value(Kind::Float), Some("0.0")),
             COLOR,
             method("track", Slot::Fixed(Kind::Color), "track"),
             method("vertical", Slot::Flag, "vertical"),
-            method("show_label", Slot::Flag, "with_label"),
+            method("show_label", Slot::Flag, "show_label"),
         ],
         &[],
         Children::None,
     ),
     widget(
         "Slider",
-        "ui::slider",
+        "ui::Slider::new",
         &[arg("value", Slot::Bound(Kind::Float), Some("0.0")), WIDTH],
-        &[on("changed", "on_change", &[Kind::Float], Args::Direct)],
+        &[on("changed", "on_changed", &[Kind::Float], Args::Direct)],
         Children::None,
     ),
     widget(
         "Checkbox",
-        "ui::checkbox",
+        "ui::Checkbox::new",
         &[
             arg("checked", Slot::Bound(Kind::Bool), Some("false")),
             method("label", Slot::Value(Kind::Str), "label"),
         ],
-        &[on("toggled", "on_toggle", &[Kind::Bool], Args::Direct)],
+        &[on("toggled", "on_toggled", &[Kind::Bool], Args::Direct)],
         Children::None,
     ),
     widget(
         "TextEdit",
-        "ui::text_edit",
+        "ui::TextEdit::new",
         &[
             arg("text", Slot::Bound(Kind::Str), Some("\"\"")),
             method("placeholder", Slot::Value(Kind::Str), "placeholder"),
             WIDTH,
         ],
-        &[on("submitted", "on_submit", &[Kind::Str], Args::Direct)],
+        &[on("submitted", "on_submitted", &[Kind::Str], Args::Direct)],
         Children::None,
     ),
     widget(
         "ListView",
-        "ui::list",
+        "ui::ListView::new",
         &[
             arg(
                 "items",
@@ -179,12 +185,12 @@ pub(crate) const WIDGETS: &[Widget] = &[
             WIDTH,
             HEIGHT,
         ],
-        &[on("selected", "on_select", &[Kind::Int], Args::Index)],
+        &[on("selected", "on_selected", &[Kind::Int], Args::Index)],
         Children::None,
     ),
     widget(
         "Dropdown",
-        "ui::dropdown",
+        "ui::Dropdown::new",
         &[
             arg(
                 "selected",
@@ -197,16 +203,16 @@ pub(crate) const WIDGETS: &[Widget] = &[
         &[],
         Children::None,
     ),
-    widget("ScrollArea", "ui::scroll", &[], &[], Children::One),
+    widget("ScrollArea", "ui::ScrollArea::new", &[], &[], Children::One),
     widget(
         "TouchArea",
-        "ui::touch",
+        "ui::TouchArea::new",
         &[],
         &[
-            on("tapped", "on_tap", &[], Args::Direct),
+            on("tapped", "on_tapped", &[], Args::Direct),
             on(
                 "dragged",
-                "on_drag",
+                "on_dragged",
                 &[Kind::Float, Kind::Float],
                 Args::Point,
             ),
@@ -215,19 +221,25 @@ pub(crate) const WIDGETS: &[Widget] = &[
     ),
     widget(
         "Card",
-        "ui::card",
+        "ui::Card::new",
         &[
             PADDING,
-            method("background", Slot::Fixed(Kind::Color), "bg"),
+            method("background", Slot::Fixed(Kind::Color), "background"),
             method("border", Slot::Fixed(Kind::Color), "border"),
         ],
         &[],
         Children::One,
     ),
-    widget("Divider", "ui::divider", &[COLOR], &[], Children::None),
+    widget(
+        "Divider",
+        "ui::Divider::horizontal",
+        &[COLOR],
+        &[],
+        Children::None,
+    ),
     widget(
         "Space",
-        "ui::space",
+        "ui::Space::new",
         &[
             arg("width", Slot::Fixed(Kind::Float), Some("0.0")),
             arg("height", Slot::Fixed(Kind::Float), Some("0.0")),
@@ -237,7 +249,7 @@ pub(crate) const WIDGETS: &[Widget] = &[
     ),
     widget(
         "Image",
-        "ui::image",
+        "ui::Image::new",
         &[
             arg("pixels", Slot::RustValue, None),
             arg("width", Slot::Fixed(Kind::Count), Some("0")),
@@ -248,12 +260,12 @@ pub(crate) const WIDGETS: &[Widget] = &[
     ),
     widget(
         "Drawing",
-        "ui::drawing",
+        "ui::Drawing::new",
         &[
             arg("paint", Slot::Function, None),
             WIDTH,
             HEIGHT,
-            method("redraw", Slot::Redraw, "redraw_on"),
+            method("redraw", Slot::Redraw, "redraw"),
             method("event", Slot::Function, "on_event"),
         ],
         &[],
@@ -261,7 +273,7 @@ pub(crate) const WIDGETS: &[Widget] = &[
     ),
     widget(
         "RichText",
-        "ui::rich_text",
+        "ui::RichText::new",
         &[
             arg("spans", Slot::RustValue, None),
             method("line_spacing", Slot::Fixed(Kind::Float), "line_spacing"),
@@ -272,7 +284,7 @@ pub(crate) const WIDGETS: &[Widget] = &[
     ),
     widget(
         "Markdown",
-        "ui::markdown",
+        "ui::Markdown::new",
         &[
             arg("text", Slot::Value(Kind::Str), Some("\"\"")),
             method("font_scale", Slot::Fixed(Kind::Float), "font_scale"),
@@ -284,8 +296,56 @@ pub(crate) const WIDGETS: &[Widget] = &[
 
 #[cfg(test)]
 mod tests {
-    use super::super::widgets::FLEX_CHILD;
+    use super::super::widgets::{Call, FLEX_CHILD};
     use super::WIDGETS;
+
+    /// Elements whose Rust spelling is not `ui::<Element>::..`: the stacking
+    /// macros and the two directions of `FlexBox`.
+    const SPELLED_OTHERWISE: &[(&str, &str)] = &[
+        ("Column", "ui::column!["),
+        ("Row", "ui::row!["),
+        ("FlexRow", "ui::FlexBox::row()"),
+        ("FlexColumn", "ui::FlexBox::column()"),
+    ];
+
+    /// Properties set by a method of another name, with the reason.
+    const RENAMED: &[(&str, &str, &str)] = &[
+        // A Rust event function, so it reads as a handler in Rust.
+        ("Drawing", "event", "on_event"),
+        // Replaced by the `selected` property in phase 01 of the parity plan.
+        ("ListView", "selection", "selected"),
+    ];
+
+    /// One vocabulary: the `.lps` element is the Rust type, handler `x` is
+    /// method `on_x`, and a property is the method of the same name, so code
+    /// written in either way reads the same.
+    #[test]
+    fn lps_names_are_the_rust_names() {
+        for w in WIDGETS {
+            match SPELLED_OTHERWISE.iter().find(|(name, _)| *name == w.name) {
+                Some((_, builder)) => assert_eq!(w.builder, *builder, "{}", w.name),
+                None => assert!(
+                    w.builder.starts_with(&format!("ui::{}::", w.name)),
+                    "{} is built by {}, not its own type",
+                    w.name,
+                    w.builder
+                ),
+            }
+            for h in w.handlers {
+                assert_eq!(h.method, format!("on_{}", h.name), "{}.{}", w.name, h.name);
+            }
+            for p in w.props {
+                let Call::Method(method) = p.call else {
+                    continue;
+                };
+                let expected = RENAMED
+                    .iter()
+                    .find(|(widget, prop, _)| *widget == w.name && *prop == p.name)
+                    .map_or(p.name, |(_, _, method)| *method);
+                assert_eq!(method, expected, "{}.{}", w.name, p.name);
+            }
+        }
+    }
 
     /// The fixture Lipos compiles and renders uses every widget, property and
     /// handler of the table, so each one is known to produce working Rust.

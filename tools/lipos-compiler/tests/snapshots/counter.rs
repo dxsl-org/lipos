@@ -21,9 +21,9 @@ mod __lps_Counter {
         pub fn new() -> Self {
             let count: Signal<i32> = Signal::new(0);
             let __lps_root = ui::column![
-                ui::text(count.map(|count| format!("Count: {count}")))
+                ui::Text::new(count.map(|count| format!("Count: {count}")))
                     .color(Color::rgb(255, 255, 255)),
-                ui::button("Increment").on_click({
+                ui::Button::new("Increment").on_clicked({
                     let count = count.clone();
                     move || count.update(|n| *n += 1)
                 }),

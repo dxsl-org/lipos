@@ -28,7 +28,7 @@ pub struct Card {
 
 impl Card {
     /// Wrap `child` with default padding (8 px) and the theme's panel colours.
-    pub fn new(child: impl crate::build::IntoNode) -> Self {
+    pub fn new(child: impl crate::node::IntoNode) -> Self {
         Self {
             child: child.into_node(),
             padding: 8.0,
@@ -45,7 +45,7 @@ impl Card {
     }
 
     /// Background fill color.
-    pub fn bg(mut self, c: Color) -> Self {
+    pub fn background(mut self, c: Color) -> Self {
         self.bg_color = Some(c);
         self
     }
@@ -152,7 +152,9 @@ mod tests {
             assert_eq!(strokes(&buf), [theme.border()]);
 
             let (bg, border) = (Color::rgb(1, 2, 3), Color::rgb(4, 5, 6));
-            let mut card = Card::new(Space::new(20.0, 20.0)).bg(bg).border(border);
+            let mut card = Card::new(Space::new(20.0, 20.0))
+                .background(bg)
+                .border(border);
             let buf = paint_node(&mut card, theme);
             assert_eq!(fills(&buf)[0].1, bg);
             assert_eq!(strokes(&buf), [border]);

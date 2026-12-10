@@ -131,7 +131,7 @@ impl Tween {
 ///
 /// let battery = AnimatedSignal::new(0.0);
 /// let renderer = TargetRenderer::new(BufferTarget::new(160, 40));
-/// let mut app = App::new(progress(battery.signal()), Box::new(renderer));
+/// let mut app = App::new(ProgressBar::new(battery.signal()), Box::new(renderer));
 /// app.add_animation(Box::new(battery.clone()));
 ///
 /// battery.animate_to(0.8, 300);

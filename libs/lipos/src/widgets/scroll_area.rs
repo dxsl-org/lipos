@@ -49,7 +49,7 @@ pub struct ScrollArea {
 
 impl ScrollArea {
     /// A scroll area around `child`, scrolled to the top.
-    pub fn new(child: impl crate::build::IntoNode) -> Self {
+    pub fn new(child: impl crate::node::IntoNode) -> Self {
         Self {
             child: child.into_node(),
             scroll_y: Cell::new(0.0),

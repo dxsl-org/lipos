@@ -64,7 +64,7 @@ impl Drawing {
     }
 
     /// Repaint the canvas whenever `signal` changes.
-    pub fn redraw_on<T: 'static>(mut self, signal: &Signal<T>) -> Self {
+    pub fn redraw<T: 'static>(mut self, signal: &Signal<T>) -> Self {
         let signal = signal.clone();
         self.triggers
             .push(Box::new(move |repaint| signal.subscribe(repaint)));
@@ -134,7 +134,7 @@ mod tests {
     fn a_redraw_signal_repaints_only_its_canvas() {
         let data = Signal::new(0u8);
         let (watched, other) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
-        let root = crate::column![counting(&watched).redraw_on(&data), counting(&other)];
+        let root = crate::column![counting(&watched).redraw(&data), counting(&other)];
         let mut app = App::new(
             root,
             Box::new(TargetRenderer::new(BufferTarget::new(40, 40))),

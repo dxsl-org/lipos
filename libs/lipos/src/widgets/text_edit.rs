@@ -80,7 +80,7 @@ impl TextEdit {
     }
 
     /// Callback fired with the current text when the user presses Enter.
-    pub fn on_submit(mut self, f: impl Fn(&str) + 'static) -> Self {
+    pub fn on_submitted(mut self, f: impl Fn(&str) + 'static) -> Self {
         self.on_submit = Some(Box::new(f));
         self
     }

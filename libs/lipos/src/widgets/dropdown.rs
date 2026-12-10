@@ -12,7 +12,7 @@
 //! use lipos::prelude::*;
 //!
 //! let selected = Signal::new(String::from("Option A"));
-//! let dd = dropdown(
+//! let dd = Dropdown::new(
 //!     selected.clone(),
 //!     vec!["Option A".into(), "Option B".into(), "Option C".into()],
 //! );

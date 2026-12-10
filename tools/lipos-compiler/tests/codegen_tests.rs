@@ -69,8 +69,8 @@ fn values_keep_their_units_and_channels() {
 #[test]
 fn bound_widgets_share_with_at_and_copy_with_colon() {
     let rust = gen_in("Slider { value @= level; } Slider { value: level; }");
-    assert_has(&rust, "ui::slider(&level)");
-    assert_has(&rust, "ui::slider(level.map(|level| *level))");
+    assert_has(&rust, "ui::Slider::new(&level)");
+    assert_has(&rust, "ui::Slider::new(level.map(|level| *level))");
 }
 
 #[test]
@@ -81,7 +81,7 @@ fn if_follows_its_condition_and_for_builds_each_item() {
     );
     assert_has(
         &rust,
-        r#"ui::when(&on, ui::text("a")).otherwise(ui::text("b"))"#,
+        r#"ui::When::new(&on, ui::Text::new("a")).otherwise(ui::Text::new("b"))"#,
     );
     assert_has(&rust, "[1.0, 2.5].into_iter()");
 }

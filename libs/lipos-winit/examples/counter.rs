@@ -34,8 +34,8 @@ fn main() {
     let result = lipos_winit::run("Lipos counter", (720, 360), || {
         let size = Signal::new(String::from("Medium"));
         let sizes = ["Small", "Medium", "Large"].map(String::from).to_vec();
-        let left = lipos::column![Counter::new(), dropdown(size, sizes)].gap(8.0);
-        lipos::row![left, scroll(markdown(NOTES))].gap(16.0)
+        let left = lipos::column![Counter::new(), Dropdown::new(size, sizes)].gap(8.0);
+        lipos::row![left, ScrollArea::new(Markdown::new(NOTES))].gap(16.0)
     });
     if let Err(error) = result {
         eprintln!("lipos-winit: {error}");

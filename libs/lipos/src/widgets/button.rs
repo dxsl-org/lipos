@@ -14,7 +14,7 @@ const PAD: f32 = 6.0;
 
 /// Clickable button.
 ///
-/// `on_click` is called synchronously inside `event()` when a confirmed
+/// `on_clicked` is called synchronously inside `event()` when a confirmed
 /// left-click occurs (press + release on the button bounds).
 pub struct Button {
     pub(crate) label: String,
@@ -25,11 +25,12 @@ pub struct Button {
 }
 
 impl Button {
-    /// A button showing `label` that calls `on_click` on each completed click.
-    pub fn new(label: impl Into<String>, on_click: impl Fn() + 'static) -> Self {
+    /// A button showing `label`; [`on_clicked`](Self::on_clicked) sets what a
+    /// click does.
+    pub fn new(label: impl Into<String>) -> Self {
         Self {
             label: label.into(),
-            on_click: Box::new(on_click),
+            on_click: Box::new(|| {}),
             hovered: false,
             pressed: false,
             bounds: Rect::ZERO,
@@ -37,7 +38,7 @@ impl Button {
     }
 
     /// What a completed click does, replacing any earlier action.
-    pub fn on_click(mut self, f: impl Fn() + 'static) -> Self {
+    pub fn on_clicked(mut self, f: impl Fn() + 'static) -> Self {
         self.on_click = Box::new(f);
         self
     }
@@ -155,7 +156,7 @@ mod tests {
     #[test]
     fn paints_with_theme_button_tokens() {
         for theme in [&LIGHT_THEME as &dyn Theme, &DARK_THEME] {
-            let mut button = Button::new("Apply", || {});
+            let mut button = Button::new("Apply");
             let buf = paint_node(&mut button, theme);
             let painted = fills(&buf);
             assert_eq!(painted, [(button.bounds(), theme.button_normal())]);
@@ -178,7 +179,7 @@ mod tests {
     fn callback_requires_a_completed_left_click_inside_bounds() {
         let calls = Rc::new(Cell::new(0u32));
         let callback_calls = Rc::clone(&calls);
-        let mut button = Button::new("Apply", move || {
+        let mut button = Button::new("Apply").on_clicked(move || {
             callback_calls.set(callback_calls.get() + 1);
         });
         button.layout(

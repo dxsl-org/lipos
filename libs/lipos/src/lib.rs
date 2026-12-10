@@ -2,14 +2,14 @@
 #![doc = include_str!("../README.md")]
 //!
 //! ## Modules
-//! - [`build`] — one function per widget, and [`column!`]/[`row!`]
-//! - [`widgets`] — the widget types
+//! - [`widgets`] — the widget types, and [`column!`]/[`row!`]
 //! - [`node`] — the [`Node`] trait and the contexts it is called with
 //! - [`render`] — the [`render::Canvas`] trait, renderers and pixel targets
 //! - [`layout`], [`event`], [`theme`], [`animation`], [`signal`]
 //! - [`surface`] — immediate drawing on a [`PixelTarget`], outside any tree
 //! - [`prelude`] — what an app needs; [`prelude::widget`] adds what a widget
 //!   author needs
+//! - [`testing`] — headless runs and frame comparison for tests
 
 #![no_std]
 #![forbid(unsafe_code)]
@@ -19,7 +19,6 @@ extern crate alloc;
 
 pub mod animation;
 mod app_runner;
-pub mod build;
 mod canvas;
 mod dirty;
 pub mod event;
@@ -38,6 +37,7 @@ mod renderer;
 pub mod signal;
 pub mod surface;
 mod target;
+pub mod testing;
 pub mod theme;
 mod tree;
 mod value;
@@ -53,7 +53,7 @@ pub mod render {
 }
 
 pub use app_runner::App;
-pub use build::IntoNode;
+pub use node::IntoNode;
 pub use node::Node;
 pub use renderer::TargetRenderer;
 pub use signal::{Computed, Signal};
@@ -79,7 +79,11 @@ pub mod __lps {
     /// Present while generated code of shape 1 is accepted.
     pub const ABI_V1: () = ();
 
-    pub use crate::build as ui;
+    /// The widget types and the stacking macros, as `ui::Button`, `ui::column!`.
+    pub mod ui {
+        pub use crate::widgets::*;
+        pub use crate::{column, row};
+    }
     pub use crate::layout::Length;
     pub use crate::render::Color;
     pub use crate::widgets::{AlignContent, AlignItems, FlexItem, FlexWrap, Justify, TextSpan};
@@ -87,35 +91,37 @@ pub mod __lps {
     pub use alloc::{boxed::Box, format, string::String, string::ToString, vec, vec::Vec};
 }
 
-/// A column of anything that is a widget: a [`FlexBox`](crate::widgets::FlexBox)
-/// that hugs its content (`build::column_of`), 4 px gap by default.
+/// A column of anything that is a widget: a
+/// [`FlexBox::column`](crate::widgets::FlexBox::column) that hugs its content
+/// ([`FlexBox::hug`](crate::widgets::FlexBox::hug)), 4 px gap by default.
 ///
 /// ```rust
 /// use lipos::prelude::*;
-/// let ui = lipos::column![text("Count"), button("+").on_click(|| {})].gap(8.0);
+/// let ui = lipos::column![Text::new("Count"), Button::new("+")].gap(8.0);
 /// ```
 #[macro_export]
 macro_rules! column {
     ($($child:expr),* $(,)?) => {
-        $crate::build::column_of($crate::__private::vec![
-            $($crate::build::IntoNode::into_node($child)),*
+        $crate::widgets::FlexBox::column().hug().with_children($crate::__private::vec![
+            $($crate::IntoNode::into_node($child)),*
         ])
     };
 }
 
-/// A row of anything that is a widget: a [`FlexBox`](crate::widgets::FlexBox)
-/// that hugs its content (`build::row_of`), 4 px gap by default.
+/// A row of anything that is a widget: a
+/// [`FlexBox::row`](crate::widgets::FlexBox::row) that hugs its content
+/// ([`FlexBox::hug`](crate::widgets::FlexBox::hug)), 4 px gap by default.
 ///
 /// ```rust
 /// use lipos::prelude::*;
 /// let title = Signal::new(String::from("Inbox"));
-/// let toolbar = lipos::row![button("Back"), text(&title)];
+/// let toolbar = lipos::row![Button::new("Back"), Text::new(&title)];
 /// ```
 #[macro_export]
 macro_rules! row {
     ($($child:expr),* $(,)?) => {
-        $crate::build::row_of($crate::__private::vec![
-            $($crate::build::IntoNode::into_node($child)),*
+        $crate::widgets::FlexBox::row().hug().with_children($crate::__private::vec![
+            $($crate::IntoNode::into_node($child)),*
         ])
     };
 }

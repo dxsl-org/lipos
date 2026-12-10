@@ -1,18 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What an app needs: `use lipos::prelude::*` imports the builder (`text`,
-//! `button`, …), the types its closures name and the app runner. A widget
-//! author adds [`widget`].
+//! What an app needs: `use lipos::prelude::*` imports every widget type, the
+//! types its closures name and the app runner. A widget author adds [`widget`].
 //!
 //! The stacking macros are named explicitly, `lipos::column![..]` or
 //! `use lipos::{column, row};`: a glob import of `column` would be ambiguous
 //! with `core::column!`.
 
-pub use crate::build::{
-    button, card, checkbox, divider, drawing, dropdown, flex_column, flex_row, image, list,
-    markdown, progress, rich_text, scroll, slider, space, text, text_edit, touch, IntoNode,
-};
 pub use crate::event::{Event, KeyCode, Modifiers, MouseButton};
 pub use crate::layout::Length;
+pub use crate::node::IntoNode;
 pub use crate::render::Color;
 pub use crate::signal::{Computed, Signal};
 pub use crate::theme::{
@@ -20,7 +16,7 @@ pub use crate::theme::{
     LIGHT_THEME, PAPER_THEME,
 };
 pub use crate::value::Value;
-pub use crate::widgets::TextSpan;
+pub use crate::widgets::*;
 pub use crate::App;
 
 /// Everything in the prelude, plus what implementing [`Node`](crate::Node)

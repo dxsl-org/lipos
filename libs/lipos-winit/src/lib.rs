@@ -5,7 +5,7 @@
 //! ```no_run
 //! use lipos::prelude::*;
 //!
-//! lipos_winit::run("Hello", (480, 320), || text("Hello from Lipos")).unwrap();
+//! lipos_winit::run("Hello", (480, 320), || Text::new("Hello from Lipos")).unwrap();
 //! ```
 //!
 //! Layout is in physical pixels. [`run`] sizes the default font from the
@@ -20,9 +20,9 @@ mod present;
 
 pub use error::Error;
 
-use lipos::build::IntoNode;
 use lipos::render::Renderer;
 use lipos::App;
+use lipos::IntoNode;
 use winit::dpi::LogicalSize;
 use winit::event_loop::{ControlFlow, EventLoop};
 use winit::window::Window;

@@ -92,8 +92,8 @@ impl KeyRepeatState {
 /// let count = Signal::new(0i32);
 /// let c = count.clone();
 /// let root = lipos::column![
-///     text(count.map(|n| format!("Count: {n}"))),
-///     button("Increment").on_click(move || c.update(|n| *n += 1)),
+///     Text::new(count.map(|n| format!("Count: {n}"))),
+///     Button::new("Increment").on_clicked(move || c.update(|n| *n += 1)),
 /// ];
 ///
 /// let renderer = TargetRenderer::new(BufferTarget::new(320, 240));
@@ -132,7 +132,7 @@ impl App {
     /// Create a new app using bundled Inter at 16px.
     ///
     /// The first tick always renders a full frame.
-    pub fn new(root: impl crate::build::IntoNode, renderer: Box<dyn Renderer>) -> Self {
+    pub fn new(root: impl crate::node::IntoNode, renderer: Box<dyn Renderer>) -> Self {
         let dirty_region: DirtyRegion = Rc::new(RefCell::new(DirtyRect::new()));
         Self {
             root: root.into_node(),
@@ -162,14 +162,14 @@ impl App {
 
     /// Show `widget` as a modal overlay: it takes every input and the
     /// keyboard focus until it is popped (Escape pops it).
-    pub fn push_modal(&mut self, widget: impl crate::build::IntoNode) {
+    pub fn push_modal(&mut self, widget: impl crate::node::IntoNode) {
         self.overlays.push(OverlayEntry::modal(widget.into_node()));
         self.layout_dirty = true;
     }
 
     /// Show `widget` as a popup: input it does not use passes to the tree
     /// below, and a press outside it closes it.
-    pub fn push_popup(&mut self, widget: impl crate::build::IntoNode) {
+    pub fn push_popup(&mut self, widget: impl crate::node::IntoNode) {
         self.overlays.push(OverlayEntry::popup(widget.into_node()));
         self.layout_dirty = true;
     }
@@ -692,14 +692,17 @@ mod tests {
 
     #[test]
     fn a_press_on_another_dropdown_opens_it_instead_of_reselecting_the_first() {
-        use crate::build::{dropdown, IntoNode};
+        use crate::{widgets::Dropdown, IntoNode};
         use alloc::string::String;
         let items = || alloc::vec![String::from("one"), String::from("two")];
         let (a, b) = (
             Signal::new(String::from("one")),
             Signal::new(String::from("one")),
         );
-        let root = crate::row![dropdown(a.clone(), items()), dropdown(b.clone(), items())];
+        let root = crate::row![
+            Dropdown::new(a.clone(), items()),
+            Dropdown::new(b.clone(), items())
+        ];
         let mut app = App::new(
             root.into_node(),
             Box::new(TargetRenderer::new(BufferTarget::new(500, 300))),
@@ -836,7 +839,7 @@ mod tests {
     #[test]
     fn default_gui_font_relayouts_reactive_proportional_text() {
         let text = Signal::new(alloc::string::String::from("iii"));
-        let root = crate::widgets::label::Label::new(text.clone());
+        let root = crate::widgets::Text::new(text.clone());
         let mut app = App::new(
             root,
             Box::new(TargetRenderer::new(BufferTarget::new(200, 60))),
@@ -869,7 +872,7 @@ mod tests {
     fn a_wheel_notch_lays_out_only_the_scrolled_content() {
         let (content, content_bounds, content_layouts) =
             spy(crate::widgets::space::Space::new(100.0, 1000.0));
-        let (root, _, root_layouts) = spy(crate::column![crate::build::scroll(content)]);
+        let (root, _, root_layouts) = spy(crate::column![crate::widgets::ScrollArea::new(content)]);
         let mut app = App::new(
             root,
             Box::new(TargetRenderer::new(BufferTarget::new(200, 100))),
@@ -890,7 +893,7 @@ mod tests {
     #[test]
     fn text_change_of_the_same_size_repaints_without_layout() {
         let text = Signal::new(alloc::string::String::from("Count: 7"));
-        let (root, _, layouts) = spy(crate::widgets::label::Label::new(text.clone()));
+        let (root, _, layouts) = spy(crate::widgets::Text::new(text.clone()));
         let mut app = App::new(
             root,
             Box::new(TargetRenderer::new(BufferTarget::new(200, 60))),
@@ -910,14 +913,16 @@ mod tests {
     fn a_signal_change_paints_only_the_children_it_damaged() {
         let (first, second) = (Signal::new(0u8), Signal::new(0u8));
         let (one, two) = (stats(), stats());
-        let column = crate::build::column_of(alloc::vec![
-            Box::new(ProbeNode::new(
-                first.clone(),
-                Rc::clone(&one),
-                Reaction::Ignore
-            )) as Box<dyn Node>,
-            Box::new(ProbeNode::new(second, Rc::clone(&two), Reaction::Ignore)),
-        ]);
+        let column = crate::widgets::FlexBox::column()
+            .hug()
+            .with_children(alloc::vec![
+                Box::new(ProbeNode::new(
+                    first.clone(),
+                    Rc::clone(&one),
+                    Reaction::Ignore
+                )) as Box<dyn Node>,
+                Box::new(ProbeNode::new(second, Rc::clone(&two), Reaction::Ignore)),
+            ]);
         let mut app = App::new(
             column,
             Box::new(TargetRenderer::new(BufferTarget::new(32, 40))),
@@ -933,9 +938,11 @@ mod tests {
     fn clicking_and_hovering_buttons_never_lays_out() {
         use crate::event::MouseButton;
         use crate::widgets::button::Button;
-        let (a, a_bounds, _) = spy(Button::new("A", || {}));
-        let (b, b_bounds, _) = spy(Button::new("B", || {}));
-        let row = crate::build::row_of(alloc::vec![Box::new(a) as Box<dyn Node>, Box::new(b),]);
+        let (a, a_bounds, _) = spy(Button::new("A"));
+        let (b, b_bounds, _) = spy(Button::new("B"));
+        let row = crate::widgets::FlexBox::row()
+            .hug()
+            .with_children(alloc::vec![Box::new(a) as Box<dyn Node>, Box::new(b),]);
         let (root, _, layouts) = spy(row);
         let mut app = App::new(
             root,
@@ -988,7 +995,7 @@ mod tests {
             surface: TargetRenderer::new(BufferTarget::new(200, 60)),
             pixels: pixels.clone(),
         };
-        let root = crate::widgets::label::Label::new(text);
+        let root = crate::widgets::Text::new(text);
         (App::new(root, Box::new(renderer)), pixels)
     }
 

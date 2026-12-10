@@ -8,7 +8,7 @@
 //!   requested through `EventCx`.
 
 extern crate alloc;
-use alloc::vec::Vec;
+use alloc::{boxed::Box, vec::Vec};
 
 use crate::event::Event;
 use crate::layout::{Constraints, Rect, Size};
@@ -18,6 +18,24 @@ pub use crate::dirty::{DirtyRect, DirtyRegion, Measure};
 pub use crate::event::EventCx;
 pub use crate::layout::LayoutCx;
 pub use crate::render_ctx::RenderCtx;
+
+/// Anything that can sit in a container: every widget, or an already boxed one.
+pub trait IntoNode {
+    /// Box `self` as a type-erased node.
+    fn into_node(self) -> Box<dyn Node>;
+}
+
+impl<N: Node> IntoNode for N {
+    fn into_node(self) -> Box<dyn Node> {
+        Box::new(self)
+    }
+}
+
+impl IntoNode for Box<dyn Node> {
+    fn into_node(self) -> Box<dyn Node> {
+        self
+    }
+}
 
 /// v2 widget trait — Reactive Signal Tree node.
 ///

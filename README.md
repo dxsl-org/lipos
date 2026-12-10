@@ -2,8 +2,8 @@
 
 A small retained UI toolkit for Rust: `no_std` + `alloc`, CPU rendering into a
 pixel buffer, signal-driven partial repaint. Widgets read `Signal`s; a changed
-signal repaints only the widgets that read it. UI is written with the Rust
-builder, in `.lps` files compiled at build time, or inline with `lps!`.
+signal repaints only the widgets that read it. One widget API, written in Rust
+or in `.lps` markup compiled to that Rust at build time (or inline with `lps!`).
 
 | Crate | Role | License |
 |---|---|---|
@@ -20,8 +20,28 @@ builder, in `.lps` files compiled at build time, or inline with `lps!`.
 
 ## Quick start
 
+A whole app, in Rust:
+
+```rust,ignore
+use lipos::prelude::*;
+
+fn main() -> Result<(), lipos_winit::Error> {
+    let count = Signal::new(0);
+    lipos_winit::run("Quick start", (320, 160), move || {
+        let inc = count.clone();
+        lipos::column![
+            Text::new(count.map(|n| format!("Clicked {n} times"))),
+            Button::new("Click me").on_clicked(move || inc.update(|n| *n += 1)),
+        ]
+        .padding(16.0)
+        .gap(8.0)
+    })
+}
+```
+
 ```sh
-cargo run -p lipos-winit --example counter
+cargo run -p lipos-winit --example quick_start   # the app above
+cargo run -p lipos-winit --example counter       # the same kind of UI in .lps
 ```
 
 The `.lps` language is specified in [docs/lps-language.md](docs/lps-language.md).

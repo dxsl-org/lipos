@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Label v2 — text widget driven by a `Signal<String>`.
+//! `Text`: one line of text from a constant, a `Signal<String>` or a `Computed`.
 
 use crate::canvas::Color;
 use crate::dirty::{DirtyRegion, Measure};
@@ -44,7 +44,7 @@ impl Measure for TextMeasure {
 ///
 /// `text` is a constant, a shared `Signal<String>` or a `Computed<String>`;
 /// setting the signal from anywhere repaints the label on the next tick.
-pub struct Label {
+pub struct Text {
     pub(crate) text: Value<String>,
     /// Text colour; `None` uses the theme's `text_primary`.
     pub(crate) color: Option<Color>,
@@ -53,7 +53,7 @@ pub struct Label {
     laid_out: Rc<Cell<Size>>,
 }
 
-impl Label {
+impl Text {
     /// A label showing `text` in the theme's `text_primary`.
     pub fn new(text: impl Into<Value<String>>) -> Self {
         Self {
@@ -71,7 +71,7 @@ impl Label {
     }
 }
 
-impl Node for Label {
+impl Node for Text {
     fn layout(&mut self, constraints: Constraints, cx: &mut crate::layout::LayoutCx<'_>) -> Size {
         let desired = TextMeasure::desired(&self.text.get(), cx.font);
         self.laid_out.set(desired);
@@ -115,7 +115,7 @@ impl Node for Label {
 mod tests {
     extern crate alloc;
 
-    use super::Label;
+    use super::Text;
     use alloc::rc::Rc;
     use core::cell::RefCell;
 
@@ -130,12 +130,12 @@ mod tests {
     #[test]
     fn text_follows_the_theme_unless_overridden() {
         for theme in [&LIGHT_THEME as &dyn Theme, &DARK_THEME] {
-            let mut label = Label::new("Status");
+            let mut label = Text::new("Status");
             let buf = paint_node(&mut label, theme);
             assert_eq!(text_color(&buf, "Status"), Some(theme.text_primary()));
 
             let red = Color::rgb(200, 0, 0);
-            let mut label = Label::new("Status").color(red);
+            let mut label = Text::new("Status").color(red);
             let buf = paint_node(&mut label, theme);
             assert_eq!(text_color(&buf, "Status"), Some(red));
         }
@@ -144,7 +144,7 @@ mod tests {
     #[test]
     fn signal_update_marks_the_label_bounds_dirty() {
         let text = Signal::new(alloc::string::String::from("idle"));
-        let mut label = Label::new(text.clone());
+        let mut label = Text::new(text.clone());
         label.layout(
             Constraints::root(Size::new(80.0, 24.0)),
             &mut crate::layout::LayoutCx::new(&mut crate::font_context::FontContext::default()),
@@ -161,7 +161,7 @@ mod tests {
     fn a_dropped_label_frees_its_text_signal() {
         let text = Signal::new(alloc::string::String::from("SENSORS"));
         let weak = text.downgrade();
-        let mut label = Label::new(text);
+        let mut label = Text::new(text);
         let dirty = Rc::new(RefCell::new(DirtyRect::new()));
         // Each relayout re-subscribes a measure probe to the label's own text.
         for _ in 0..3 {

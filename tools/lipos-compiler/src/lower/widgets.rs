@@ -151,7 +151,7 @@ pub(crate) const FLEX_CHILD: &[PropSpec] = &[
     PropSpec {
         name: "min_size",
         slot: Slot::Fixed(Kind::Float),
-        call: Call::Method("with_min"),
+        call: Call::Method("min_size"),
     },
     PropSpec {
         name: "max_size",

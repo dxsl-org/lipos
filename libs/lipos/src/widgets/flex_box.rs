@@ -25,9 +25,9 @@ extern crate alloc;
 use alloc::{boxed::Box, vec::Vec};
 use core::cell::Cell;
 
-use crate::build::IntoNode;
 use crate::event::{Event, EventCx};
 use crate::layout::{Constraints, Length, Rect, Size};
+use crate::node::IntoNode;
 use crate::node::Node;
 use crate::render_ctx::RenderCtx;
 
@@ -161,7 +161,7 @@ impl FlexItem {
     }
 
     /// Set minimum main-axis size floor (builder).
-    pub fn with_min(mut self, size: f32) -> Self {
+    pub fn min_size(mut self, size: f32) -> Self {
         self.min_size = size;
         self
     }
@@ -199,7 +199,7 @@ pub struct FlexBox {
     width: Length,
     height: Length,
     /// Items are sized in order with the room left (`column!`/`row!`).
-    pub(crate) stack: bool,
+    stack: bool,
     /// How free main-axis space is distributed within a line.
     justify: Justify,
     /// Default cross-axis alignment for items within a line.
@@ -262,6 +262,18 @@ impl FlexBox {
         self
     }
 
+    /// Hug the content along the main axis and give each child, in order, the
+    /// room the earlier ones left: what [`column!`](crate::column) and
+    /// [`row!`](crate::row) build. Children that fill share what is left.
+    pub fn hug(mut self) -> Self {
+        match self.direction {
+            FlexDirection::Row => self.width = Length::Shrink,
+            FlexDirection::Column => self.height = Length::Shrink,
+        }
+        self.stack = true;
+        self
+    }
+
     /// The same gap between items and between lines.
     pub fn gap(mut self, gap: f32) -> Self {
         self.gap_main = gap;
@@ -294,14 +306,8 @@ impl FlexBox {
         self
     }
 
-    /// Enable wrap (items flow to next line on overflow) (builder).
-    pub fn wrap(mut self) -> Self {
-        self.wrap = FlexWrap::Wrap;
-        self
-    }
-
-    /// Set wrap mode explicitly (builder).
-    pub fn wrap_mode(mut self, mode: FlexWrap) -> Self {
+    /// How items flow onto further lines when a line is full (builder).
+    pub fn wrap(mut self, mode: FlexWrap) -> Self {
         self.wrap = mode;
         self
     }
@@ -735,7 +741,7 @@ mod tests {
         let mut fb = FlexBox::row()
             .gap(0.0)
             .padding(0.0)
-            .wrap()
+            .wrap(FlexWrap::Wrap)
             .child(FixedLeaf::new(80.0, 20.0))
             .child(FixedLeaf::new(80.0, 20.0))
             .child(FixedLeaf::new(80.0, 20.0));
@@ -791,7 +797,7 @@ mod tests {
         // Verify new builder methods compile and produce a valid FlexBox.
         let mut fb = FlexBox::row()
             .gap_axes(8.0, 4.0)
-            .wrap()
+            .wrap(FlexWrap::Wrap)
             .align_items(AlignItems::Center)
             .justify(Justify::SpaceBetween)
             .align_content(AlignContent::Start)

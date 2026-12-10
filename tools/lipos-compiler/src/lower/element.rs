@@ -11,13 +11,22 @@ use super::widgets::{self, Call, Children, Kind, Slot, FLEX_CHILD};
 use super::Lower;
 use crate::syntax::ast::{Binding, Element, ExprKind, For, If, Node};
 
+/// What `ui::column![..]` / `ui::row![..]` expand to, spelled out for children
+/// built in steps.
+const COLUMN: &str = "ui::FlexBox::column().hug()";
+const ROW: &str = "ui::FlexBox::row().hug()";
+
+fn with_children(hug: &str, children: String) -> String {
+    chain(hug.to_string(), &[call(".with_children", &[children])])
+}
+
 impl Lower<'_> {
     /// One node for a list of them: several are stacked in a column.
     pub fn single(&mut self, nodes: &[Node]) -> String {
         match nodes {
-            [Node::For(f)] => self.collected(f, "ui::column_of"),
+            [Node::For(f)] => self.collected(f, COLUMN),
             [only] => self.node(only, false).code,
-            many => self.stack("ui::column![", "ui::column_of", many),
+            many => self.stack("ui::column![", COLUMN, many),
         }
     }
 
@@ -25,7 +34,7 @@ impl Lower<'_> {
         let code = match node {
             Node::Element(el) => return self.element(el, in_flex),
             Node::If(i) => self.if_node(i),
-            Node::For(f) => self.collected(f, "ui::column_of"),
+            Node::For(f) => self.collected(f, COLUMN),
         };
         Item {
             code,
@@ -33,8 +42,9 @@ impl Lower<'_> {
         }
     }
 
-    /// `macro![children]`; with a `for` among them, `ctor(vec)` built in steps.
-    fn stack(&mut self, open: &str, ctor: &str, nodes: &[Node]) -> String {
+    /// `macro![children]`; with a `for` among them, `hug.with_children(vec)`
+    /// built in steps.
+    fn stack(&mut self, open: &str, hug: &str, nodes: &[Node]) -> String {
         if !nodes.iter().any(|n| matches!(n, Node::For(_))) {
             let items: Vec<String> = nodes.iter().map(|n| self.node(n, false).code).collect();
             return stack(open, &items);
@@ -50,12 +60,13 @@ impl Lower<'_> {
             }
         }
         lines.push("children".into());
-        call(ctor, &[block(&lines)])
+        with_children(hug, block(&lines))
     }
 
-    /// `ctor(iter.collect())` for a `for` that stands alone.
-    fn collected(&mut self, f: &For, ctor: &str) -> String {
-        call(ctor, &[format!("{}.collect()", self.for_iter(f))])
+    /// `hug.with_children(iter)` for a `for` that stands alone.
+    fn collected(&mut self, f: &For, hug: &str) -> String {
+        let iter = self.for_iter(f);
+        with_children(hug, iter)
     }
 
     /// An iterator of the loop's nodes: `[..].into_iter().map(|v| node)`.
@@ -95,7 +106,7 @@ impl Lower<'_> {
         if let Some(otherwise) = &i.otherwise {
             calls.push(call(".otherwise", &[self.single(otherwise)]));
         }
-        chain(call("ui::when", &[cond, then]), &calls)
+        chain(call("ui::When::new", &[cond, then]), &calls)
     }
 
     fn element(&mut self, el: &Element, in_flex: bool) -> Item {
@@ -157,12 +168,8 @@ impl Lower<'_> {
                 call(widget.builder, &[args, vec![child]].concat())
             }
             Children::Stack(open) => {
-                let ctor = if open == "ui::row![" {
-                    "ui::row_of"
-                } else {
-                    "ui::column_of"
-                };
-                self.stack(open, ctor, &el.children)
+                let hug = if open == "ui::row![" { ROW } else { COLUMN };
+                self.stack(open, hug, &el.children)
             }
             Children::Flex => {
                 let mut children = Vec::new();

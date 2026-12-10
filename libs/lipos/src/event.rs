@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Input event types delivered to `Node` widgets.
 
-use crate::build::IntoNode;
 use crate::dirty::DirtyRegion;
 use crate::layout::{Point, Rect};
+use crate::node::IntoNode;
 use crate::overlay::{ActionQueue, OverlayAction, OverlayEntry};
 use crate::widgets::toast::ToastConfig;
 

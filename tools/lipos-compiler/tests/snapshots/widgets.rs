@@ -31,19 +31,19 @@ mod __lps_Widgets {
             let mode: Signal<String> = Signal::new(String::from("Auto"));
             let pad: Signal<f32> = Signal::new(8.0);
             let accent: Signal<Color> = Signal::new(Color::rgb(255, 128, 0));
-            let __lps_root = ui::column_of({
+            let __lps_root = ui::FlexBox::column().hug().with_children({
                 let mut children: Vec<Box<dyn Node>> = Vec::new();
-                children.push(ui::text(name.map(|name| format!("Hello {name}!"))).into_node());
-                children.push(ui::text(&name).into_node());
-                children.push(ui::text("say \"hi\" \\ {braces}").color(Color::rgb(255, 128, 0)).into_node());
-                children.push(ui::text(
+                children.push(ui::Text::new(name.map(|name| format!("Hello {name}!"))).into_node());
+                children.push(ui::Text::new(&name).into_node());
+                children.push(ui::Text::new("say \"hi\" \\ {braces}").color(Color::rgb(255, 128, 0)).into_node());
+                children.push(ui::Text::new(
                     name.zip(&taps).zip(&level).map(|((name, taps), level)| format!("{name}: {taps} taps, level {level}")),
                 ).into_node());
-                children.push(ui::text(
+                children.push(ui::Text::new(
                     taps.map(|taps| if *taps > 3 { String::from("many") } else { String::from("few") }),
                 )
                 .color(Color::rgba(16, 32, 48, 64)).into_node());
-                children.push(ui::button("Tap").on_click({
+                children.push(ui::Button::new("Tap").on_clicked({
                     let taps = taps.clone();
                     let mode = mode.clone();
                     move || {
@@ -54,120 +54,122 @@ mod __lps_Widgets {
                         }
                     }
                 }).into_node());
-                children.push(ui::button("Up").on_click({
+                children.push(ui::Button::new("Up").on_clicked({
                     let level = level.clone();
                     move || {
                         let value = f32::min(*level.get() + 0.1, 1.0);
                         level.set(value);
                     }
                 }).into_node());
-                children.push(ui::progress(level.map(|level| (*level * 2.0) - 0.5))
+                children.push(ui::ProgressBar::new(level.map(|level| (*level * 2.0) - 0.5))
                     .color(Color::rgb(0, 255, 0))
                     .track(Color::rgb(51, 51, 51))
-                    .with_label().into_node());
-                children.push(ui::slider(&level)
+                    .show_label().into_node());
+                children.push(ui::Slider::new(&level)
                     .width(120.0)
-                    .on_change({
+                    .on_changed({
                         let enabled = enabled.clone();
                         move |v| enabled.set(v > 0.5)
                     }).into_node());
-                children.push(ui::slider(level.map(|level| *level)).into_node());
-                children.push(ui::checkbox(&enabled)
+                children.push(ui::Slider::new(level.map(|level| *level)).into_node());
+                children.push(ui::Checkbox::new(&enabled)
                     .label(
                         enabled.map(|enabled| if *enabled { String::from("On") } else { String::from("Off") }),
                     )
-                    .on_toggle(move |on| { let _ = on; }).into_node());
-                children.push(ui::text_edit(&name)
+                    .on_toggled(move |on| { let _ = on; }).into_node());
+                children.push(ui::TextEdit::new(&name)
                     .placeholder("Name")
                     .width(200.0)
-                    .on_submit({
+                    .on_submitted({
                         let mode = mode.clone();
                         move |text| mode.set(String::from(text))
                     }).into_node());
-                children.push(ui::list(Vec::from(["a", "b", "c"].map(String::from)))
+                children.push(ui::ListView::new(Vec::from(["a", "b", "c"].map(String::from)))
                     .item_height(20.0)
                     .item_heights(heights())
                     .selected(selection())
                     .width(100.0)
                     .height(60.0)
-                    .on_select({
+                    .on_selected({
                         let taps = taps.clone();
                         move |index| {
                             let index = index as i32;
                             taps.set(index);
                         }
                     }).into_node());
-                children.push(ui::list(rows()).into_node());
-                children.push(ui::dropdown(
+                children.push(ui::ListView::new(rows()).into_node());
+                children.push(ui::Dropdown::new(
                     size.clone(),
                     Vec::from(["Small", "Medium", "Large"].map(String::from)),
                 )
                 .width(160.0).into_node());
-                children.push(ui::dropdown(Signal::new(String::from("x")), rows()).into_node());
+                children.push(ui::Dropdown::new(Signal::new(String::from("x")), rows()).into_node());
                 children.push(ui::row![
-                    ui::card(ui::text("card"))
+                    ui::Card::new(ui::Text::new("card"))
                         .padding(6.0)
-                        .bg(Color::rgb(255, 255, 255))
+                        .background(Color::rgb(255, 255, 255))
                         .border(Color::rgb(204, 204, 204)),
-                    ui::divider().color(Color::rgb(136, 136, 136)),
-                    ui::space(4.0, 4.0),
+                    ui::Divider::horizontal().color(Color::rgb(136, 136, 136)),
+                    ui::Space::new(4.0, 4.0),
                 ]
                 .gap(2.0).into_node());
-                children.push(ui::scroll(ui::text("scrolled")).into_node());
-                children.push(ui::touch(ui::image(pixels(), 16, 8))
-                    .on_tap({
+                children.push(ui::ScrollArea::new(ui::Text::new("scrolled")).into_node());
+                children.push(ui::TouchArea::new(ui::Image::new(pixels(), 16, 8))
+                    .on_tapped({
                         let taps = taps.clone();
                         move || taps.update(|n| *n += 1)
                     })
-                    .on_drag({
+                    .on_dragged({
                         let level = level.clone();
                         move |__lps_point| {
                             let (dx, dy) = (__lps_point.x, __lps_point.y);
                             level.set(dx + dy);
                         }
                     }).into_node());
-                children.push(ui::flex_row()
-                    .item(FlexItem::grow(ui::text("a"), 1.0)
+                children.push(ui::FlexBox::row()
+                    .item(FlexItem::grow(ui::Text::new("a"), 1.0)
                         .shrink(0.0)
-                        .with_min(10.0)
+                        .min_size(10.0)
                         .max_size(90.0)
                         .align_self(AlignItems::Center))
-                    .child(ui::text("b"))
-                    .with_children(["x", "y"].into_iter().map(|word| ui::text(word).into_node()))
+                    .child(ui::Text::new("b"))
+                    .with_children(
+                        ["x", "y"].into_iter().map(|word| ui::Text::new(word).into_node()),
+                    )
                     .padding(2.0)
                     .gap(4.0)
                     .justify(Justify::Center)
                     .align_items(AlignItems::Stretch)
                     .align_content(AlignContent::SpaceBetween)
-                    .wrap_mode(FlexWrap::Wrap).into_node());
-                children.push(ui::flex_column().child(ui::text("c")).into_node());
-                children.push(ui::drawing(draw)
+                    .wrap(FlexWrap::Wrap).into_node());
+                children.push(ui::FlexBox::column().child(ui::Text::new("c")).into_node());
+                children.push(ui::Drawing::new(draw)
                     .width(64.0)
                     .height(32.0)
-                    .redraw_on(&level)
-                    .redraw_on(&taps)
+                    .redraw(&level)
+                    .redraw(&taps)
                     .on_event(on_input).into_node());
-                children.push(ui::rich_text(intro_spans())
+                children.push(ui::RichText::new(intro_spans())
                     .line_spacing(2.0)
                     .color(Color::rgb(32, 32, 32))
                     .on_link({
                         let name = name.clone();
                         move |url| name.set(String::from(url))
                     }).into_node());
-                children.push(ui::markdown(&name)
+                children.push(ui::Markdown::new(&name)
                     .font_scale(1.25)
                     .on_link(move |url| { let _ = url; }).into_node());
-                children.push(ui::text(&mode).into_node());
-                children.extend([1, 2].into_iter().map(|item| ui::text({
+                children.push(ui::Text::new(&mode).into_node());
+                children.extend([1, 2].into_iter().map(|item| ui::Text::new({
                     let item = item.clone();
                     name.map(move |name| format!("Item {item} of {name}"))
                 }).into_node()));
-                children.push(ui::when(
+                children.push(ui::When::new(
                     enabled.zip(&level).map(|(enabled, level)| *enabled && (*level > 0.25)),
-                    ui::text("on"),
+                    ui::Text::new("on"),
                 )
-                .otherwise(ui::when(taps.map(|taps| *taps == 0), ui::text("untouched"))
-                    .otherwise(ui::text("off"))).into_node());
+                .otherwise(ui::When::new(taps.map(|taps| *taps == 0), ui::Text::new("untouched"))
+                    .otherwise(ui::Text::new("off"))).into_node());
                 children.push(Badge::new().into_node());
                 children
             })
@@ -218,7 +220,7 @@ mod __lps_Badge {
         /// Builds the widget tree; the `pub` fields are its properties.
         pub fn new() -> Self {
             let label: Signal<String> = Signal::new(String::from("new"));
-            let __lps_root = ui::text(&label);
+            let __lps_root = ui::Text::new(&label);
             Self {
                 __lps_root: __lps_root.into_node(),
             }
