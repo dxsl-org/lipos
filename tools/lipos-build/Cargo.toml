@@ -1,8 +1,3 @@
-# Host (std) crate, its own workspace; used as [build-dependencies], so Cargo
-# always compiles it for the host.
-# Build: cargo check --manifest-path gui/tools/lipos-build/Cargo.toml
-[workspace]
-
 [package]
 name        = "lipos-build"
 version     = "0.3.0"

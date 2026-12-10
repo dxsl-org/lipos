@@ -1,0 +1,47 @@
+# Lipos
+
+A small retained UI toolkit for Rust: `no_std` + `alloc`, CPU rendering into a
+pixel buffer, signal-driven partial repaint. Widgets read `Signal`s; a changed
+signal repaints only the widgets that read it. UI is written with the Rust
+builder, in `.lps` files compiled at build time, or inline with `lps!`.
+
+| Crate | Role | License |
+|---|---|---|
+| [`lipos`](libs/lipos) | Core: layout, widgets, signals, themes, renderer, `PixelTarget` contract | MIT OR Apache-2.0 |
+| [`lipos-raster`](libs/lipos-raster) | Pixel primitives: canvas, rounded rects, shadow, line icons, 8×8 bitmap font | MPL-2.0 |
+| [`lipos-text`](libs/lipos-text) | Glyph atlas and typography over `ab_glyph` | MPL-2.0 |
+| [`lipos-fonts`](libs/lipos-fonts) | Bundled Inter 4.1 and JetBrains Mono 2.304 | OFL-1.1 |
+| [`lipos-macros`](libs/lipos-macros) | `lps!`: `.lps` markup inline in Rust | MIT OR Apache-2.0 |
+| [`lipos-compiler`](tools/lipos-compiler) | The `.lps` compiler: source to Rust builder code | MIT OR Apache-2.0 |
+| [`lipos-build`](tools/lipos-build) | `build.rs` helper that compiles `*.lps` files | MIT OR Apache-2.0 |
+| [`lipos-winit`](libs/lipos-winit) | Desktop adapter: winit window plus softbuffer presentation | MIT OR Apache-2.0 |
+
+`tools/lipos-eject-tests` is a workspace-only test crate (never published).
+
+## Quick start
+
+```sh
+cargo run -p lipos-winit --example counter
+```
+
+The `.lps` language is specified in [docs/lps-language.md](docs/lps-language.md).
+
+## Platforms
+
+`lipos` depends on no OS crate. A platform supplies a `lipos::render::PixelTarget`
+(a CPU pixel buffer plus damage), feeds `lipos::event::Event`s and may report its
+palette through `lipos::theme::set_system`. `lipos-winit` does this on the
+desktop; [Cellos](https://github.com/dxsl-org/cellos) has its own adapter.
+
+## Development
+
+`scripts/check.sh` runs what CI runs: rustfmt; clippy `-D warnings` on the host
+and on `riscv64gc-unknown-none-elf` (the `no_std` core); tests and doctests;
+rustdoc `-D warnings`; `cargo publish --dry-run --workspace`; and the tests and
+the `no_std` build on the MSRV (1.88).
+
+## License
+
+Each crate states its license in its manifest and ships the license texts; see
+[LICENSE](LICENSE) for the overview and [NOTICE](NOTICE) for third-party
+material.

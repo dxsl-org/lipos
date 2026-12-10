@@ -1,7 +1,3 @@
-# Host (std) crate, its own workspace: the gui workspace builds no_std targets.
-# Build: cargo run --manifest-path gui/tools/lipos-compiler/Cargo.toml -- <file.lps>
-[workspace]
-
 [package]
 name        = "lipos-compiler"
 version     = "0.3.0"

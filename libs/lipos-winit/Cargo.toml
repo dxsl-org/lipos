@@ -1,8 +1,3 @@
-# Desktop adapter: runs Lipos in a winit window, presented with softbuffer.
-# std-only, so it is its own workspace (excluded from the no_std gui workspace).
-# Test: cargo test --manifest-path gui/libs/lipos-winit/Cargo.toml
-[workspace]
-
 [package]
 name = "lipos-winit"
 version = "0.3.0"

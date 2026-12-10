@@ -1,0 +1,19 @@
+Lipos — License Overview
+========================
+
+Copyright (c) 2025-2026 DXSL
+
+MIT License OR Apache License 2.0, at your option
+(each crate ships LICENSE-MIT and LICENSE-APACHE):
+  libs/lipos/  libs/lipos-macros/  libs/lipos-winit/
+  tools/lipos-compiler/  tools/lipos-build/  tools/lipos-eject-tests/
+
+Mozilla Public License 2.0 (file-level copyleft; see each crate's LICENSE):
+  libs/lipos-raster/  libs/lipos-text/
+  Code that links them keeps its own licence; changes to these files stay
+  MPL-2.0. A binary that contains them must tell recipients where to get their
+  source (MPL-2.0 §3.2).
+
+SIL Open Font License 1.1 (font data):
+  libs/lipos-fonts/ — Inter 4.1 and JetBrains Mono 2.304, unmodified;
+  full texts in libs/lipos-fonts/fonts/*/OFL.txt. See NOTICE.

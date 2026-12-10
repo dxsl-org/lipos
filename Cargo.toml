@@ -1,0 +1,13 @@
+[workspace]
+resolver = "3"
+members = [
+    "libs/lipos",
+    "libs/lipos-raster",
+    "libs/lipos-text",
+    "libs/lipos-fonts",
+    "libs/lipos-macros",
+    "libs/lipos-winit",
+    "tools/lipos-compiler",
+    "tools/lipos-build",
+    "tools/lipos-eject-tests",
+]

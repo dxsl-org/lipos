@@ -1,0 +1,30 @@
+Lipos — Third-Party Notices
+===========================
+
+History
+-------
+Lipos was developed as viUI inside Cellos (https://github.com/dxsl-org/cellos)
+and its graphical stack (https://github.com/dxsl-org/cellos-gui), and was
+extracted from cellos-gui with its history. lipos-raster and lipos-text began
+as part of Cellos's `ostd` (libs/ostd/src/display/); that earlier history is in
+the Cellos repository up to commit aeada68377, which moved them out.
+
+Inter 4.1 (libs/lipos-fonts/fonts/inter/)
+-----------------------------------------
+  Copyright (c) 2016 The Inter Project Authors
+  Source: https://github.com/rsms/inter/releases/tag/v4.1
+  Original static TTFs: Regular, SemiBold, Italic, SemiBoldItalic.
+  Licensed under the SIL Open Font License 1.1.
+  Full copyright and license: libs/lipos-fonts/fonts/inter/OFL.txt
+
+JetBrains Mono 2.304 (libs/lipos-fonts/fonts/jetbrains-mono/)
+-------------------------------------------------------------
+  Copyright 2020 The JetBrains Mono Project Authors
+  Source: https://github.com/JetBrains/JetBrainsMono/releases/tag/v2.304
+  Original static TTFs: Regular and Bold.
+  Licensed under the SIL Open Font License 1.1.
+  Full copyright and license: libs/lipos-fonts/fonts/jetbrains-mono/OFL.txt
+
+8x8 bitmap font (libs/lipos-raster/src/font8x8.rs)
+--------------------------------------------------
+  CP437-compatible 8x8 glyphs, public domain.
