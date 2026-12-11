@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Handlers (`clicked => { count += 1; }`) → `move` closures for the builder's
-//! callback, capturing clones of the signals they touch.
+//! callback, capturing clones of the signals and handles they touch. Action
+//! functions share the statement lowering.
 
 use super::emit::{block, call};
 use super::expr::Mode;
 use super::ty::Ty;
-use super::widgets::{Args, HandlerSpec, Widget};
-use super::Lower;
-use crate::syntax::ast::{AssignOp, Element, Handler, Stmt};
+use super::widgets::{Args, Widget};
+use super::{Conv, Lower, Named};
+use crate::syntax::ast::{AssignOp, Element, Handler, Span, Stmt, Target};
 
 impl Lower<'_> {
-    /// The `.on_x(closure)` calls for an element's handlers.
+    /// The `.on_x(closure)` calls for a widget element's handlers.
     pub fn handlers(&mut self, el: &Element, widget: &Widget) -> Vec<String> {
         let mut calls = Vec::new();
         for (i, h) in el.handlers.iter().enumerate() {
@@ -35,97 +36,162 @@ impl Lower<'_> {
                 );
                 continue;
             };
-            if let Some(closure) = self.handler(h, spec) {
+            let params: Vec<Ty> = spec.params.iter().map(|k| k.ty()).collect();
+            if let Some(closure) = self.closure(h, &params, spec.args, None) {
                 calls.push(call(&format!(".{}", spec.method), &[closure]));
             }
         }
         calls
     }
 
-    fn handler(&mut self, h: &Handler, spec: &HandlerSpec) -> Option<String> {
+    /// A handler's closure: `params` are the types it is called with, `ret`
+    /// the type its final `return` gives (a component callback's result).
+    pub(super) fn closure(
+        &mut self,
+        h: &Handler,
+        params: &[Ty],
+        args: Args,
+        ret: Option<&Ty>,
+    ) -> Option<String> {
         let names: Vec<String> = match &h.params {
             None => Vec::new(),
-            Some(params) if params.len() == spec.params.len() => {
-                params.iter().map(|p| p.text.clone()).collect()
+            Some(given) if given.len() == params.len() => {
+                given.iter().map(|p| p.text.clone()).collect()
             }
             Some(_) => {
                 self.error(
                     h.name.span.clone(),
-                    format!("`{}` takes {} parameter(s)", spec.name, spec.params.len()),
+                    format!("`{}` takes {} parameter(s)", h.name.text, params.len()),
                 );
                 return None;
             }
         };
         let scope = self.locals.len();
-        if let Some(params) = &h.params {
-            for (p, kind) in params.iter().zip(spec.params) {
-                self.push_local(p, kind.ty(), false);
+        if let Some(given) = &h.params {
+            for (p, ty) in given.iter().zip(params) {
+                self.push_local(p, ty.clone(), false);
             }
         }
         let mut captures: Vec<String> = Vec::new();
-        let mut lines = Vec::new();
-        for stmt in &h.body {
-            if let Some(line) = self.stmt(stmt, &mut captures) {
-                lines.push(line);
-            }
-        }
+        let lines = self.body(&h.body, ret, &h.name.span, &mut captures);
         self.locals.truncate(scope);
 
-        let (pattern, prelude) = params(spec, &names);
-        let body = match (prelude.is_empty(), lines.as_slice()) {
-            (true, [one]) => one.trim_end_matches(';').to_string(),
-            _ => block(&[prelude, lines].concat()),
-        };
-        let closure = format!("move |{pattern}| {body}");
-        if captures.is_empty() {
-            return Some(closure);
-        }
-        let mut outer: Vec<String> = captures
-            .iter()
-            .map(|c| format!("let {c} = {c}.clone();"))
-            .collect();
-        outer.push(closure);
-        Some(block(&outer))
+        let (pattern, prelude) = closure_params(args, params, &names);
+        Some(capturing(
+            &captures,
+            format!("move |{pattern}| {}", tail(prelude, lines)),
+        ))
     }
 
-    /// One statement, adding the names it uses to `captures`.
-    fn stmt(&mut self, stmt: &Stmt, captures: &mut Vec<String>) -> Option<String> {
-        let mut capture = |name: &str| {
-            if !captures.iter().any(|c| c == name) {
-                captures.push(name.to_string());
-            }
-        };
-        let (target, op, value) = match stmt {
-            Stmt::Rust(span) => {
-                let text = self.src[span.clone()].trim();
-                for word in text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')) {
-                    let is_loop = self.local(word).is_some_and(|l| l.is_loop);
-                    if is_loop || (self.prop(word).is_some() && self.local(word).is_none()) {
-                        capture(word);
+    /// Statements in order; with `ret`, the last one must be `return e;` and
+    /// becomes the tail expression.
+    pub(super) fn body(
+        &mut self,
+        stmts: &[Stmt],
+        ret: Option<&Ty>,
+        at: &Span,
+        captures: &mut Vec<String>,
+    ) -> Vec<String> {
+        let mut lines = Vec::new();
+        for (i, stmt) in stmts.iter().enumerate() {
+            let line = match stmt {
+                Stmt::Return(value) => match ret {
+                    None => {
+                        self.error(
+                            value.span.clone(),
+                            "`return` gives a component callback its result; this code \
+                             returns nothing",
+                        );
+                        None
                     }
-                }
-                return Some(format!("{{ {text} }}"));
+                    Some(_) if i + 1 != stmts.len() => {
+                        self.error(
+                            value.span.clone(),
+                            "`return` ends the handler: it must be the last statement",
+                        );
+                        None
+                    }
+                    Some(ty) => self.returned(value, ty, captures),
+                },
+                Stmt::Call(e) => self.call_stmt(e, captures),
+                Stmt::Rust(span) => Some(self.rust_stmt(span, captures)),
+                Stmt::Assign { target, op, value } => self.assign(target, *op, value, captures),
+            };
+            lines.extend(line);
+        }
+        if let Some(ty) = ret {
+            if !stmts.iter().any(|s| matches!(s, Stmt::Return(_))) {
+                self.error(
+                    at.clone(),
+                    format!("this handler must end with `return value;` giving {ty}"),
+                );
             }
-            Stmt::Assign { target, op, value } => (target, *op, value),
+        }
+        lines
+    }
+
+    fn returned(
+        &mut self,
+        value: &crate::syntax::ast::Expr,
+        ty: &Ty,
+        captures: &mut Vec<String>,
+    ) -> Option<String> {
+        let l = self.expr(value, Mode::Handler)?;
+        let code = self.coerce(&l, ty, &value.span)?;
+        add_captures(captures, &l);
+        Some(if *ty == Ty::Str && !l.owned {
+            format!("String::from({code})")
+        } else {
+            code
+        })
+    }
+
+    fn rust_stmt(&mut self, span: &Span, captures: &mut Vec<String>) -> String {
+        let text = self.src[span.clone()].trim();
+        for word in text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')) {
+            let is_loop = self.local(word).is_some_and(|l| l.is_loop);
+            let held = self.local(word).is_none()
+                && (self.props.iter().any(|p| p.var == word)
+                    || self.callback(word).is_some()
+                    || self.func(word).is_some()
+                    || matches!(self.named(word), Some(Named::Component(_))));
+            if (is_loop || held) && !captures.iter().any(|c| c == word) {
+                captures.push(word.to_string());
+            }
+        }
+        format!("{{ {text} }}")
+    }
+
+    fn assign(
+        &mut self,
+        target: &Target,
+        op: AssignOp,
+        value: &crate::syntax::ast::Expr,
+        captures: &mut Vec<String>,
+    ) -> Option<String> {
+        let key = match &target.object {
+            None => target.name.text.clone(),
+            Some(o) => format!("{}.{}", o.text, target.name.text),
         };
-        let Some(prop) = self
-            .prop(&target.text)
-            .filter(|_| self.local(&target.text).is_none())
-        else {
-            self.error(
-                target.span.clone(),
-                format!(
-                    "`{}` is not a property; only properties can be assigned",
-                    target.text
+        let found = self
+            .prop(&key)
+            .filter(|_| target.object.is_some() || self.local(&key).is_none())
+            .map(|p| (p.var.clone(), p.ty.clone(), p.conv));
+        let Some((var, ty, conv)) = found else {
+            let message = match &target.object {
+                Some(o) => self.member_error(o, &target.name.text),
+                None => format!(
+                    "`{key}` is not a property; only properties and members of named \
+                     elements can be assigned"
                 ),
-            );
+            };
+            self.error(target.span.clone(), message);
             return None;
         };
-        let (name, ty) = (prop.name.clone(), prop.ty.clone());
-        if op != AssignOp::Set && !ty.is_numeric() {
+        if op != AssignOp::Set && (!ty.is_numeric() || conv == Conv::Index) {
             self.error(
                 target.span.clone(),
-                format!("`{name}` is {ty}; `+=` and `-=` take numbers"),
+                format!("`{key}` is {ty}; `+=` and `-=` take numbers"),
             );
             return None;
         }
@@ -141,39 +207,81 @@ impl Lower<'_> {
         if ty == Ty::Str && !l.owned {
             code = format!("String::from({code})");
         }
-        capture(&name);
-        for p in l.props.iter().chain(&l.loops) {
-            capture(p);
+        if conv == Conv::Index {
+            code = format!("usize::try_from({code}).ok()");
         }
+        if !captures.contains(&var) {
+            captures.push(var.clone());
+        }
+        add_captures(captures, &l);
         // A value read from a signal is computed before the write borrows it.
         let reads = !l.props.is_empty();
-        let line = match op {
+        Some(match op {
             AssignOp::Set if reads => {
-                format!("{{\n    let value = {code};\n    {name}.set(value);\n}}")
+                format!("{{\n    let value = {code};\n    {var}.set(value);\n}}")
             }
-            AssignOp::Set => format!("{name}.set({code});"),
+            AssignOp::Set => format!("{var}.set({code});"),
             AssignOp::Add | AssignOp::Sub => {
                 let sym = if op == AssignOp::Add { "+=" } else { "-=" };
                 if reads {
                     format!(
-                        "{{\n    let delta = {code};\n    {name}.update(|n| *n {sym} delta);\n}}"
+                        "{{\n    let delta = {code};\n    {var}.update(|n| *n {sym} delta);\n}}"
                     )
                 } else {
-                    format!("{name}.update(|n| *n {sym} {code});")
+                    format!("{var}.update(|n| *n {sym} {code});")
                 }
             }
-        };
-        Some(line)
+        })
+    }
+}
+
+/// Adds what code `l` reads or calls to a closure's captures.
+pub(super) fn add_captures(captures: &mut Vec<String>, l: &super::expr::Lowered) {
+    for name in l.props.iter().chain(&l.loops).chain(&l.captures) {
+        if !captures.contains(name) {
+            captures.push(name.clone());
+        }
+    }
+}
+
+/// `{ let a = a.clone(); closure }`, or the closure alone.
+pub(super) fn capturing(captures: &[String], closure: String) -> String {
+    if captures.is_empty() {
+        return closure;
+    }
+    let mut outer: Vec<String> = captures
+        .iter()
+        .map(|c| format!("let {c} = {c}.clone();"))
+        .collect();
+    outer.push(closure);
+    block(&outer)
+}
+
+/// A closure body: one expression, or a block.
+pub(super) fn tail(prelude: Vec<String>, lines: Vec<String>) -> String {
+    match (prelude.is_empty(), lines.as_slice()) {
+        (true, [one]) => one.trim_end_matches(';').to_string(),
+        _ => block(&[prelude, lines].concat()),
     }
 }
 
 /// The closure's parameter pattern, and the lines turning the builder's
 /// arguments into the handler's parameters.
-fn params(spec: &HandlerSpec, names: &[String]) -> (String, Vec<String>) {
-    let unnamed = || vec!["_"; spec.params.len()].join(", ");
-    match (spec.args, names) {
+pub(super) fn closure_params(args: Args, params: &[Ty], names: &[String]) -> (String, Vec<String>) {
+    let unnamed = || vec!["_"; params.len()].join(", ");
+    match (args, names) {
         (_, []) => (unnamed(), Vec::new()),
         (Args::Direct, names) => (names.join(", "), Vec::new()),
+        // Text arrives owned (`String`); the handler reads it as `&str`.
+        (Args::Owned, names) => {
+            let prelude = names
+                .iter()
+                .zip(params)
+                .filter(|(_, ty)| **ty == Ty::Str)
+                .map(|(n, _)| format!("let {n} = {n}.as_str();"))
+                .collect();
+            (names.join(", "), prelude)
+        }
         (Args::Index, [index]) => (
             index.clone(),
             vec![format!("let {index} = {index} as i32;")],

@@ -5,19 +5,20 @@
 mod __lps_Widgets {
     use super::*;
     use ::lipos::__lps::{
-        format, ui, vec, AlignContent, AlignItems, Box, Color, FlexItem, FlexWrap, IntoNode,
-        Justify, Length, Node, Signal, String, TextSpan, ToString, Vec,
+        format, ui, vec, AlignContent, AlignItems, Box, Callback, Color, FlexItem, FlexWrap,
+        IntoNode, Justify, Length, Node, Rc, Signal, String, TextSpan, ToString, TreeSlot, Vec,
     };
     const _: () = ::lipos::__lps::ABI_V1;
 
     /// Generated from `component Widgets`.
+    #[derive(Clone)]
     pub struct Widgets {
         pub level: Signal<f32>,
         pub enabled: Signal<bool>,
         pub name: Signal<String>,
         pub taps: Signal<i32>,
         pub size: Signal<String>,
-        __lps_root: Box<dyn Node>,
+        __lps_root: TreeSlot,
     }
 
     impl Widgets {
@@ -49,7 +50,7 @@ mod __lps_Widgets {
                     move || {
                         taps.update(|n| *n += 1);
                         {
-                            let value = format!("Tapped {}", *taps.get());
+                            let value = format!("Tapped {}", taps.value());
                             mode.set(value);
                         }
                     }
@@ -57,7 +58,7 @@ mod __lps_Widgets {
                 children.push(ui::Button::new("Up").on_clicked({
                     let level = level.clone();
                     move || {
-                        let value = f32::min(*level.get() + 0.1, 1.0);
+                        let value = f32::min(level.value() + 0.1, 1.0);
                         level.set(value);
                     }
                 }).into_node());
@@ -87,7 +88,7 @@ mod __lps_Widgets {
                 children.push(ui::ListView::new(Vec::from(["a", "b", "c"].map(String::from)))
                     .item_height(20.0)
                     .item_heights(heights())
-                    .selected(selection())
+                    .selected(Signal::new(usize::try_from(1).ok()))
                     .width(100.0)
                     .height(60.0)
                     .on_selected({
@@ -183,7 +184,7 @@ mod __lps_Widgets {
                 name,
                 taps,
                 size,
-                __lps_root: __lps_root.into_node(),
+                __lps_root: TreeSlot::new(__lps_root),
             }
         }
     }
@@ -196,7 +197,7 @@ mod __lps_Widgets {
 
     impl IntoNode for Widgets {
         fn into_node(self) -> Box<dyn Node> {
-            self.__lps_root
+            self.__lps_root.into_node()
         }
     }
 }
@@ -206,14 +207,15 @@ pub use __lps_Widgets::Widgets;
 mod __lps_Badge {
     use super::*;
     use ::lipos::__lps::{
-        format, ui, vec, AlignContent, AlignItems, Box, Color, FlexItem, FlexWrap, IntoNode,
-        Justify, Length, Node, Signal, String, TextSpan, ToString, Vec,
+        format, ui, vec, AlignContent, AlignItems, Box, Callback, Color, FlexItem, FlexWrap,
+        IntoNode, Justify, Length, Node, Rc, Signal, String, TextSpan, ToString, TreeSlot, Vec,
     };
     const _: () = ::lipos::__lps::ABI_V1;
 
     /// Generated from `component Badge`.
+    #[derive(Clone)]
     pub struct Badge {
-        __lps_root: Box<dyn Node>,
+        __lps_root: TreeSlot,
     }
 
     impl Badge {
@@ -222,7 +224,7 @@ mod __lps_Badge {
             let label: Signal<String> = Signal::new(String::from("new"));
             let __lps_root = ui::Text::new(&label);
             Self {
-                __lps_root: __lps_root.into_node(),
+                __lps_root: TreeSlot::new(__lps_root),
             }
         }
     }
@@ -235,7 +237,7 @@ mod __lps_Badge {
 
     impl IntoNode for Badge {
         fn into_node(self) -> Box<dyn Node> {
-            self.__lps_root
+            self.__lps_root.into_node()
         }
     }
 }

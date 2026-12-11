@@ -133,7 +133,8 @@ impl Parser<'_> {
         Ok(Expr { kind, span: t.span })
     }
 
-    /// `true`, `false`, `self.name`, `name`, `name(args)` or `a::b`.
+    /// `true`, `false`, `self.name`, `name`, `name(args)`, `name.member`,
+    /// `name.f(args)` or `a::b`.
     fn word(&mut self) -> PResult<Expr> {
         let start = self.peek().span.start;
         let kind = match self.text(self.peek()) {
@@ -160,6 +161,14 @@ impl Parser<'_> {
                 } else if self.eat_punct("(") {
                     let args = self.items(")")?;
                     ExprKind::Call(name, args)
+                } else if self.at_punct(".") && self.peek_at(1).kind == Tok::Ident {
+                    self.bump();
+                    let member = self.name("a member name")?;
+                    if self.eat_punct("(") {
+                        ExprKind::MethodCall(name, member, self.items(")")?)
+                    } else {
+                        ExprKind::Member(name, member)
+                    }
                 } else {
                     ExprKind::Name(name.text)
                 }

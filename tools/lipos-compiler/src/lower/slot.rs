@@ -5,7 +5,7 @@
 use super::expr::{Lowered, Mode};
 use super::ty::Ty;
 use super::widgets::{Kind, Slot};
-use super::Lower;
+use super::{Conv, Lower};
 use crate::syntax::ast::{Binding, Expr, ExprKind};
 
 impl Kind {
@@ -21,11 +21,32 @@ impl Kind {
     }
 }
 
+/// The type and holding of a widget property the widget writes back, which
+/// is what a named element exposes as a member (`input.text`).
+pub(crate) fn exposed(slot: Slot) -> Option<(Ty, Conv)> {
+    match slot {
+        Slot::Bound(kind) | Slot::Signal(kind) => Some((kind.ty(), Conv::Plain)),
+        Slot::Index => Some((Ty::Int, Conv::Index)),
+        _ => None,
+    }
+}
+
 impl Lower<'_> {
     /// The builder code for `binding` of a property taking `slot`, or `None`
     /// after reporting why it does not fit.
     pub fn slot(&mut self, binding: &Binding, slot: Slot) -> Option<String> {
         let value = &binding.value;
+        if binding.two_way && matches!(slot, Slot::Index) {
+            self.error(
+                binding.name.span.clone(),
+                format!(
+                    "`{0}` is an index the widget keeps (-1 for none) and cannot be shared with \
+                     `@=`; name the element (`as rows`) and read or set `rows.{0}`",
+                    binding.name.text
+                ),
+            );
+            return None;
+        }
         if binding.two_way && !matches!(slot, Slot::Bound(_) | Slot::Signal(_)) {
             self.error(
                 binding.name.span.clone(),
@@ -37,6 +58,9 @@ impl Lower<'_> {
             return None;
         }
         match slot {
+            Slot::Index => self
+                .fixed(value, &Ty::Int)
+                .map(|v| format!("Signal::new(usize::try_from({v}).ok())")),
             Slot::Value(kind) => self.reactive(value, kind, false),
             Slot::Bound(kind) if binding.two_way => {
                 self.shared(value, kind).map(|p| format!("&{p}"))
@@ -103,7 +127,7 @@ impl Lower<'_> {
     }
 
     /// The property a two-way binding shares; it must have the slot's type.
-    fn shared(&mut self, e: &Expr, kind: Kind) -> Option<String> {
+    pub(super) fn shared(&mut self, e: &Expr, kind: Kind) -> Option<String> {
         let Some(p) = self.prop_name(e) else {
             self.error(e.span.clone(), "`@=` shares a property: write its name");
             return None;

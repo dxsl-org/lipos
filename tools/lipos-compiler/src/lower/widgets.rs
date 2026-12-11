@@ -28,6 +28,9 @@ pub(crate) enum Slot {
     Bound(Kind),
     /// A `Signal<T>` the widget writes into: `@=` a property, or a constant.
     Signal(Kind),
+    /// An int held as `Signal<Option<usize>>` the widget writes into (`-1` is
+    /// none): a constant, or a member of the named element.
+    Index,
     /// A value computed once, when the widget is built.
     Fixed(Kind),
     /// `impl Into<Length>`: a length in px, `fill` or `shrink`.
@@ -66,6 +69,9 @@ pub(crate) struct PropSpec {
 pub(crate) enum Args {
     /// One argument per parameter, as given.
     Direct,
+    /// One argument per parameter, text as an owned `String` (component
+    /// callbacks, action functions).
+    Owned,
     /// A `usize` index, as an int.
     Index,
     /// A `Point`, as two floats `(x, y)`.

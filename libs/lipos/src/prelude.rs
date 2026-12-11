@@ -17,7 +17,7 @@ pub use crate::theme::{
 };
 pub use crate::value::Value;
 pub use crate::widgets::*;
-pub use crate::App;
+pub use crate::{App, Callback, TreeSlot};
 
 /// Everything in the prelude, plus what implementing [`Node`](crate::Node)
 /// takes: `use lipos::prelude::widget::*`.

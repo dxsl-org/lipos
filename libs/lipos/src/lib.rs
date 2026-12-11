@@ -20,6 +20,7 @@ extern crate alloc;
 pub mod animation;
 mod app_runner;
 mod canvas;
+mod component;
 mod dirty;
 pub mod event;
 mod font_context;
@@ -53,6 +54,7 @@ pub mod render {
 }
 
 pub use app_runner::App;
+pub use component::{Callback, TreeSlot};
 pub use node::IntoNode;
 pub use node::Node;
 pub use renderer::TargetRenderer;
@@ -87,8 +89,8 @@ pub mod __lps {
     pub use crate::layout::Length;
     pub use crate::render::Color;
     pub use crate::widgets::{AlignContent, AlignItems, FlexItem, FlexWrap, Justify, TextSpan};
-    pub use crate::{IntoNode, Node, Signal};
-    pub use alloc::{boxed::Box, format, string::String, string::ToString, vec, vec::Vec};
+    pub use crate::{Callback, IntoNode, Node, Signal, TreeSlot};
+    pub use alloc::{boxed::Box, format, rc::Rc, string::String, string::ToString, vec, vec::Vec};
 }
 
 /// A column of anything that is a widget: a

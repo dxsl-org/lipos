@@ -13,16 +13,13 @@ pub(crate) type PResult<T> = Result<T, Diagnostic>;
 const RESERVED: &[&str] = &[
     "import",
     "export",
-    "callback",
     "animate",
     "states",
     "transitions",
     "global",
     "struct",
     "enum",
-    "return",
     "let",
-    "fn",
     "match",
     "while",
     "loop",
@@ -141,9 +138,19 @@ impl<'a> Parser<'a> {
         let name = self.name("a component name")?;
         self.expect_punct("{")?;
         let mut properties = Vec::new();
+        let mut callbacks = Vec::new();
+        let mut functions = Vec::new();
         let mut body = Vec::new();
         while !self.eat_punct("}") {
-            if self.at_word("pub") || self.at_word("property") {
+            let public_fn = self.at_word("pub") && self.peek_word_at(1) == Some("fn");
+            if public_fn {
+                self.bump();
+                functions.push(self.function(true)?);
+            } else if self.at_word("fn") {
+                functions.push(self.function(false)?);
+            } else if self.at_word("callback") {
+                callbacks.push(self.callback()?);
+            } else if self.at_word("pub") || self.at_word("property") {
                 properties.push(self.property()?);
             } else if let Some(word) = ["in", "out", "private"].iter().find(|w| self.at_word(w)) {
                 return self.error(
@@ -153,15 +160,37 @@ impl<'a> Parser<'a> {
                          field the app can read and write, `property` for a private one"
                     ),
                 );
+            } else if let Some(word) = ["pure", "public", "function"]
+                .iter()
+                .find(|w| self.at_word(w))
+            {
+                return self.error(
+                    self.peek().span.clone(),
+                    format!(
+                        "`{word}` is not .lps: write `fn name(a: int) -> int {{ a * 2 }}` (a \
+                         function computing a value), `fn name() {{ .. }}` (one running \
+                         statements), and `pub fn` to make it callable from outside"
+                    ),
+                );
             } else {
-                body.push(self.node("a property, an element, `if` or `for`")?);
+                body.push(
+                    self.node("a property, a callback, a function, an element, `if` or `for`")?,
+                );
             }
         }
         Ok(Component {
             name,
             properties,
+            callbacks,
+            functions,
             body,
         })
+    }
+
+    /// The identifier `ahead` tokens on, if it is one.
+    pub fn peek_word_at(&self, ahead: usize) -> Option<&'a str> {
+        let t = self.peek_at(ahead);
+        (t.kind == Tok::Ident).then(|| self.text(t))
     }
 
     fn property(&mut self) -> PResult<Property> {
@@ -206,8 +235,22 @@ impl<'a> Parser<'a> {
         if self.at_word("for") {
             return Ok(Node::For(self.for_node()?));
         }
-        if self.peek().kind == Tok::Ident && self.peek_at(1).kind == Tok::Punct("{") {
-            return Ok(Node::Element(self.element()?));
+        if self.peek().kind == Tok::Ident {
+            let named =
+                self.peek_word_at(1) == Some("as") && self.peek_at(3).kind == Tok::Punct("{");
+            if named || self.peek_at(1).kind == Tok::Punct("{") {
+                return Ok(Node::Element(self.element()?));
+            }
+            if self.peek_at(1).kind == Tok::Punct(":=") {
+                let (id, widget) = (
+                    self.text(self.peek()),
+                    self.peek_word_at(2).unwrap_or("Element"),
+                );
+                return self.error(
+                    self.peek().span.start..self.peek_at(1).span.end,
+                    format!("name an element with `as`: write `{widget} as {id} {{ .. }}`"),
+                );
+            }
         }
         self.unexpected(what)
     }

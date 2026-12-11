@@ -3,12 +3,13 @@
 //! widget API. Both are run side by side through the same input; they must
 //! draw the same pixels and hold the same state after each step.
 
+mod components_twin;
 mod widgets_twin;
 
 use lipos::prelude::widget::*;
 use lipos::testing::Harness;
 
-use super::{counter, widgets};
+use super::{components, counter, widgets};
 
 /// One input step, delivered to both trees.
 enum Step {
@@ -115,5 +116,53 @@ fn widgets_match_their_rust_twin() {
     assert_ne!(
         state(&t),
         (0.5, true, String::from("Lipos"), 0, String::from("Medium"))
+    );
+}
+
+/// Where the `Search` at the top of `components.lps` has its input and its
+/// *Go* button (the input is 120 px wide).
+const INPUT: (f32, f32) = (8.0, 8.0);
+const GO: (f32, f32) = (132.0, 8.0);
+
+#[test]
+fn components_match_their_rust_twin() {
+    let ejected = components::App::new();
+    let e = (ejected.searches.clone(), ejected.level.clone());
+    let (twin, (searches, level, _)) = components_twin::app();
+    let t = (searches, level);
+    let state = |(searches, level): &(Signal<i32>, Signal<f32>)| (*searches.get(), *level.get());
+    let mut steps = vec![
+        Step::Click(INPUT.0, INPUT.1),
+        Step::Type("lipos"),
+        Step::Click(GO.0, GO.1),
+    ];
+    steps.extend(sweep(320.0, 640.0));
+    assert_twins(
+        (320, 640),
+        (ejected.into_node(), || state(&e)),
+        (twin.into_node(), || state(&t)),
+        &steps,
+    );
+}
+
+#[test]
+fn a_search_reports_through_its_callback() {
+    let app = components::App::new();
+    let searches = app.searches.clone();
+    let mut ui = Harness::new(app, (320, 640));
+    ui.click(INPUT.0, INPUT.1);
+    ui.type_text("lipos");
+    ui.click(GO.0, GO.1);
+    assert_eq!(*searches.get(), 1, "the callback ran once");
+    let (twin, (twin_searches, _, status)) = components_twin::app();
+    let mut expected = Harness::new(twin, (320, 640));
+    expected.click(INPUT.0, INPUT.1);
+    expected.type_text("lipos");
+    expected.click(GO.0, GO.1);
+    assert_eq!(*twin_searches.get(), 1);
+    assert_eq!(*status.get(), "found");
+    assert!(
+        ui.frame() == expected.frame(),
+        "both show `1 searches, last: found`"
     );
 }

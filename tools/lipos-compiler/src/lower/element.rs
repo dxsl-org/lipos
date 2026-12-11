@@ -86,7 +86,7 @@ impl Lower<'_> {
             }
         };
         self.push_local(&f.var, item, true);
-        let body = self.single(&f.body);
+        let body = self.scoped(&f.body);
         self.locals.pop();
         chain(
             format!("{}.into_iter()", iter.operand()),
@@ -101,10 +101,10 @@ impl Lower<'_> {
         let cond = self
             .reactive(&i.cond, Kind::Bool, false)
             .unwrap_or_else(|| "false".into());
-        let then = self.single(&i.then);
+        let then = self.scoped(&i.then);
         let mut calls = Vec::new();
         if let Some(otherwise) = &i.otherwise {
-            calls.push(call(".otherwise", &[self.single(otherwise)]));
+            calls.push(call(".otherwise", &[self.scoped(otherwise)]));
         }
         chain(call("ui::When::new", &[cond, then]), &calls)
     }
@@ -123,6 +123,13 @@ impl Lower<'_> {
         self.check_bindings(el, widget, in_flex);
         for spec in widget.props {
             let binding = el.bindings.iter().find(|b| b.name.text == spec.name);
+            if let Some(code) = self.member_slot(el, spec.name, spec.slot, binding) {
+                match spec.call {
+                    Call::Arg(_) => args.push(Some(code)),
+                    Call::Method(m) => calls.push(call(&format!(".{m}"), &[code])),
+                }
+                continue;
+            }
             match spec.call {
                 Call::Arg(default) => args.push(match binding {
                     Some(b) => self.slot(b, spec.slot),

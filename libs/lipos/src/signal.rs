@@ -42,6 +42,9 @@ struct SignalInner<T: 'static> {
     notifying: Cell<bool>,
     /// The value changed during a notification pass: run another one.
     renotify: Cell<bool>,
+    /// What [`Signal::follow`] keeps alive: the subscription on each source,
+    /// and the computation that source is the output of.
+    followed: RefCell<Vec<(SubscriptionHandle, Option<Rc<Link>>)>>,
 }
 
 /// Extra notification passes after re-entrant sets (see module docs).
@@ -88,6 +91,7 @@ impl<T: 'static> Signal<T> {
                 subs: RefCell::new(Vec::new()),
                 notifying: Cell::new(false),
                 renotify: Cell::new(false),
+                followed: RefCell::new(Vec::new()),
             }),
         }
     }
@@ -95,6 +99,15 @@ impl<T: 'static> Signal<T> {
     /// Borrow the current value. Do not hold across a `set()` call.
     pub fn get(&self) -> Ref<'_, T> {
         self.inner.value.borrow()
+    }
+
+    /// A copy of the current value. No borrow outlives the call, so the same
+    /// expression may set this signal: `count.set(count.value() + 1)`.
+    pub fn value(&self) -> T
+    where
+        T: Clone,
+    {
+        self.inner.value.borrow().clone()
     }
 
     /// Replace the value and notify all live subscribers.
@@ -123,6 +136,50 @@ impl<T: 'static> Signal<T> {
         }
         subs.push(rc);
         SubscriptionHandle { _rc: handle_rc }
+    }
+
+    /// Take `source`'s value now and each time it changes, for as long as this
+    /// signal lives. `source` is anything a widget property takes: a
+    /// `Signal`, a `Computed` or a constant. Setting this signal directly still
+    /// works; the next change of `source` overwrites it.
+    pub fn follow(&self, source: impl Into<crate::value::Value<T>>)
+    where
+        T: Clone + PartialEq,
+    {
+        let (source, link) = source.into().into_parts();
+        let now = source.get().clone();
+        self.set_if_changed(now);
+        // Weak both ways: two signals that follow each other (`bind`) must not
+        // keep each other alive.
+        let (from, to) = (source.downgrade(), self.downgrade());
+        let handle = source.subscribe(move || {
+            if let (Some(from), Some(to)) = (from.upgrade(), to.upgrade()) {
+                let value = from.get().clone();
+                to.set_if_changed(value);
+            }
+        });
+        self.inner.followed.borrow_mut().push((handle, link));
+    }
+
+    /// Share one value with `other` both ways: this signal takes `other`'s
+    /// value now, and a change of either sets the other.
+    pub fn bind(&self, other: &Signal<T>)
+    where
+        T: Clone + PartialEq,
+    {
+        self.follow(other);
+        other.follow(self);
+    }
+
+    /// `set`, unless the value is already `value` (no notification then).
+    fn set_if_changed(&self, value: T)
+    where
+        T: PartialEq,
+    {
+        let same = *self.get() == value;
+        if !same {
+            self.set(value);
+        }
     }
 
     /// A reference that does not keep this signal alive.

@@ -14,6 +14,8 @@ pub(crate) enum Ty {
     List(Box<Ty>),
     /// The value of a `rust { .. }` block: checked by rustc, not here.
     Rust,
+    /// What a callback or action returns when it returns nothing.
+    Unit,
 }
 
 impl Ty {
@@ -39,6 +41,7 @@ impl Ty {
             Ty::Color => "Color".into(),
             Ty::List(item) => format!("Vec<{}>", item.rust()),
             Ty::Rust => "_".into(),
+            Ty::Unit => "()".into(),
         }
     }
 
@@ -50,7 +53,7 @@ impl Ty {
             Ty::Str => "String::new()",
             Ty::Bool => "false",
             Ty::Color => "Color::TRANSPARENT",
-            Ty::List(_) | Ty::Rust => "Default::default()",
+            Ty::List(_) | Ty::Rust | Ty::Unit => "Default::default()",
         }
     }
 
@@ -79,6 +82,7 @@ impl fmt::Display for Ty {
             Ty::Color => f.write_str("color"),
             Ty::List(item) => write!(f, "a list of {item}"),
             Ty::Rust => f.write_str("a `rust` value"),
+            Ty::Unit => f.write_str("nothing"),
         }
     }
 }

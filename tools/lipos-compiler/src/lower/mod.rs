@@ -3,41 +3,64 @@
 //! widget property is checked as it is emitted, and each problem becomes a
 //! [`Diagnostic`] (the output is discarded when there is any).
 //!
-//! Each component becomes a module holding `pub struct Name`, whose `pub`
-//! properties are `Signal` fields, with `new()` building the tree and
-//! `IntoNode` handing it to a parent. Generated code names only
+//! Each component becomes a module holding `pub struct Name`, a `Clone`
+//! handle whose `pub` properties are `Signal` fields, with `new()` building
+//! the tree and `IntoNode` handing it to a parent. Generated code names only
 //! `::lipos::__lps` items and checks `ABI_V1`.
 
+mod component;
+mod component_use;
 mod element;
 mod element_checks;
 mod emit;
 mod expr;
 mod expr_ops;
+mod functions;
 mod handler;
+mod iface;
 mod names;
+mod scope;
 mod slot;
 mod ty;
 mod widget_table;
 mod widgets;
 
+use std::collections::HashMap;
+
 use crate::diagnostic::Diagnostic;
-use crate::syntax::ast::{Component, File, Name, Span};
-use emit::{indent, list};
+use crate::syntax::ast::{File, Function, Name, Span};
+use emit::indent;
+use iface::Iface;
 use ty::Ty;
 
 /// What the generated modules import; every generated name comes from here.
 const IMPORTS: &str = "use super::*;\nuse ::lipos::__lps::{\n    \
-    format, ui, vec, AlignContent, AlignItems, Box, Color, FlexItem, FlexWrap, IntoNode,\n    \
-    Justify, Length, Node, Signal, String, TextSpan, ToString, Vec,\n};\n\
+    format, ui, vec, AlignContent, AlignItems, Box, Callback, Color, FlexItem, FlexWrap,\n    \
+    IntoNode, Justify, Length, Node, Rc, Signal, String, TextSpan, ToString, TreeSlot, Vec,\n};\n\
     const _: () = ::lipos::__lps::ABI_V1;\n";
 
 /// Lint allowances for generated code: it is complete, not tidy.
 const ALLOW: &str = "#[allow(non_snake_case, unused_imports, unused_variables, unused_mut, \
     unused_parens, unused_braces, dead_code, clippy::all)]";
 
+/// How an `.lps` value is held in its signal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Conv {
+    /// As the value itself.
+    Plain,
+    /// An int held as `Option<usize>`: `-1` is `None` (`ListView.selected`).
+    Index,
+}
+
+/// A signal in scope: a property (`count`) or a member of a named element
+/// (`input.text`, held in the Rust variable `input_text`).
 pub(crate) struct Prop {
+    /// The `.lps` name: `count`, or `input.text` for a member.
     pub name: String,
+    /// The Rust variable holding the signal.
+    pub var: String,
     pub ty: Ty,
+    pub conv: Conv,
 }
 
 /// A `for` variable or handler parameter in scope.
@@ -48,13 +71,48 @@ pub(crate) struct Local {
     pub is_loop: bool,
 }
 
+/// What an element name refers to.
+#[derive(Clone)]
+pub(crate) enum Named {
+    Widget(&'static widgets::Widget),
+    /// Another component of the file, by name.
+    Component(String),
+}
+
+/// A function of the component being lowered.
+pub(crate) struct Func<'a> {
+    pub def: &'a Function,
+    pub name: String,
+    pub public: bool,
+    pub params: Vec<(String, Ty)>,
+    /// `Some` for a pure function, `None` for an action.
+    pub ret: Option<Ty>,
+    /// Signals a pure function reads (directly or through others), as Rust
+    /// variables, once it is lowered.
+    pub reads: Option<Vec<String>>,
+    /// Lowered (or found broken), so it is emitted once.
+    pub done: bool,
+}
+
 pub(crate) struct Lower<'a> {
     pub src: &'a str,
-    pub components: Vec<String>,
+    /// Every component of the file, with its interface.
+    pub ifaces: HashMap<String, Iface>,
     /// The component being lowered.
     pub current: String,
     pub props: Vec<Prop>,
     pub locals: Vec<Local>,
+    /// Element names in scope.
+    pub named: Vec<(String, Named)>,
+    /// Element names declared inside a `for` body or `if` branch.
+    pub hidden: Vec<String>,
+    pub callbacks: Vec<iface::CallbackSig>,
+    pub funcs: Vec<Func<'a>>,
+    /// Functions being lowered, innermost last (finds recursion).
+    pub lowering: Vec<String>,
+    /// Lowered pure functions (module items) and actions (`let` lines).
+    pub pure_items: Vec<String>,
+    pub action_lines: Vec<String>,
     pub diags: Vec<Diagnostic>,
 }
 
@@ -63,21 +121,48 @@ impl<'a> Lower<'a> {
         self.diags.push(Diagnostic::new(self.src, span, message));
     }
 
+    /// The signal an `.lps` name (`count`, `input.text`) refers to.
     pub fn prop(&self, name: &str) -> Option<&Prop> {
-        self.props.iter().find(|p| p.name == name)
+        self.props.iter().rev().find(|p| p.name == name)
     }
 
     pub fn local(&self, name: &str) -> Option<&Local> {
         self.locals.iter().rev().find(|l| l.name == name)
     }
 
-    /// Bring a loop variable or parameter into scope, unless it would hide a
-    /// property or another name.
+    pub fn named(&self, name: &str) -> Option<&Named> {
+        self.named
+            .iter()
+            .rev()
+            .find(|(n, _)| n == name)
+            .map(|(_, k)| k)
+    }
+
+    pub fn callback(&self, name: &str) -> Option<&iface::CallbackSig> {
+        self.callbacks.iter().find(|c| c.name == name)
+    }
+
+    pub fn func(&self, name: &str) -> Option<usize> {
+        self.funcs.iter().position(|f| f.name == name)
+    }
+
+    /// Whether `name` already names something a new name would clash with.
+    pub fn taken(&self, name: &str) -> bool {
+        self.prop(name).is_some()
+            || self.props.iter().any(|p| p.var == name)
+            || self.local(name).is_some()
+            || self.named(name).is_some()
+            || self.callback(name).is_some()
+            || self.func(name).is_some()
+    }
+
+    /// Bring a loop variable or parameter into scope, unless it would hide
+    /// another name.
     pub fn push_local(&mut self, name: &Name, ty: Ty, is_loop: bool) {
-        if self.prop(&name.text).is_some() || self.local(&name.text).is_some() {
+        if self.taken(&name.text) {
             self.error(
                 name.span.clone(),
-                format!("`{}` is already a property or variable here", name.text),
+                format!("`{}` is already a name here", name.text),
             );
         }
         names::check_rust_name(self, name);
@@ -90,17 +175,20 @@ impl<'a> Lower<'a> {
 }
 
 /// Rust source for `file`, or every problem found in it.
-pub(crate) fn generate(src: &str, file: &File) -> Result<String, Vec<Diagnostic>> {
+pub(crate) fn generate<'a>(src: &'a str, file: &'a File) -> Result<String, Vec<Diagnostic>> {
     let mut lower = Lower {
         src,
-        components: file
-            .components
-            .iter()
-            .map(|c| c.name.text.clone())
-            .collect(),
+        ifaces: iface::collect(file),
         current: String::new(),
         props: Vec::new(),
         locals: Vec::new(),
+        named: Vec::new(),
+        hidden: Vec::new(),
+        callbacks: Vec::new(),
+        funcs: Vec::new(),
+        lowering: Vec::new(),
+        pure_items: Vec::new(),
+        action_lines: Vec::new(),
         diags: Vec::new(),
     };
     let mut out = String::from(
@@ -121,84 +209,5 @@ pub(crate) fn generate(src: &str, file: &File) -> Result<String, Vec<Diagnostic>
         Ok(out)
     } else {
         Err(lower.diags)
-    }
-}
-
-impl Lower<'_> {
-    fn component(&mut self, comp: &Component) -> String {
-        self.props.clear();
-        self.current = comp.name.text.clone();
-        let mut fields = Vec::new();
-        let mut init = Vec::new();
-        let mut body = Vec::new();
-        for prop in &comp.properties {
-            let Some((ty, value)) = self.property(prop) else {
-                continue;
-            };
-            let rust_ty = ty.rust();
-            if prop.public {
-                fields.push(format!("pub {}: Signal<{rust_ty}>", prop.name.text));
-                init.push(prop.name.text.clone());
-            }
-            body.push(format!(
-                "let {}: Signal<{rust_ty}> = Signal::new({value});",
-                prop.name.text
-            ));
-            self.props.push(Prop {
-                name: prop.name.text.clone(),
-                ty,
-            });
-        }
-        fields.push("__lps_root: Box<dyn Node>".into());
-        init.push("__lps_root: __lps_root.into_node()".into());
-        let tree = if comp.body.is_empty() {
-            self.error(
-                comp.name.span.clone(),
-                format!("component `{}` has no elements", comp.name.text),
-            );
-            "ui::column![]".to_string()
-        } else {
-            self.single(&comp.body)
-        };
-        body.push(format!("let __lps_root = {tree};"));
-        body.push(list("Self {", &init, "}"));
-        let name = &comp.name.text;
-        format!(
-            "/// Generated from `component {name}`.\n{struct_}\n\n\
-             impl {name} {{\n    /// Builds the widget tree; the `pub` fields are its properties.\n    \
-             pub fn new() -> Self {{\n{body}\n    }}\n}}\n\n\
-             impl Default for {name} {{\n    fn default() -> Self {{\n        Self::new()\n    }}\n}}\n\n\
-             impl IntoNode for {name} {{\n    fn into_node(self) -> Box<dyn Node> {{\n        \
-             self.__lps_root\n    }}\n}}",
-            struct_ = list(&format!("pub struct {name} {{"), &fields, "}"),
-            body = indent(&indent(&body.join("\n"))),
-        )
-    }
-
-    /// The type and initial value of a property declaration.
-    fn property(&mut self, prop: &crate::syntax::ast::Property) -> Option<(Ty, String)> {
-        names::check_property(self, prop);
-        let Some(ty) = Ty::from_decl(&prop.ty.text) else {
-            self.error(
-                prop.ty.span.clone(),
-                format!(
-                    "unknown type `{}`; a property is int, float, length, string, bool or color",
-                    prop.ty.text
-                ),
-            );
-            return None;
-        };
-        let value = match &prop.default {
-            None => ty.zero().to_string(),
-            Some(default) => {
-                let fixed = self.fixed(default, &ty)?;
-                if ty == Ty::Str {
-                    format!("String::from({fixed})")
-                } else {
-                    fixed
-                }
-            }
-        };
-        Some((ty, value))
     }
 }

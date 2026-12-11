@@ -5,15 +5,16 @@
 mod __lps_Counter {
     use super::*;
     use ::lipos::__lps::{
-        format, ui, vec, AlignContent, AlignItems, Box, Color, FlexItem, FlexWrap, IntoNode,
-        Justify, Length, Node, Signal, String, TextSpan, ToString, Vec,
+        format, ui, vec, AlignContent, AlignItems, Box, Callback, Color, FlexItem, FlexWrap,
+        IntoNode, Justify, Length, Node, Rc, Signal, String, TextSpan, ToString, TreeSlot, Vec,
     };
     const _: () = ::lipos::__lps::ABI_V1;
 
     /// Generated from `component Counter`.
+    #[derive(Clone)]
     pub struct Counter {
         pub count: Signal<i32>,
-        __lps_root: Box<dyn Node>,
+        __lps_root: TreeSlot,
     }
 
     impl Counter {
@@ -32,7 +33,7 @@ mod __lps_Counter {
             .gap(8.0);
             Self {
                 count,
-                __lps_root: __lps_root.into_node(),
+                __lps_root: TreeSlot::new(__lps_root),
             }
         }
     }
@@ -45,7 +46,7 @@ mod __lps_Counter {
 
     impl IntoNode for Counter {
         fn into_node(self) -> Box<dyn Node> {
-            self.__lps_root
+            self.__lps_root.into_node()
         }
     }
 }

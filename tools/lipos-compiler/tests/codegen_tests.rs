@@ -94,8 +94,8 @@ fn handlers_read_current_values_before_writing() {
     assert_has(&rust, "move |v| {");
     assert_has(&rust, "level.set(v);");
     assert_has(&rust, "n.update(|n| *n += 1);");
-    assert_has(&rust, "let value = format!(\"{}\", *n.get());");
-    assert_has(&rust, "let delta = *level.get() / 2.0;");
+    assert_has(&rust, "let value = format!(\"{}\", n.value());");
+    assert_has(&rust, "let delta = level.value() / 2.0;");
 }
 
 #[test]
@@ -125,7 +125,7 @@ fn fixture(name: &str) -> std::path::PathBuf {
 #[test]
 fn fixtures_match_their_snapshots() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    for name in ["counter", "widgets"] {
+    for name in ["counter", "widgets", "components"] {
         let rust = gen(&std::fs::read_to_string(fixture(name)).unwrap());
         let snap = dir.join(format!("snapshots/{name}.rs"));
         if std::env::var_os("UPDATE_SNAPSHOTS").is_some() {

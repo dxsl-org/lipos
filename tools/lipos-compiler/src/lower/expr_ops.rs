@@ -205,13 +205,7 @@ impl Lower<'_> {
             "min" | "max" => 2,
             "abs" => 1,
             "clamp" => 3,
-            other => {
-                self.error(
-                    name.span.clone(),
-                    format!("unknown function `{other}`; expressions call min, max, abs and clamp (Rust goes in `rust {{ .. }}`)"),
-                );
-                return None;
-            }
+            _ => return self.user_call(e, name, args, mode),
         };
         if args.len() != arity {
             self.error(

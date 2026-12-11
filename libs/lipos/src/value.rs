@@ -28,6 +28,11 @@ impl<T: 'static> Value<T> {
             _source: None,
         }
     }
+
+    /// The signal and the computation keeping it updated, if any.
+    pub(crate) fn into_parts(self) -> (Signal<T>, Option<Rc<Link>>) {
+        (self.signal, self._source)
+    }
 }
 
 impl<T: 'static> Deref for Value<T> {

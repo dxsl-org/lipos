@@ -19,6 +19,7 @@ const IMPORTED: &[&str] = &[
     "AlignContent",
     "AlignItems",
     "Box",
+    "Callback",
     "Color",
     "FlexItem",
     "FlexWrap",
@@ -26,10 +27,12 @@ const IMPORTED: &[&str] = &[
     "Justify",
     "Length",
     "Node",
+    "Rc",
     "Signal",
     "String",
     "TextSpan",
     "ToString",
+    "TreeSlot",
     "Vec",
     "ui",
 ];
@@ -75,6 +78,17 @@ pub(super) fn check_component(lower: &mut Lower, comp: &Component, earlier: &[Co
                 "`{}` is a name the generated code uses; give the component another name",
                 name.text
             ),
+        );
+    }
+}
+
+/// A callback or function name: a valid Rust name, not taken in the component.
+pub(super) fn check_member_name(lower: &mut Lower, name: &Name) {
+    check_rust_name(lower, name);
+    if lower.taken(&name.text) {
+        lower.error(
+            name.span.clone(),
+            format!("`{}` is already a name here", name.text),
         );
     }
 }

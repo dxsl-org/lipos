@@ -21,7 +21,40 @@ pub(crate) struct File {
 pub(crate) struct Component {
     pub name: Name,
     pub properties: Vec<Property>,
+    pub callbacks: Vec<CallbackDecl>,
+    pub functions: Vec<Function>,
     pub body: Vec<Node>,
+}
+
+/// `callback name(p: type, ..) [-> type];`
+#[derive(Debug)]
+pub(crate) struct CallbackDecl {
+    pub name: Name,
+    pub params: Vec<Param>,
+    pub ret: Option<Name>,
+}
+
+/// `name: type` in a callback or function declaration.
+#[derive(Debug, Clone)]
+pub(crate) struct Param {
+    pub name: Name,
+    pub ty: Name,
+}
+
+/// `[pub] fn name(params) -> type { expr }` (pure) or
+/// `[pub] fn name(params) { stmts }` (action).
+#[derive(Debug)]
+pub(crate) struct Function {
+    pub public: bool,
+    pub name: Name,
+    pub params: Vec<Param>,
+    pub body: FnBody,
+}
+
+#[derive(Debug)]
+pub(crate) enum FnBody {
+    Pure { ret: Name, expr: Expr },
+    Action(Vec<Stmt>),
 }
 
 #[derive(Debug)]
@@ -52,6 +85,8 @@ impl Node {
 #[derive(Debug)]
 pub(crate) struct Element {
     pub name: Name,
+    /// `as id`
+    pub id: Option<Name>,
     pub bindings: Vec<Binding>,
     pub handlers: Vec<Handler>,
     pub children: Vec<Node>,
@@ -78,12 +113,25 @@ pub(crate) struct Handler {
 pub(crate) enum Stmt {
     /// `target op value;`
     Assign {
-        target: Name,
+        target: Target,
         op: AssignOp,
         value: Expr,
     },
+    /// `f(args);` or `name.f(args);`: an expression of kind `Call`/`MethodCall`.
+    Call(Expr),
+    /// `return value;`
+    Return(Expr),
     /// `rust { .. }`: the span of the Rust text.
     Rust(Span),
+}
+
+/// What an assignment writes: a property (`count`, `self.count`) or a member
+/// of a named element (`input.text`).
+#[derive(Debug)]
+pub(crate) struct Target {
+    pub object: Option<Name>,
+    pub name: Name,
+    pub span: Span,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -134,6 +182,10 @@ pub(crate) enum ExprKind {
     /// `a::b::c`, a Rust item.
     Path(Vec<String>),
     Call(Name, Vec<Expr>),
+    /// `name.member`: a member of a named element.
+    Member(Name, Name),
+    /// `name.f(args)`: a function of a named component element.
+    MethodCall(Name, Name, Vec<Expr>),
     Unary(UnaryOp, Box<Expr>),
     Binary(Box<Expr>, BinOp, Box<Expr>),
     Ternary(Box<Expr>, Box<Expr>, Box<Expr>),

@@ -4,6 +4,7 @@
 pub(crate) mod ast;
 mod lexer;
 mod parse_expr;
+mod parse_member;
 mod parse_node;
 mod parser;
 mod rust_block;

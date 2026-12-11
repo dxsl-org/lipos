@@ -52,11 +52,7 @@ fn unsupported_values_are_errors_at_the_value() {
         "yes",
     );
     assert_error("Text { text: \"a\" + 1; }", "join text with", "\"a\" + 1");
-    assert_error(
-        "Column { padding: n; }",
-        "property `n` cannot be read here",
-        "n",
-    );
+    assert_error("Column { padding: n; }", "`n` cannot be read here", "n");
     assert_error("Text { text: \"\\q\"; }", "unknown escape `\\q`", "\\q");
 }
 
@@ -76,7 +72,7 @@ fn malformed_expressions_are_syntax_errors() {
 fn reserved_and_removed_syntax_is_rejected_by_name() {
     let one = |src: &str| errors(src).remove(0).message;
     assert!(one("import \"x.lps\";").contains("expected `component`"));
-    assert!(one("component T { callback done; }").contains("`callback` is a reserved word"));
+    assert!(one("component T { states x { } }").contains("`states` is a reserved word"));
     assert!(one("component T { animate x { } }").contains("`animate` is a reserved word"));
     assert!(one("component T { in-out property <int> n; }")
         .contains("`in` is not a property visibility"));
@@ -108,7 +104,7 @@ fn widgets_properties_and_handlers_are_checked_against_the_table() {
     assert_error("Button { clicked => { s += 1; } }", "take numbers", "s");
     assert_error(
         "Button { clicked => { x = 1; } }",
-        "only properties can be assigned",
+        "only properties and members of named elements can be assigned",
         "x",
     );
 }
@@ -125,7 +121,7 @@ fn names_that_would_break_the_generated_rust_are_errors() {
     );
     assert!(
         msgs("component T { property <int> n; Column { for n in [1] { Text {} } } }")[0]
-            .contains("already a property")
+            .contains("already a name here")
     );
     assert!(msgs("component T { T { } }")[0].contains("cannot contain itself"));
 }

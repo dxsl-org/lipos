@@ -181,7 +181,7 @@ pub(crate) const WIDGETS: &[Widget] = &[
             ),
             method("item_height", Slot::Fixed(Kind::Float), "item_height"),
             method("item_heights", Slot::RustValue, "item_heights"),
-            method("selection", Slot::RustValue, "selected"),
+            method("selected", Slot::Index, "selected"),
             WIDTH,
             HEIGHT,
         ],
@@ -312,8 +312,6 @@ mod tests {
     const RENAMED: &[(&str, &str, &str)] = &[
         // A Rust event function, so it reads as a handler in Rust.
         ("Drawing", "event", "on_event"),
-        // Replaced by the `selected` property in phase 01 of the parity plan.
-        ("ListView", "selection", "selected"),
     ];
 
     /// One vocabulary: the `.lps` element is the Rust type, handler `x` is

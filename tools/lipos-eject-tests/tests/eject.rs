@@ -17,6 +17,10 @@ mod counter {
     include!("../../lipos-compiler/tests/snapshots/counter.rs");
 }
 
+mod components {
+    include!("../../lipos-compiler/tests/snapshots/components.rs");
+}
+
 mod widgets {
     use lipos::prelude::widget::*;
     use std::sync::Arc;
@@ -37,9 +41,6 @@ mod widgets {
     }
     pub(crate) fn heights() -> Signal<Vec<f32>> {
         Signal::new(vec![20.0, 30.0, 20.0])
-    }
-    pub(crate) fn selection() -> Signal<Option<usize>> {
-        Signal::new(Some(1))
     }
     pub(crate) fn pixels() -> Signal<Option<Arc<[u8]>>> {
         Signal::new(None)

@@ -58,7 +58,7 @@ component Widgets {
             items: ["a", "b", "c"];
             item_height: 20px;
             item_heights: heights;
-            selection: selection;
+            selected: 1;
             width: 100px;
             height: 60px;
             selected(index) => { taps = index; }

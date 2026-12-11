@@ -29,10 +29,10 @@ Source anchors:
 - **Colours.** `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`, in hex. A missing alpha means opaque.
 - **Strings.** A string is `"…"` on one line. Escapes are `\"`, `\\`, `\n`, `\t` and `\{expr}` (interpolation); any other escape is an error. The braces of an interpolation may contain strings and braces of their own.
 - **Rust blocks.** `rust { … }` holds Rust source, read the way rustc reads it, so braces inside strings, chars and comments do not count. The text is copied into the output byte for byte.
-- **Keywords.** `component`, `property`, `pub`, `if`, `else`, `for`, `in`, `self`, `true`, `false`, `rust`.
+- **Keywords.** `component`, `property`, `pub`, `callback`, `fn`, `return`, `as`, `if`, `else`, `for`, `in`, `self`, `true`, `false`, `rust`.
 - **Reserved words.** These have no meaning yet, and using one is an error:
-  - `import`, `export`, `callback`, `animate`, `states`, `transitions`, `global`;
-  - `struct`, `enum`, `return`, `let`, `fn`, `match`, `while`, `loop`.
+  - `import`, `export`, `animate`, `states`, `transitions`, `global`;
+  - `struct`, `enum`, `let`, `match`, `while`, `loop`.
 
   The operators `@` and `#=` are errors too: `#=` was removed, and `:` already follows the properties it reads.
 
@@ -40,15 +40,24 @@ Source anchors:
 
 ```ebnf
 file      = { component } ;
-component = "component" NAME "{" { property | node } "}" ;
+component = "component" NAME "{" { property | callback | function | node } "}" ;
 property  = [ "pub" ] "property" "<" type ">" NAME [ ":" expr ] ";" ;
+callback  = "callback" NAME "(" [ param { "," param } ] ")" [ "->" type ] ";" ;
+function  = [ "pub" ] "fn" NAME "(" [ param { "," param } ] ")"
+            ( "->" type "{" expr "}"            (* pure function *)
+            | "{" { stmt } "}" ) ;               (* action function *)
+param     = NAME ":" type ;
 type      = "int" | "float" | "length" | "string" | "bool" | "color" ;
 node      = element | if | for ;
-element   = NAME "{" { binding | handler | node } "}" ;
+element   = NAME [ "as" NAME ] "{" { binding | handler | node } "}" ;
 binding   = NAME ( ":" | "@=" ) expr ";" ;
 handler   = NAME [ "(" [ NAME { "," NAME } ] ")" ] "=>" "{" { stmt } "}" ;
-stmt      = [ "self" "." ] NAME ( "=" | "+=" | "-=" ) expr ";"
+stmt      = target ( "=" | "+=" | "-=" ) expr ";"
+          | call ";"
+          | "return" expr ";"
           | RUST [ ";" ] ;
+target    = [ "self" "." ] NAME | NAME "." NAME ;
+call      = [ NAME "." ] NAME "(" [ expr { "," expr } [ "," ] ] ")" ;
 if        = "if" expr "{" { node } "}" [ "else" ( if | "{" { node } "}" ) ] ;
 for       = "for" NAME "in" expr "{" { node } "}" ;
 
@@ -60,17 +69,18 @@ add       = mul { ( "+" | "-" ) mul } ;
 mul       = unary { ( "*" | "/" | "%" ) unary } ;
 unary     = ( "!" | "-" ) unary | primary ;
 primary   = INT | FLOAT | LENGTH | COLOR | STRING | "true" | "false"
-          | NAME | "self" "." NAME | NAME { "::" NAME } | NAME "(" [ expr { "," expr } [","] ] ")"
+          | NAME | "self" "." NAME | NAME "." NAME | NAME { "::" NAME } | call
           | "(" expr ")" | "[" [ expr { "," expr } [","] ] "]" | RUST ;
 ```
 
 How the parser tells the forms apart:
 - Inside an element, a name followed by `{` starts a child element. Followed by `:` or `@=` it starts a binding; followed by `=>` or `(` it starts a handler.
 - Comparisons do not chain: `a < b < c` is an error.
+- A statement starting with a name followed by `(`, or `name.name(`, is a call; any other is an assignment.
 
 ## 3. Components and properties
 
-- **Struct.** A component `C` becomes `pub struct C`. `C::new()` builds its widget tree, `Default` calls `new()`, and `IntoNode` hands the tree to a parent.
+- **Struct.** A component `C` becomes `#[derive(Clone)] pub struct C`, a handle: its fields are shared (`Signal`s, `Callback`s, functions) and its tree waits in a `TreeSlot`. `C::new()` builds the tree, `Default` calls `new()`, and `IntoNode` hands the tree to a parent. Keep one clone to talk to the component and place another; a tree is placed once.
 - **Properties.** Each property is a `Signal` of its type. A `pub property` is also a field of the struct, which the app reads, writes and subscribes to. Any other property is private to the tree.
 - **Types and defaults.**
 
@@ -84,12 +94,52 @@ How the parser tells the forms apart:
 
 - **Default values.** A default is computed once and cannot read properties.
 - **The root.** A component's nodes form its root. Several nodes are stacked in a `Column`.
-- **Using another component.** An element may name another component of the same file, with no bindings, handlers or children. A component cannot contain itself.
 - **Name rules.**
-  - Component, property, variable and parameter names must not be Rust keywords or start with `__lps`.
-  - A component must not reuse a widget name or a name the generated code imports (`Signal`, `String`, `Color`, `Box`, …).
-  - Duplicate components, properties, bindings and handlers are errors.
-  - A variable or parameter must not hide a property or another variable.
+  - Component, property, callback, function, element, variable and parameter names must not be Rust keywords or start with `__lps`.
+  - A component must not reuse a widget name or a name the generated code imports (`Signal`, `String`, `Color`, `Box`, `Callback`, `TreeSlot`, `Rc`, …).
+  - Properties, callbacks, functions, element names and variables share one namespace; a duplicate is an error. Duplicate components, bindings and handlers are errors.
+  - A variable or parameter must not hide another name.
+
+### 3.1 Element names
+
+`Element as name { … }` names an element. The name is visible in its whole scope, also before the element. A scope is the component body, a `for` body (one element per item) or an `if`/`else` branch; a nested scope sees the names around it, and a name declared in a nested scope is not visible outside it.
+
+`name.member` reads or writes a **member**:
+
+| Element | Members | Type |
+|---|---|---|
+| `TextEdit` | `text` | string |
+| `Slider` | `value` | float |
+| `Checkbox` | `checked` | bool |
+| `Dropdown` | `selected` | string |
+| `ListView` | `selected` | int, `-1` for none |
+| another component | its `pub property`s | their types |
+
+A member is read like a property (§4.2): it follows in values and `if` conditions, is read when the handler runs in handlers and action functions, and is an error in fixed properties and defaults. The property a widget's member comes from may still be bound: `text: e` makes the member follow `e`, `text @= p` makes the member the property `p` itself.
+
+### 3.2 Using another component
+
+An element may name another component of the same file. It then accepts:
+- bindings to that component's `pub property`s: `count: e;` (the property follows `e`), `count @= p;` (shared both ways with property `p`);
+- handlers for its callbacks: `submitted(q) => { … }`;
+- `as name`, for `name.count` and `name.reset()` (its `pub fn`s).
+
+It takes no children, and a component cannot contain itself.
+
+### 3.3 Callbacks
+
+- `callback name(p: type, …) [-> type];` declares an event the component raises. Callbacks are always part of the component's interface.
+- The component raises one with a call, `name(args)`, in a handler or an action function, also inside an expression there: `found = submitted(input.text);`. Raising a callback in a value, an `if` condition, a fixed property or a pure function is an error.
+- The code using the component attaches what runs: in `.lps`, a handler on the element; in Rust, `component.on_name(|args| …)`. Attaching again replaces the previous handler. With none attached, raising it does nothing and returns the type's default.
+- A handler of a callback with a result ends with `return e;`, `e` of that type. `return` is allowed only there, as the last statement.
+
+### 3.4 Functions
+
+- **Pure function:** `fn name(params) -> type { expr }`. Its body is one expression that may read properties, members and parameters and call pure functions. In a value or `if` condition, a call follows every property and member the function reads, directly or through other functions.
+- **Action function:** `fn name(params) { stmts }`. Its body is statements, as in a handler, without `return`. It is called as a statement, from handlers and other action functions.
+- A function cannot call itself, directly or through others.
+- `pub fn` also makes it a method of the struct, callable by the app and, from `.lps`, by a parent through `name.f(args)`: pure ones in handlers, action ones as statements.
+- `min`, `max`, `abs` and `clamp` are built-in and cannot be redefined.
 
 ## 4. Expressions
 
@@ -113,10 +163,10 @@ Expression types are int, float, string, bool, color, list and `rust`, the opaqu
 
 **Lists.** `[a, b]` is a list whose items share one type. Lists feed `for` and list-valued properties.
 
-**Functions.** `min(a, b)`, `max(a, b)`, `abs(x)` and `clamp(x, lo, hi)` take numbers. Any other function is an error.
+**Functions.** `min(a, b)`, `max(a, b)`, `abs(x)` and `clamp(x, lo, hi)` take numbers. The component's pure functions take their declared parameters (an int is accepted for a float). Callbacks are called in handlers only (§3.3).
 
 **Names.**
-- `x` is a loop variable or handler parameter if one is in scope, else a property. `self.x` is always the property.
+- `x` is a loop variable or handler parameter if one is in scope, else a property. `self.x` is always the property. `name.member` is a member of a named element (§3.1).
 - `a::b` and a bare name that is not in scope are Rust paths. They are allowed only where a widget property takes a function (§6).
 
 ### 4.2 Where a value is read
@@ -133,7 +183,7 @@ A binding may hold a `rust { }` block or read properties, but not both. Inside a
 
 ## 5. Control flow
 
-- **`if`.** `if c { A } else { B }` shows `A` while `c` holds and `B` otherwise. It is `ui::when(c, A).otherwise(B)`, and the condition follows its properties. A false `if` without `else` takes no slot in its container: no size, and no gap. `else if` chains.
+- **`if`.** `if c { A } else { B }` shows `A` while `c` holds and `B` otherwise. It is `When::new(c, A).otherwise(B)`, and the condition follows its properties. A false `if` without `else` takes no slot in its container: no size, and no gap. `else if` chains.
 - **`for`.** `for x in list { … }` builds its body once per item, when the component is built. The list is a list literal or `rust { }`, and the body may read properties reactively. Inside `Column`, `Row`, `FlexRow` and `FlexColumn`, the items become children in place; elsewhere they are stacked in a column.
 
 ## 6. Widgets
@@ -165,7 +215,7 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 | `Slider` | `value` (bound float), `width` | `changed(value)` |
 | `Checkbox` | `checked` (bound bool), `label` (value string) | `toggled(checked)` |
 | `TextEdit` | `text` (bound string), `placeholder` (value string), `width` | `submitted(text)` |
-| `ListView` | `items` (value list of strings, or a Rust value), `item_height` (fixed), `item_heights`, `selection` (Rust value), `width`, `height` | `selected(index)` |
+| `ListView` | `items` (value list of strings, or a Rust value), `item_height` (fixed), `item_heights`, `selected` (fixed int, `-1` for none), `width`, `height` | `selected(index)` |
 | `Dropdown` | `selected` (`@=` a string property, or a starting value), `items` (fixed list of strings, or a Rust value), `width` | — |
 | `ScrollArea`, `Card`, `TouchArea` | one child; `Card`: `padding`, `background`, `border` | `TouchArea`: `tapped`, `dragged(dx, dy)` |
 | `Divider` | `color` | — |
@@ -192,11 +242,13 @@ A handler's parameters, when given, must match the table in number. They are loc
 
 Statements run in order:
 
-- `p = e` sets a property.
-- `p += e` and `p -= e` change a number property.
+- `p = e` sets a property; `name.m = e` sets a member (§3.1).
+- `p += e` and `p -= e` change a number property or member.
+- `f(args);` runs an action function or raises a callback; `name.f(args);` runs a named component's action.
+- `return e;` ends a handler of a callback with a result (§3.3).
 - `rust { }` runs Rust code.
 
-Only properties can be assigned. A value that reads a signal is computed before the write.
+Only properties and members can be assigned. A value that reads a signal is computed before the write, and reads take a copy, so a statement may read and write the same signal.
 
 ### 6.4 Names
 
@@ -204,13 +256,23 @@ Only properties can be assigned. A value that reads a signal is computed before 
 
 - **Element = type.** A widget element is built by the Rust type of the same name (`Button { }` is `Button::new(..)`). The exceptions are the stacks, `Column`/`Row` (`column!`/`row!`, a `FlexBox` that hugs its content), and `FlexRow`/`FlexColumn` (`FlexBox::row()`/`FlexBox::column()`).
 - **Handler `x` = method `on_x`.** `clicked` is `.on_clicked(..)`, `toggled` is `.on_toggled(..)`.
-- **Property = method of the same name**, or a constructor argument for the values a widget needs (`Text`'s `text`, `Slider`'s `value`). The exceptions are `Drawing.event` (`.on_event`) and `ListView.selection` (`.selected`).
+- **Property = method of the same name**, or a constructor argument for the values a widget needs (`Text`'s `text`, `Slider`'s `value`). The exception is `Drawing.event` (`.on_event`).
 
 A test in the compiler checks the widget table against these rules.
 
 ## 7. Generated code (ABI v1)
 
-- **Module.** Each component is a module `__lps_<Name>`, with the struct re-exported into the including scope. The struct's tree is held in a private field `__lps_root`.
+- **Module.** Each component is a module `__lps_<Name>`, with the struct re-exported into the including scope. The struct's tree is held in a private field `__lps_root: TreeSlot`.
+- **Members of the struct.**
+
+  | `.lps` | On the struct `C` |
+  |---|---|
+  | `pub property <int> n` | `pub n: Signal<i32>` |
+  | `callback found(q: string) -> bool;` | `pub fn on_found(&self, f: impl Fn(String) -> bool + 'static)`, held in a `Callback<(String,), bool>` |
+  | `pub fn total(a: int) -> int { … }` | `pub fn total(&self, a: i32) -> i32` |
+  | `pub fn reset(name: string) { … }` | `pub fn reset(&self, name: &str)` |
+
+- **Inside `new()`.** Each member of a named widget is a `Signal` named `<name>_<member>` that the widget is built on; a named component is a handle `let name = C::new();`. A pure function is a module item taking its parameters (text as `&str`) and then each signal it reads as `&T`. An action function is a `Rc<dyn Fn(..)>` handlers hold a clone of.
 - **Lipos paths.** Generated code names `lipos` only through `::lipos::__lps::…`, and starts with `const _: () = ::lipos::__lps::ABI_V1;`. A `lipos` that no longer provides `ABI_V1` rejects the output at compile time instead of misbehaving.
 - **The including scope.** Generated code imports `super::*`, so Rust functions named in `.lps` resolve in the including module. The names it imports from `__lps` win over the including module's.
 - **Lints.** The modules allow `non_snake_case`, `unused_*`, `dead_code` and `clippy::all`.
@@ -231,6 +293,7 @@ A test in the compiler checks the widget table against these rules.
   - `lps!` reports each error at its string literal, with the line and column inside it.
   - `lipos-build` prints them with the file path and fails the build script. `try_compile` returns them.
 - **Errors in Rust.** Errors inside `rust { }` blocks are rustc's, reported in the generated file.
+- **Familiar spellings.** Spellings from other UI languages name the `.lps` form: `name := Element` (write `Element as name`), unnamed callback parameters (`callback f(value: int)`), `pure function` / `public function` (`fn` / `pub fn`), `root.x` (`self.x`), `<=>` (`@=`).
 
 ## See also
 

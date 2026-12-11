@@ -9,9 +9,16 @@ impl Parser<'_> {
     pub(super) fn element(&mut self) -> PResult<Element> {
         let name = self.name("a widget name")?;
         let start = name.span.start;
+        let id = if self.at_word("as") {
+            self.bump();
+            Some(self.name("an element name")?)
+        } else {
+            None
+        };
         self.expect_punct("{")?;
         let mut el = Element {
             name,
+            id,
             bindings: Vec::new(),
             handlers: Vec::new(),
             children: Vec::new(),
@@ -24,6 +31,12 @@ impl Parser<'_> {
             match next {
                 Tok::Punct(":" | "@=") if is_word => el.bindings.push(self.binding()?),
                 Tok::Punct("=>" | "(") if is_word => el.handlers.push(self.handler()?),
+                Tok::Punct("<=>") if is_word => {
+                    return self.error(
+                        self.peek_at(1).span.clone(),
+                        "share a property with `@=`, not `<=>`",
+                    )
+                }
                 Tok::Punct("#=") if is_word => {
                     return self.error(
                         self.peek_at(1).span.clone(),
@@ -72,24 +85,47 @@ impl Parser<'_> {
         }
         Ok(Handler { name, params, body })
     }
-    fn stmt(&mut self) -> PResult<Stmt> {
+    pub(super) fn stmt(&mut self) -> PResult<Stmt> {
         if self.peek().kind == Tok::Rust {
             let span = self.bump().span;
             self.eat_punct(";");
             return Ok(Stmt::Rust(span));
         }
+        if self.at_word("return") {
+            self.bump();
+            let value = self.expr()?;
+            self.expect_punct(";")?;
+            return Ok(Stmt::Return(value));
+        }
+        let start = self.peek().span.start;
         if self.at_word("self") && self.peek_at(1).kind == Tok::Punct(".") {
             self.bump();
             self.bump();
         }
-        let target = match self.peek().kind {
-            Tok::Ident => self.name("a property name")?,
-            _ => {
-                return self.unexpected(
-                    "a statement (`name = value;`, `name += value;`, `name -= value;` or \
-                     `rust { .. }`)",
-                )
-            }
+        if self.peek().kind != Tok::Ident {
+            return self.unexpected(
+                "a statement (`name = value;`, `name += value;`, `name -= value;`, a call \
+                 `f(..);`, `return value;` or `rust { .. }`)",
+            );
+        }
+        // A call is parsed as the expression it is; anything else is an assignment.
+        let call = self.peek_at(1).kind == Tok::Punct("(")
+            || (self.peek_at(1).kind == Tok::Punct(".") && self.peek_at(3).kind == Tok::Punct("("));
+        if call {
+            let expr = self.expr()?;
+            self.expect_punct(";")?;
+            return Ok(Stmt::Call(expr));
+        }
+        let first = self.name("a property name")?;
+        let (object, name) = if self.eat_punct(".") {
+            (Some(first), self.name("a member name")?)
+        } else {
+            (None, first)
+        };
+        let target = Target {
+            object,
+            name,
+            span: start..self.toks_end(),
         };
         let op = match self.peek().kind {
             Tok::Punct("=") => AssignOp::Set,

@@ -4,7 +4,7 @@
 use lipos::prelude::widget::*;
 use lipos::widgets::{AlignContent, AlignItems, FlexItem, FlexWrap, Justify};
 
-use crate::widgets::{draw, heights, intro_spans, on_input, pixels, rows, selection};
+use crate::widgets::{draw, heights, intro_spans, on_input, pixels, rows};
 
 /// The public properties: level, enabled, name, taps, size.
 pub(crate) type State = (
@@ -107,7 +107,7 @@ pub(crate) fn build() -> (impl IntoNode, State) {
         ListView::new(strings(&["a", "b", "c"]))
             .item_height(20.0)
             .item_heights(heights())
-            .selected(selection())
+            .selected(Signal::new(Some(1)))
             .width(100.0)
             .height(60.0)
             .on_selected(select)
