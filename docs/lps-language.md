@@ -125,6 +125,7 @@ How the parser tells the forms apart:
 |---|---|---|
 | `TextEdit` | `text` | string |
 | `Slider` | `value` | float |
+| `TabWidget` | `current` | int |
 | `Checkbox` | `checked` | bool |
 | `Dropdown` | `selected` | string |
 | `ListView` | `selected` | int, `-1` for none |
@@ -276,6 +277,7 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 | `Button` | `text` (value string), `font_size`, `font_weight` | `clicked` |
 | `ProgressBar` | `value` (value float), `color` and `track` (fixed colors), `vertical`, `show_label` (flags) | — |
 | `Slider` | `value` (bound float), `width` | `changed(value)` |
+| `TabWidget` | `current` (bound int, default 0); children: `Tab { title: ..; page }` elements only, `title` a value string. Pages are kept while hidden; Left/Right/Home/End on the title row and Ctrl+Tab / Ctrl+Shift+Tab inside switch | `changed(index)` (user switches only) |
 | `Checkbox` | `checked` (bound bool), `label` (value string) | `toggled(checked)` |
 | `TextEdit` | `text` (bound string), `placeholder` (value string), `multiline`, `password`, `read_only` (fixed bools), `max_length` (fixed int), `font_size`, `font_family`, `width`, `height` | `submitted(text)`, `edited(text)` |
 | `KeyArea` | one child | `key_pressed(event)`, `key_released(event)`: return `true` when handled |

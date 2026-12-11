@@ -144,11 +144,18 @@ impl App {
             modifiers,
         } = ev
         {
+            // Ctrl+Tab is a key for widgets (switching tabs), not focus movement.
+            if modifiers.ctrl {
+                if !self.send_to_focused(ev) {
+                    self.bubble_key(ev);
+                }
+                return;
+            }
             let next = self.focus.step(modifiers.shift);
             self.move_focus(next);
             return;
         }
-        if self.send_to_focused(ev) {
+        if self.send_to_focused(ev) || self.bubble_key(ev) {
             return;
         }
         match ev {
@@ -227,3 +234,27 @@ impl App {
 #[cfg(test)]
 #[path = "app_focus_tests.rs"]
 mod tests;
+
+impl App {
+    /// Offer `ev`, which the focused node did not consume, to its ancestors
+    /// from the nearest up; `true` once one takes it.
+    fn bubble_key(&mut self, ev: &Event) -> bool {
+        let Some(path) = self.focus.current.clone() else {
+            return false;
+        };
+        let (region, actions) = (Rc::clone(&self.dirty_region), Rc::clone(&self.action_queue));
+        let platform = Rc::clone(&self.platform);
+        let cx = EventCx::new(&region, &actions).with_platform(&*platform);
+        let layer: &mut dyn Node = match self.focus.layer {
+            Layer::Root => &mut *self.root,
+            Layer::Overlay(i) => match self.overlays.get_mut(i) {
+                Some(entry) => &mut *entry.widget,
+                None => return false,
+            },
+        };
+        (0..path.len()).rev().any(|depth| {
+            tree::node_at_mut(&mut *layer, &path[..depth])
+                .is_some_and(|node| node.unhandled_key(ev, &cx))
+        })
+    }
+}

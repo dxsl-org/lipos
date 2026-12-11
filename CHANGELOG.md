@@ -36,6 +36,7 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
 - Text styling: size, weight, italics, family, alignment, wrapping, eliding and
   letter spacing.
 - Input: `TextEdit` options, `KeyArea` key handlers, `name.focus()`.
+- `TabWidget { Tab { title: ..; page } }` with a bound `current` tab.
 - Time: `duration` values (`250ms`, `1s`), `Timer`, `states { }` and
   `animate p { }`.
 - Built-in functions: `min`, `max`, `abs`, `clamp`, `round`, `floor`, `ceil`,

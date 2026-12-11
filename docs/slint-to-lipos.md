@@ -86,7 +86,7 @@ Written from Slint's public documentation; no Slint source is used.
 | `Timer { interval: 1s; triggered => { } }` | same | `running`, `repeat`. |
 | `Switch` | `Checkbox` | Not supported yet. |
 | `SpinBox` | `Slider`, or `TextEdit` + `Button`s | Not supported yet. |
-| `TabWidget` | `if` + a row of `Button`s | Not supported yet. |
+| `TabWidget { Tab { title: "A"; … } }` | `TabWidget { current @= tab; Tab { title: "A"; … } }` | `current-index` → `current`; `changed(index)`. |
 
 ## Behaviour
 
@@ -114,6 +114,6 @@ Written from Slint's public documentation; no Slint source is used.
 ## Not supported (0.3)
 
 Hover state (`has-hover`), per-side padding, absolute `x`/`y` positions, sizes that follow properties, Accessibility, translations, radial gradients, drop shadows on arbitrary elements, `GridLayout`, `Switch`,
-`SpinBox`, `TabWidget`, image files and decoding (bring a `Bitmap` from Rust), globals, `transitions`,
+`SpinBox`, image files and decoding (bring a `Bitmap` from Rust), globals, `transitions`,
 two-way bindings between arbitrary properties (only a property and a widget's own value), and a GPU
 renderer (the CPU renderer is used everywhere).

@@ -162,6 +162,13 @@ pub trait Node: 'static {
     fn activate(&mut self) -> bool {
         false
     }
+
+    /// A key the focused widget inside this node did not consume, offered to
+    /// its ancestors from the nearest up (Ctrl+Tab switching a `TabWidget`'s
+    /// page while a field inside it has the focus). Returns `true` to stop it.
+    fn unhandled_key(&mut self, _event: &Event, _cx: &EventCx<'_>) -> bool {
+        false
+    }
 }
 
 /// Paint `children` in order, skipping those outside the current clip.

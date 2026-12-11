@@ -136,6 +136,18 @@ Button { text: "Edit"; clicked => { field.focus(); } }
 ```
 Mistake: `FocusScope` — write `KeyArea`; a key handler returns `true` when it handled the key.
 
+## Tabs
+
+```lps
+TabWidget {
+    current @= tab;                         // the page shown, an int
+    changed(index) => { visits += 1; }       // the user switched
+    Tab { title: "General"; Column { … } }
+    Tab { title: "About"; Text { text: "v1"; } }
+}
+```
+Mistake: `Tab` outside `TabWidget`, or other elements directly in `TabWidget` — each page is a `Tab`.
+
 ## Time
 
 ```lps
@@ -152,4 +164,4 @@ Mistake: `states [ name when c : { } ]` — write `states { name when c { } }`.
 
 `Column`, `Row`, `FlexRow`, `FlexColumn`, `Text`, `Button`, `TextEdit`, `Checkbox`, `Slider`, `ProgressBar`,
 `Dropdown`, `ListView`, `ScrollArea`, `Card`, `TouchArea`, `KeyArea`, `Divider`, `Space`, `Image`, `Drawing`,
-`RichText`, `Markdown`, `Timer`. Their properties and handlers: [lps-language.md §6.2](lps-language.md#62-the-widgets).
+`RichText`, `Markdown`, `Timer`, `TabWidget` (with `Tab` children). Their properties and handlers: [lps-language.md §6.2](lps-language.md#62-the-widgets).

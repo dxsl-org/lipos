@@ -266,6 +266,11 @@ impl Lower<'_> {
                 calls.splice(0..0, children);
                 widget.builder.to_string()
             }
+            Children::Tabs => {
+                let tabs = self.tabs(el);
+                calls.splice(0..0, tabs);
+                call(widget.builder, &args)
+            }
         };
         let code = chain(base, &calls);
         Item {

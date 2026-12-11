@@ -204,6 +204,13 @@ pub(crate) const WIDGETS: &[Widget] = &[
         Children::None,
     ),
     widget(
+        "TabWidget",
+        "ui::TabWidget::new",
+        &[arg("current", Slot::Bound(Kind::Int), Some("0"))],
+        &[on("changed", "on_changed", &[Kind::Int], Args::Direct)],
+        Children::Tabs,
+    ),
+    widget(
         "Slider",
         "ui::Slider::new",
         &[arg("value", Slot::Bound(Kind::Float), Some("0.0")), WIDTH],
@@ -447,6 +454,7 @@ mod tests {
             include_str!("../../tests/fixtures/visuals.lps"),
             include_str!("../../tests/fixtures/input.lps"),
             include_str!("../../tests/fixtures/motion.lps"),
+            include_str!("../../tests/fixtures/tabs.lps"),
         ]
         .concat();
         let has = |needle: String| fixture.contains(&needle);

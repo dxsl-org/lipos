@@ -14,8 +14,8 @@ const CTRL: Modifiers = Modifiers::new(false, true, false, false);
 
 const EXAMPLES: &[Example] = &[
     ("app_image_gen", image_gen_with_code, (280, 380)),
-    ("app_settings", || tree(AppSettings::new()), (420, 360)),
-    ("app_settings_about", settings_about, (420, 360)),
+    ("app_settings", || tree(AppSettings::new()), (420, 400)),
+    ("app_settings_about", settings_about, (420, 400)),
     ("app_dashboard", || tree(dashboard()), (640, 400)),
     ("app_notes", || tree(AppNotes::new()), (560, 400)),
 ];
@@ -30,7 +30,7 @@ fn image_gen_with_code() -> Box<dyn lipos::Node> {
 /// Set before the first frame: the About tab shows highlighted at once.
 fn settings_about() -> Box<dyn lipos::Node> {
     let ui = AppSettings::new();
-    ui.page.set(AppSettingsPage::About);
+    ui.page.set(2);
     tree(ui)
 }
 
@@ -81,14 +81,14 @@ fn image_gen_makes_the_code_on_a_worker_thread() {
 #[test]
 fn settings_switch_pages_and_theme() {
     let app = AppSettings::new();
-    let mut ui = Harness::new(app.clone(), (420, 360));
+    let mut ui = Harness::new(app.clone(), (420, 400));
     ui.app().follow_palette(settings_palette(&app));
-    ui.click(128.0, 75.0);
-    assert_eq!(app.page.value(), AppSettingsPage::Display);
+    ui.click(138.0, 77.0);
+    assert_eq!(app.page.value(), 1);
     ui.advance(200);
     let light = ui.frame();
 
-    ui.click(30.0, 125.0);
+    ui.click(34.0, 115.0);
     assert!(*app.dark.get(), "the checkbox sets dark mode");
     let dark = ui.frame();
     // The window is cleared with the dark theme's background (BGRA).
@@ -97,10 +97,19 @@ fn settings_switch_pages_and_theme() {
     assert_eq!(at(410, 350), [bg.b(), bg.g(), bg.r(), 0xff]);
     assert_ne!(dark, light);
 
-    ui.click(198.0, 75.0);
-    assert_eq!(app.page.value(), AppSettingsPage::About);
-    ui.click(50.0, 75.0);
-    assert_eq!(app.page.value(), AppSettingsPage::General);
+    ui.click(212.0, 77.0);
+    assert_eq!(app.page.value(), 2);
+    ui.click(57.0, 77.0);
+    assert_eq!(app.page.value(), 0);
+
+    let close = ui.app().close_handle();
+    app.on_close(move || close.close());
+    ui.click(376.0, 368.0);
+    assert!(
+        ui.app().take_close_request(),
+        "Close asks the runner to close"
+    );
+    assert!(!ui.app().take_close_request(), "once");
 }
 
 #[test]

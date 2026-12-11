@@ -5,7 +5,14 @@
 use crate::syntax::ast::{Component, Element, ExprKind, FnBody, Node, Stmt};
 
 /// Widgets with a `.focus_handle(&h)` builder method.
-pub(crate) const FOCUSABLE: &[&str] = &["TextEdit", "KeyArea", "Button", "Checkbox", "Slider"];
+pub(crate) const FOCUSABLE: &[&str] = &[
+    "TextEdit",
+    "KeyArea",
+    "Button",
+    "Checkbox",
+    "Slider",
+    "TabWidget",
+];
 
 /// The element names `comp` calls `.focus()` on.
 pub(crate) fn focus_targets(comp: &Component) -> Vec<String> {

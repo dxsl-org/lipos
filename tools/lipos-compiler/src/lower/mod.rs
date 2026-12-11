@@ -31,6 +31,7 @@ mod repeat;
 mod scope;
 mod slot;
 mod slots;
+mod tabs;
 mod ty;
 mod types;
 mod widget_table;

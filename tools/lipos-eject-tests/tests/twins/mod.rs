@@ -7,6 +7,7 @@ mod components_twin;
 mod input_twin;
 mod motion_twin;
 mod project_twin;
+mod tabs_twin;
 mod todo_twin;
 mod typography_twin;
 mod visuals_twin;

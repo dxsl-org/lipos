@@ -102,6 +102,8 @@ pub(crate) enum Children {
     Stack(&'static str),
     /// Flex items: `.child(..)` / `.item(..)`, with the flex child properties.
     Flex,
+    /// `Tab { title: ..; page }` elements, each a `.tab(title, page)` call.
+    Tabs,
 }
 
 #[derive(Debug)]
@@ -153,7 +155,7 @@ pub(crate) fn missing_hint(name: &str) -> Option<&'static str> {
         "GridLayout" => "grids are not in this version: nest `Row`s in a `Column`",
         "Switch" => "not in this version: use a `Checkbox`",
         "SpinBox" => "not in this version: use a `Slider`, or a `TextEdit` with buttons",
-        "TabWidget" => "not in this version: switch pages with `if` and a row of `Button`s",
+        "Tab" => "a `Tab` goes directly inside a `TabWidget`",
         "PopupWindow" => "popups are built in Rust (`EventCx::push_popup`, `Dialog`)",
         "Window" => "the window is the app's (`lipos_winit::run`); start the tree with a layout",
         _ => return None,

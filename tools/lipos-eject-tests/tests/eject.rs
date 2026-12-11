@@ -53,6 +53,10 @@ mod motion {
     include!("../../lipos-compiler/tests/snapshots/motion.rs");
 }
 
+mod tabs {
+    include!("../../lipos-compiler/tests/snapshots/tabs.rs");
+}
+
 mod widgets {
     use lipos::prelude::widget::*;
 

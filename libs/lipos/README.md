@@ -58,8 +58,8 @@ set by the method of the same name.
 - Layout: `Column`, `Row`, `FlexRow`/`FlexColumn` (grow, wrap, justify, align), `ScrollArea`.
 - Widgets: `Text` (weights, italics, wrap, elide, alignment, font fallback), `Button`, `TextEdit`
   (single and multi line, selection, undo, clipboard, IME), `Checkbox`, `Slider`, `ProgressBar`,
-  `Dropdown`, virtualised `ListView`, `Card`, `Image`, `Drawing`, `RichText`, `Markdown`, charts, dialogs
-  and toasts.
+  `Dropdown`, virtualised `ListView`, `TabWidget`, `Card`, `Image`, `Drawing`, `RichText`, `Markdown`,
+  charts, dialogs and toasts.
 - Box properties on any widget (`Decoration`): background colour or linear gradient, rounded corners,
   border, opacity, clip, padding, `enabled`, `focusable`.
 - Input: `TouchArea`, `KeyArea`, `FocusHandle`.

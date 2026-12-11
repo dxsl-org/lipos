@@ -1,84 +1,75 @@
-// Settings: pages switched by `if` from a row of Buttons, styled text,
-// `states` + `animate` (the current tab fades in), and a dark-mode Checkbox
-// the app's palette follows (`settings_palette` in src/apps.rs).
-enum AppSettingsPage { General, Display, About }
-
+// Settings: a TabWidget with three pages, styled text, a dark-mode Checkbox
+// the app's palette follows (`settings_palette` in src/apps.rs), and a Close
+// button the desktop runner connects to the window (`close`).
 component AppSettings {
-    pub property <AppSettingsPage> page;
+    pub property <int> page;
     pub property <bool> dark;
     pub property <string> user_name: "Ada";
     pub property <bool> notifications: true;
     pub property <float> volume: 0.6;
     pub property <string> text_size: "Medium";
+    callback close();
 
-    Column {
+    FlexColumn {
         padding: 16px;
         gap: 12px;
+        width: fill;
+        height: fill;
 
         Text { text: "Settings"; font_size: 26px; font_weight: bold; }
-        Row {
-            gap: 8px;
-            Button {
-                text: "General";
-                opacity: 0.55;
-                states { on when page == AppSettingsPage.General { opacity: 1.0; } }
-                animate opacity { duration: 150ms; easing: ease_out; }
-                clicked => { page = AppSettingsPage.General; }
+        TabWidget {
+            grow: 1;
+            current @= page;
+            Tab {
+                title: "General";
+                Column {
+                    padding: 8px;
+                    gap: 8px;
+                    Text { text: "Your name"; font_weight: semibold; }
+                    TextEdit { text @= user_name; placeholder: "Name"; width: 240px; }
+                    Checkbox { checked @= notifications; label: "Notifications"; }
+                    Text {
+                        text: notifications ? "We will ping \{user_name}." : "Quiet mode.";
+                        font_italic: true;
+                    }
+                }
             }
-            Button {
-                text: "Display";
-                opacity: 0.55;
-                states { on when page == AppSettingsPage.Display { opacity: 1.0; } }
-                animate opacity { duration: 150ms; easing: ease_out; }
-                clicked => { page = AppSettingsPage.Display; }
+            Tab {
+                title: "Display";
+                Column {
+                    padding: 8px;
+                    gap: 8px;
+                    Checkbox { checked @= dark; label: "Dark mode"; }
+                    Text { text: "Volume \{round(volume * 100)}%"; font_weight: semibold; }
+                    Slider { value @= volume; width: 240px; }
+                    Text { text: "Text size"; font_weight: semibold; }
+                    Dropdown { selected @= text_size; items: ["Small", "Medium", "Large"]; width: 160px; }
+                }
             }
-            Button {
-                text: "About";
-                opacity: 0.55;
-                states { on when page == AppSettingsPage.About { opacity: 1.0; } }
-                animate opacity { duration: 150ms; easing: ease_out; }
-                clicked => { page = AppSettingsPage.About; }
+            Tab {
+                title: "About";
+                Column {
+                    padding: 8px;
+                    gap: 6px;
+                    Text {
+                        text: "LIPOS DEMO";
+                        letter_spacing: 3px;
+                        font_size: 12px;
+                        color: dark ? #9fb3d9 : #5b6b8c;
+                    }
+                    Text { text: "Settings app"; font_size: 20px; font_weight: semibold; }
+                    Text { text: "version 0.3.0"; font_family: "mono"; }
+                    Text {
+                        text: "Written in .lps: the pages are Tabs of one TabWidget.";
+                        width: 300px;
+                        wrap: word_wrap;
+                    }
+                }
             }
         }
-        Divider { }
-
-        if page == AppSettingsPage.General {
-            Column {
-                gap: 8px;
-                Text { text: "Your name"; font_weight: semibold; }
-                TextEdit { text @= user_name; placeholder: "Name"; width: 240px; }
-                Checkbox { checked @= notifications; label: "Notifications"; }
-                Text {
-                    text: notifications ? "We will ping \{user_name}." : "Quiet mode.";
-                    font_italic: true;
-                }
-            }
-        } else if page == AppSettingsPage.Display {
-            Column {
-                gap: 8px;
-                Checkbox { checked @= dark; label: "Dark mode"; }
-                Text { text: "Volume \{round(volume * 100)}%"; font_weight: semibold; }
-                Slider { value @= volume; width: 240px; }
-                Text { text: "Text size"; font_weight: semibold; }
-                Dropdown { selected @= text_size; items: ["Small", "Medium", "Large"]; width: 160px; }
-            }
-        } else {
-            Column {
-                gap: 6px;
-                Text {
-                    text: "LIPOS DEMO";
-                    letter_spacing: 3px;
-                    font_size: 12px;
-                    color: dark ? #9fb3d9 : #5b6b8c;
-                }
-                Text { text: "Settings app"; font_size: 20px; font_weight: semibold; }
-                Text { text: "version 0.3.0"; font_family: "mono"; }
-                Text {
-                    text: "Written in .lps: every page is an if branch, and the tabs are plain Buttons.";
-                    width: 300px;
-                    wrap: word_wrap;
-                }
-            }
+        FlexRow {
+            justify: end;
+            Button { text: "Close"; clicked => { close(); } }
         }
     }
 }
