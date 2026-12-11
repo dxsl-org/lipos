@@ -57,8 +57,8 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
   and maps pointer positions back.
 - Fonts: `App::register_font`, `App::add_fallback_font`, `App::set_font_size`.
 - `lipos_text::fonts::Fonts` for code drawing into its own pixels: `shape` + `draw_run`,
-  `measure`, per-character `advance` and `kerning`, and `Fonts::single` for a
-  program that links one face only.
+  `measure`, per-character `advance` and `kerning`. `Fonts::with_faces` and
+  `App::with_fonts` link only the bundled faces a program draws (`Fonts::new` links all six).
 - Themes: light, dark and paper; `App::set_theme`, `App::follow_palette`.
 - `lipos::testing`: run a tree headless, send input, advance time and compare
   frames.
