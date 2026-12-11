@@ -91,3 +91,19 @@ fn a_fixed_widget_property_says_why_it_cannot_animate() {
         "color",
     );
 }
+
+#[test]
+fn if_branches_in_a_flex_box_carry_their_flex_properties() {
+    let src = "component T {\n    property <bool> a;\n    FlexColumn {\n        if a { Text { text: \"x\"; grow: 1; } } else { Space { width: 1px; height: 1px; grow: 1; } }\n    }\n}";
+    let out = compile(src, &Options::file("t.lps"))
+        .expect("compiles")
+        .rust;
+    assert!(out.contains("FlexItem::grow("), "{out}");
+    assert!(out.contains("ui::When::new("), "{out}");
+    let src = "component T {\n    property <bool> a;\n    FlexColumn {\n        if a { Text { text: \"x\"; grow: 1; } } else { Text { text: \"y\"; } }\n    }\n}";
+    let diags = compile(src, &Options::file("t.lps")).expect_err("branches disagree");
+    assert!(
+        diags[0].message.contains("different flex child properties"),
+        "{diags:?}"
+    );
+}

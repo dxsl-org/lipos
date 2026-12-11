@@ -21,16 +21,23 @@ fn with_children(hug: &str, children: String) -> String {
 impl Lower<'_> {
     /// One node for a list of them: several are stacked in a column.
     pub fn single(&mut self, nodes: &[Node]) -> String {
+        self.single_item(nodes, false).code
+    }
+
+    pub(super) fn single_item(&mut self, nodes: &[Node], in_flex: bool) -> Item {
         match nodes {
-            [only] => self.node(only, false).code,
-            many => self.stack("ui::column![", COLUMN, many),
+            [only] => self.node(only, in_flex),
+            many => Item {
+                code: self.stack("ui::column![", COLUMN, many),
+                flex: Vec::new(),
+            },
         }
     }
 
     fn node(&mut self, node: &Node, in_flex: bool) -> Item {
         let code = match node {
             Node::Element(el) => return self.element(el, in_flex),
-            Node::If(i) => self.if_node(i),
+            Node::If(i) => return self.if_node(i, in_flex),
             Node::For(f) if self.is_dynamic(f) => {
                 let repeat = self.repeat_call(f);
                 chain(COLUMN.to_string(), &[repeat])
@@ -110,16 +117,34 @@ impl Lower<'_> {
         block(&lines)
     }
 
-    fn if_node(&mut self, i: &If) -> String {
+    /// `When::new(cond, then).otherwise(..)`. In a flex box, the branches'
+    /// flex child properties (`grow`…) become the `When`'s: they must agree,
+    /// since the box sizes one item whichever branch shows.
+    fn if_node(&mut self, i: &If, in_flex: bool) -> Item {
         let cond = self
             .reactive(&i.cond, Kind::Bool, false)
             .unwrap_or_else(|| "false".into());
-        let then = self.scoped(&i.then);
+        let then = self.scoped_item(&i.then, in_flex);
         let mut calls = Vec::new();
         if let Some(otherwise) = &i.otherwise {
-            calls.push(call(".otherwise", &[self.scoped(otherwise)]));
+            let other = self.scoped_item(otherwise, in_flex);
+            let key = |it: &Item| -> Vec<(&str, String)> {
+                it.flex.iter().map(|(s, c)| (s.name, c.clone())).collect()
+            };
+            if key(&then) != key(&other) {
+                self.error(
+                    i.span.clone(),
+                    "the branches of this `if` set different flex child properties (`grow`, \
+                     `align_self`…); the box sizes one item whichever branch shows, so give \
+                     every branch the same ones",
+                );
+            }
+            calls.push(call(".otherwise", &[other.code]));
         }
-        chain(call("ui::When::new", &[cond, then]), &calls)
+        Item {
+            code: chain(call("ui::When::new", &[cond, then.code]), &calls),
+            flex: then.flex,
+        }
     }
 
     fn element(&mut self, el: &Element, in_flex: bool) -> Item {

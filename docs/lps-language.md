@@ -239,7 +239,7 @@ A binding may hold a `rust { }` block or read properties, but not both. Inside a
 
 ## 5. Control flow
 
-- **`if`.** `if c { A } else { B }` shows `A` while `c` holds and `B` otherwise. It is `When::new(c, A).otherwise(B)`, and the condition follows its properties. A false `if` without `else` takes no slot in its container: no size, and no gap. `else if` chains.
+- **`if`.** `if c { A } else { B }` shows `A` while `c` holds and `B` otherwise. It is `When::new(c, A).otherwise(B)`, and the condition follows its properties. A false `if` without `else` takes no slot in its container: no size, and no gap. `else if` chains. Inside `FlexRow`/`FlexColumn` a branch's element may take flex child properties (`grow`, `align_self`…); they apply to the `if` as one item, so every branch sets the same ones.
 - **`for`.** `for x in list { … }` builds its body once per item. Inside `Column`, `Row`, `FlexRow` and `FlexColumn`, the items become children in place; elsewhere they are stacked in a column.
   - Over a list literal or `rust { }`, the body is built once, when the component is built; the body may read properties reactively.
   - Over a list property (§3.8), or a list member of a named component, the rows follow the model: an added row builds its body, a removed row drops it, and a changed row updates in place. In the body, `x` is the row, and its reads follow that row. `x = e;` and `x.field = e;` in a handler write the row back to the model.

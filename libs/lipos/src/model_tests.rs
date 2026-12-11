@@ -96,3 +96,15 @@ fn the_revision_changes_on_every_row_edit_and_a_replaced_model() {
     old.push(4);
     assert_eq!(*revision.get(), last, "the old model no longer counts");
 }
+
+#[test]
+fn a_value_derived_from_the_length_follows_after_the_length_signal_is_dropped() {
+    // Generated code keeps only `length_of(..).map(..)`, inside a widget.
+    let models = Signal::new(ModelRc::from(alloc::vec![1]));
+    let empty = ModelRc::length_of(&models).map(|n| *n == 0);
+    assert!(!*empty.get());
+    models.set(ModelRc::from(alloc::vec![]));
+    assert!(*empty.get(), "a replaced model reaches the derived value");
+    models.get().push(5);
+    assert!(!*empty.get(), "an edit reaches it too");
+}

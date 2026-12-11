@@ -75,18 +75,28 @@ impl Lower<'_> {
 
     /// `nodes` as one node, with their scope's names declared first.
     pub(super) fn scoped(&mut self, nodes: &[Node]) -> String {
+        self.scoped_item(nodes, false).code
+    }
+
+    /// `scoped`, keeping the flex child properties of a lone element when it
+    /// is a flex box's child (an `if` branch there).
+    pub(super) fn scoped_item(
+        &mut self,
+        nodes: &[Node],
+        in_flex: bool,
+    ) -> super::element_checks::Item {
         let (props, named) = (self.props.len(), self.named.len());
         let elements = named_elements(nodes);
         let mut lines = self.declare(&elements);
         lines.extend(self.bind_members(&elements));
-        let code = self.single(nodes);
+        let mut item = self.single_item(nodes, in_flex);
         self.props.truncate(props);
         self.named.truncate(named);
-        if lines.is_empty() {
-            return code;
+        if !lines.is_empty() {
+            lines.push(item.code);
+            item.code = block(&lines);
         }
-        lines.push(code);
-        block(&lines)
+        item
     }
 
     /// Brings each element name and member into scope; the `let` lines.

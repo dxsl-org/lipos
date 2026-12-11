@@ -71,8 +71,16 @@ impl Checkbox {
 
 impl Node for Checkbox {
     fn layout(&mut self, constraints: Constraints, cx: &mut crate::layout::LayoutCx<'_>) -> Size {
+        // As wide as the box and its label, like a button: in a row it leaves
+        // the rest of the line to its siblings.
+        let label = self.label.get();
+        let text_w = if label.is_empty() {
+            0.0
+        } else {
+            LABEL_GAP + cx.font.measure(&label)
+        };
         let size = constraints.constrain(Size {
-            w: constraints.fill_w(BOX_SIZE + 4.0),
+            w: 2.0 + BOX_SIZE + text_w + 2.0,
             h: HEIGHT.max(cx.font.line_height() + 4.0),
         });
         self.bounds_cache
@@ -182,9 +190,10 @@ impl Node for Checkbox {
         let h1 = self.checked.subscribe(move || {
             region.borrow_mut().mark(bounds);
         });
-        let h2 = self.label.subscribe(move || {
-            region2.borrow_mut().mark(bounds);
-        });
+        // A new label may need another width.
+        let h2 = self
+            .label
+            .subscribe(move || region2.borrow_mut().request_layout());
         handles.extend([h1, h2]);
         handles
     }
@@ -196,6 +205,33 @@ mod tests {
 
     use crate::theme::{Theme, DARK_THEME, LIGHT_THEME};
     use crate::widgets::style::test_support::{fills, lines, paint_node, strokes, text_color};
+
+    #[test]
+    fn a_checkbox_leaves_the_rest_of_a_row_to_a_growing_field() {
+        use crate::layout::{Constraints, Point, Size};
+        use crate::node::Node;
+        use crate::prelude::*;
+        let mut row = FlexBox::row()
+            .item(FlexItem::grow(
+                TextEdit::new(Signal::new(alloc::string::String::new())),
+                1.0,
+            ))
+            .child(Checkbox::new(true).label("On"));
+        let mut fonts = crate::font_context::FontContext::default();
+        let mut cx = crate::layout::LayoutCx::new(&mut fonts);
+        row.layout(
+            Constraints::new(Point::ZERO, Size::new(400.0, 100.0)),
+            &mut cx,
+        );
+        let field = Node::child(&row, 0).unwrap().bounds();
+        let check = Node::child(&row, 1).unwrap().bounds();
+        assert!(check.w < 80.0, "the checkbox hugs its label: {}", check.w);
+        assert!(
+            field.w > 300.0,
+            "the field grows into the rest: {}",
+            field.w
+        );
+    }
 
     #[test]
     fn box_check_and_label_use_theme_tokens() {

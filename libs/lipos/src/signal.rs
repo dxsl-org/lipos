@@ -264,6 +264,7 @@ impl<T: 'static> Signal<T> {
             link: Rc::new(Link {
                 _handles: alloc::vec![handle],
                 _upstream: upstream,
+                _sources: alloc::vec![Rc::new(self.clone()) as Rc<dyn core::any::Any>],
             }),
         }
     }
@@ -324,7 +325,7 @@ impl<T: 'static> Signal<T> {
 
 /// Read-only derived signal that updates when its source signal changes.
 ///
-/// It keeps tracking its source while any clone of it (or a `Computed` mapped
+/// It keeps its source alive and tracking while any clone of it (or a `Computed` mapped
 /// from it, or a widget property built from it) is alive.
 pub struct Computed<T: 'static> {
     signal: Signal<T>,
@@ -335,6 +336,10 @@ pub struct Computed<T: 'static> {
 pub(crate) struct Link {
     _handles: Vec<SubscriptionHandle>,
     _upstream: Option<Rc<Link>>,
+    /// The signals it reads: a derived value keeps them alive, so a source
+    /// nothing else holds (a list's `length_of`) still drives it. No cycle:
+    /// a source holds only the subscription, never the `Link`.
+    _sources: Vec<Rc<dyn core::any::Any>>,
 }
 
 impl<T: 'static> Clone for Computed<T> {
@@ -377,8 +382,7 @@ impl<T: 'static> Computed<T> {
     }
 }
 
-/// Both values, refreshed from weak references so the pair does not keep
-/// its sources alive.
+/// Both values, kept fresh while the pair lives.
 fn zip<A: Clone + 'static, B: Clone + 'static>(
     a: &Signal<A>,
     b: &Signal<B>,
@@ -399,6 +403,10 @@ fn zip<A: Clone + 'static, B: Clone + 'static>(
         link: Rc::new(Link {
             _handles: handles,
             _upstream: upstream,
+            _sources: alloc::vec![
+                Rc::new(a.clone()) as Rc<dyn core::any::Any>,
+                Rc::new(b.clone()),
+            ],
         }),
     }
 }
