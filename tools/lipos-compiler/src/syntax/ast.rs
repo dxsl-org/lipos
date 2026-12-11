@@ -161,6 +161,9 @@ pub(crate) enum Stmt {
 pub(crate) struct Target {
     /// `count`, `input.text`, `me.pos.x`: a name, then members or fields.
     pub path: Vec<Name>,
+    /// `xs[i] = ..`, `xs[i].f = ..`: a row of the list `path[0]`, before the
+    /// fields in `path[1..]`.
+    pub index: Option<Box<Expr>>,
     pub span: Span,
 }
 
@@ -183,6 +186,8 @@ pub(crate) struct If {
 #[derive(Debug)]
 pub(crate) struct For {
     pub var: Name,
+    /// `for x[i] in ..`: the row position.
+    pub index: Option<Name>,
     pub iter: Expr,
     pub body: Vec<Node>,
     pub span: Span,
@@ -218,6 +223,8 @@ pub(crate) enum ExprKind {
     MethodCall(Name, Name, Vec<Expr>),
     /// `value.field`, after a first `name.member`.
     Field(Box<Expr>, Name),
+    /// `list[index]`
+    Index(Box<Expr>, Box<Expr>),
     /// `Type { field: value, .. }`
     StructLit(Name, Vec<(Name, Expr)>),
     Unary(UnaryOp, Box<Expr>),

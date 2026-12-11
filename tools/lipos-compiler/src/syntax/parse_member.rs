@@ -65,7 +65,7 @@ impl Parser<'_> {
                 );
             }
             self.bump();
-            let ty = self.name("a type")?;
+            let ty = self.type_name()?;
             params.push(Param { name, ty });
             if !self.at_punct(")") {
                 self.expect_punct(",")?;
@@ -77,7 +77,7 @@ impl Parser<'_> {
     /// `-> type`, if present.
     fn ret(&mut self) -> PResult<Option<Name>> {
         if self.eat_punct("->") {
-            return Ok(Some(self.name("a result type")?));
+            return Ok(Some(self.type_name()?));
         }
         Ok(None)
     }
@@ -145,7 +145,7 @@ impl Parser<'_> {
             while !self.eat_punct("}") {
                 let field = self.name("a field name")?;
                 self.expect_punct(":")?;
-                let ty = self.name("a type")?;
+                let ty = self.type_name()?;
                 fields.push(Param { name: field, ty });
                 if !self.at_punct("}") {
                     self.expect_punct(",")?;

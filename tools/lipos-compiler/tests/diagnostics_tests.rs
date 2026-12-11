@@ -104,7 +104,7 @@ fn widgets_properties_and_handlers_are_checked_against_the_table() {
     assert_error("Button { clicked => { s += 1; } }", "take numbers", "s");
     assert_error(
         "Button { clicked => { x = 1; } }",
-        "only properties, members of named elements and their fields can be assigned",
+        "only properties, members of named elements, list rows and their fields can be assigned",
         "x",
     );
 }

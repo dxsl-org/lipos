@@ -31,7 +31,23 @@ pub struct SubscriptionHandle {
     // Holds external strong ref to the Rc<dyn Fn()> inside SignalInner::subs.
     // Drop → strong_count on inner Rc falls to 1 → pruned on the next
     // notify() or subscribe().
-    _rc: Rc<dyn Fn()>,
+    _keep: Keep,
+}
+
+/// The subscriber a handle keeps alive (held, never read).
+#[allow(dead_code)]
+enum Keep {
+    Signal(Rc<dyn Fn()>),
+    Model(Rc<dyn Fn(&crate::model::ModelEvent)>),
+}
+
+impl SubscriptionHandle {
+    /// A handle keeping a model subscriber alive.
+    pub(crate) fn holding(f: Rc<dyn Fn(&crate::model::ModelEvent)>) -> Self {
+        Self {
+            _keep: Keep::Model(f),
+        }
+    }
 }
 
 // ─── SignalInner<T> ───────────────────────────────────────────────────────────
@@ -73,6 +89,14 @@ impl<T: 'static> Clone for Signal<T> {
 /// a cycle that outlives the widget.
 pub struct WeakSignal<T: 'static> {
     inner: Weak<SignalInner<T>>,
+}
+
+impl<T: 'static> Clone for WeakSignal<T> {
+    fn clone(&self) -> Self {
+        Self {
+            inner: Weak::clone(&self.inner),
+        }
+    }
 }
 
 impl<T: 'static> WeakSignal<T> {
@@ -135,7 +159,9 @@ impl<T: 'static> Signal<T> {
             subs.retain(|rc| Rc::strong_count(rc) > 1);
         }
         subs.push(rc);
-        SubscriptionHandle { _rc: handle_rc }
+        SubscriptionHandle {
+            _keep: Keep::Signal(handle_rc),
+        }
     }
 
     /// Take `source`'s value now and each time it changes, for as long as this
@@ -169,6 +195,11 @@ impl<T: 'static> Signal<T> {
     {
         self.follow(other);
         other.follow(self);
+    }
+
+    /// Keep `handle` alive as long as this signal lives.
+    pub(crate) fn keep(&self, handle: SubscriptionHandle) {
+        self.inner.followed.borrow_mut().push((handle, None));
     }
 
     /// `set`, unless the value is already `value` (no notification then).

@@ -117,11 +117,19 @@ impl Parser<'_> {
             return Ok(Stmt::Call(expr));
         }
         let mut path = vec![self.name("a property name")?];
+        let index = if self.eat_punct("[") {
+            let index = self.expr()?;
+            self.expect_punct("]")?;
+            Some(Box::new(index))
+        } else {
+            None
+        };
         while self.eat_punct(".") {
             path.push(self.name("a member or field name")?);
         }
         let target = Target {
             path,
+            index,
             span: start..self.toks_end(),
         };
         let op = match self.peek().kind {
@@ -160,6 +168,13 @@ impl Parser<'_> {
     pub(super) fn for_node(&mut self) -> PResult<For> {
         let start = self.bump().span.start;
         let var = self.name("a loop variable")?;
+        let index = if self.eat_punct("[") {
+            let index = self.name("an index name")?;
+            self.expect_punct("]")?;
+            Some(index)
+        } else {
+            None
+        };
         if !self.at_word("in") {
             return self.unexpected("`in`");
         }
@@ -169,6 +184,7 @@ impl Parser<'_> {
         let span = start..self.toks_end();
         Ok(For {
             var,
+            index,
             iter,
             body,
             span,

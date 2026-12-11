@@ -22,6 +22,8 @@ pub(crate) enum Ty {
     Enum(String),
     /// An `extern type`, by name: carried, never looked into.
     Opaque(String),
+    /// `[T]`: a list property, a model of rows (`ModelRc<T>`).
+    Model(Box<Ty>),
 }
 
 impl Ty {
@@ -49,6 +51,7 @@ impl Ty {
             Ty::Rust => "_".into(),
             Ty::Unit => "()".into(),
             Ty::Struct(n) | Ty::Enum(n) | Ty::Opaque(n) => n.clone(),
+            Ty::Model(row) => format!("ModelRc<{}>", row.rust()),
         }
     }
 
@@ -60,9 +63,13 @@ impl Ty {
             Ty::Str => "String::new()",
             Ty::Bool => "false",
             Ty::Color => "Color::TRANSPARENT",
-            Ty::List(_) | Ty::Rust | Ty::Unit | Ty::Struct(_) | Ty::Enum(_) | Ty::Opaque(_) => {
-                "Default::default()"
-            }
+            Ty::List(_)
+            | Ty::Rust
+            | Ty::Unit
+            | Ty::Struct(_)
+            | Ty::Enum(_)
+            | Ty::Opaque(_)
+            | Ty::Model(_) => "Default::default()",
         }
     }
 
@@ -96,6 +103,7 @@ impl fmt::Display for Ty {
             Ty::Rust => f.write_str("a `rust` value"),
             Ty::Unit => f.write_str("nothing"),
             Ty::Struct(n) | Ty::Enum(n) | Ty::Opaque(n) => f.write_str(n),
+            Ty::Model(row) => write!(f, "[{row}]"),
         }
     }
 }

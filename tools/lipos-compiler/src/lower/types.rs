@@ -26,6 +26,13 @@ pub(crate) struct Types {
 impl Types {
     /// The type a declaration names, if the file can see it.
     pub fn resolve(&self, name: &str) -> Option<Ty> {
+        if let Some(row) = name.strip_prefix('[').and_then(|n| n.strip_suffix(']')) {
+            // Lists of lists are not in this version.
+            return match self.resolve(row)? {
+                Ty::Model(_) => None,
+                row => Some(Ty::Model(Box::new(row))),
+            };
+        }
         if let Some(ty) = Ty::from_decl(name) {
             return Some(ty);
         }
@@ -110,6 +117,10 @@ pub(crate) fn declare(file: &File, types: &mut Types) -> Vec<(crate::syntax::ast
                         continue;
                     }
                     match types.resolve(&f.ty.text) {
+                        Some(Ty::Model(_)) => errors.push((
+                            f.ty.span.clone(),
+                            "a struct field cannot be a list; make the list a property".into(),
+                        )),
                         Some(ty) => typed.push((f.name.text.clone(), ty)),
                         None => errors.push((f.ty.span.clone(), unknown_type(&f.ty.text))),
                     }
@@ -137,6 +148,9 @@ pub(crate) fn declare(file: &File, types: &mut Types) -> Vec<(crate::syntax::ast
 
 /// The message for a type name that is not known here.
 pub(crate) fn unknown_type(name: &str) -> String {
+    if name.starts_with("[[") {
+        return format!("`{name}` is a list of lists; a list holds one row type, not lists");
+    }
     format!(
         "unknown type `{name}`; use int, float, length, string, bool, color or a struct, enum or \
          extern type declared or imported in this file"

@@ -210,6 +210,20 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// A type: a name, or `[name]` for a list (kept as the text `[name]`).
+    pub fn type_name(&mut self) -> PResult<Name> {
+        if !self.at_punct("[") {
+            return self.name("a type");
+        }
+        let start = self.bump().span.start;
+        let inner = self.type_name()?;
+        self.expect_punct("]")?;
+        Ok(Name {
+            text: format!("[{}]", inner.text),
+            span: start..self.toks_end(),
+        })
+    }
+
     /// The identifier `ahead` tokens on, if it is one.
     pub fn peek_word_at(&self, ahead: usize) -> Option<&'a str> {
         let t = self.peek_at(ahead);
@@ -226,7 +240,7 @@ impl<'a> Parser<'a> {
         }
         self.bump();
         self.expect_punct("<")?;
-        let ty = self.name("a type")?;
+        let ty = self.type_name()?;
         self.expect_punct(">")?;
         let name = self.name("a property name")?;
         let default = if self.eat_punct(":") {

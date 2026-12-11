@@ -20,9 +20,11 @@ mod expr_ops;
 mod functions;
 mod handler;
 mod iface;
+mod lists;
 mod methods;
 mod names;
 mod records;
+mod repeat;
 mod scope;
 mod slot;
 mod slots;
@@ -43,7 +45,7 @@ use types::Types;
 /// What the generated modules import; every generated name comes from here.
 const IMPORTS: &str = "use super::*;\nuse ::lipos::__lps::{\n    \
     format, ui, vec, AlignContent, AlignItems, Box, Callback, Color, FlexItem, FlexWrap,\n    \
-    IntoNode, Justify, Length, Node, Rc, Signal, String, TextSpan, ToString, TreeSlot, Vec,\n};\n\
+    IntoNode, Justify, Length, ModelRc, Node, Rc, Signal, String, TextSpan, ToString, TreeSlot, Vec,\n};\n\
     const _: () = ::lipos::__lps::ABI_V1;\n";
 
 /// Lint allowances for generated code: it is complete, not tidy.
@@ -57,6 +59,17 @@ pub(crate) enum Conv {
     Plain,
     /// An int held as `Option<usize>`: `-1` is `None` (`ListView.selected`).
     Index,
+    /// An int held as `usize`, read only (`xs.length`).
+    Count,
+}
+
+/// The row a `for` over a model binds: writing it writes the model.
+#[derive(Clone)]
+pub(crate) struct RowOf {
+    /// The variable holding the model signal (`Signal<ModelRc<T>>`).
+    pub model: String,
+    /// The variable holding the row's position (`Signal<i32>`).
+    pub index: String,
 }
 
 /// A signal in scope: a property (`count`) or a member of a named element
@@ -68,6 +81,8 @@ pub(crate) struct Prop {
     pub var: String,
     pub ty: Ty,
     pub conv: Conv,
+    /// For a row of a `for` over a model: where writes go.
+    pub row: Option<RowOf>,
 }
 
 /// A `for` variable or handler parameter in scope.

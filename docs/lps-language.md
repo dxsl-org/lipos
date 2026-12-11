@@ -52,7 +52,8 @@ function  = [ "pub" ] "fn" NAME "(" [ param { "," param } ] ")"
             ( "->" type "{" expr "}"            (* pure function *)
             | "{" { stmt } "}" ) ;               (* action function *)
 param     = NAME ":" type ;
-type      = "int" | "float" | "length" | "string" | "bool" | "color" | NAME ;  (* NAME: struct, enum, extern type *)
+type      = "int" | "float" | "length" | "string" | "bool" | "color" | NAME   (* NAME: struct, enum, extern type *)
+          | "[" type "]" ;                                                 (* list: not of lists *)
 node      = element | if | for | "slot" ";" ;
 element   = NAME [ "as" NAME ] "{" { binding | handler | node } "}" ;
 binding   = NAME ( ":" | "@=" ) expr ";" ;
@@ -61,10 +62,10 @@ stmt      = target ( "=" | "+=" | "-=" ) expr ";"
           | call ";"
           | "return" expr ";"
           | RUST [ ";" ] ;
-target    = [ "self" "." ] NAME { "." NAME } ;
+target    = [ "self" "." ] NAME [ "[" expr "]" ] { "." NAME } ;
 call      = [ NAME "." ] NAME "(" [ expr { "," expr } [ "," ] ] ")" ;
 if        = "if" expr "{" { node } "}" [ "else" ( if | "{" { node } "}" ) ] ;
-for       = "for" NAME "in" expr "{" { node } "}" ;
+for       = "for" NAME [ "[" NAME "]" ] "in" expr "{" { node } "}" ;
 
 expr      = or [ "?" expr ":" expr ] ;
 or        = and { "||" and } ;
@@ -77,6 +78,7 @@ primary   = INT | FLOAT | LENGTH | COLOR | STRING | "true" | "false"
           | NAME | "self" "." NAME | NAME "." NAME | NAME { "::" NAME } | call
           | NAME "{" [ NAME ":" expr { "," NAME ":" expr } [ "," ] ] "}"   (* struct value *)
           | primary "." NAME                                               (* field *)
+          | primary "[" expr "]"                                           (* row of a list *)
           | "(" expr ")" | "[" [ expr { "," expr } [","] ] "]" | RUST ;
 ```
 
@@ -173,6 +175,16 @@ With a `slot;` it also takes children (§3.6); otherwise children are an error. 
 - Files compiled together share one namespace: generated code finds imported items through the scope that includes it, so all of a project's files go in one Rust module. `lipos-build` compiles imported files too and writes `$OUT_DIR/lps.rs` including them all; `lipos_compiler::compile_files` does the same for other tools.
 - `lps!` has no file to resolve paths against: `import` there is an error.
 
+### 3.8 List properties
+
+- `property <[T]> xs;` is a list that can change while it is shown: rows are added, removed and changed, and what shows them follows. `T` is any `.lps` type but a list; a struct field cannot be a list. It starts empty; a default may be a list literal (`: [Task { title: "a" }]`), which gives the first rows.
+- In Rust the property is `Signal<ModelRc<T>>`. The app edits its rows (`app.xs.value().push(row)`) or replaces the whole model, for example with its own `Model` implementation (`app.xs.set(ModelRc::new(rows))`); what shows the list rebuilds once.
+- `xs.length` is the number of rows, an int that follows edits and a replaced model. It cannot be assigned.
+- In handlers and action functions:
+  - `xs[i]` reads a copy of row `i`. Past the end, debug builds panic and release builds give the type's default.
+  - `xs.push(e);`, `xs.insert(i, e);`, `xs.remove(i);`, `xs.clear();`, `xs[i] = e;` and `xs[i].field = e;` each make one edit. On a read-only model an edit does nothing, and debug builds panic.
+  - These are statements: a value cannot edit a list or read `xs[i]`. A value shows rows with `for` (§5).
+
 ## 4. Expressions
 
 ### 4.1 Types and operators
@@ -195,7 +207,7 @@ Expression types are int, float, string, bool, color, list, the declared struct,
 
 **Text.** `"…\{e}…"` formats each interpolated value, which may be a number, string, bool or `rust` value; a struct or enum is written out with a conditional or a function.
 
-**Lists.** `[a, b]` is a list whose items share one type. Lists feed `for` and list-valued properties.
+**Lists.** `[a, b]` is a list literal whose items share one type. It feeds `for`, list-valued widget properties and the defaults of list properties (§3.8).
 
 **Functions.** `min(a, b)`, `max(a, b)`, `abs(x)` and `clamp(x, lo, hi)` take numbers. The component's pure functions take their declared parameters (an int is accepted for a float). Callbacks are called in handlers only (§3.3).
 
@@ -218,7 +230,11 @@ A binding may hold a `rust { }` block or read properties, but not both. Inside a
 ## 5. Control flow
 
 - **`if`.** `if c { A } else { B }` shows `A` while `c` holds and `B` otherwise. It is `When::new(c, A).otherwise(B)`, and the condition follows its properties. A false `if` without `else` takes no slot in its container: no size, and no gap. `else if` chains.
-- **`for`.** `for x in list { … }` builds its body once per item, when the component is built. The list is a list literal or `rust { }`, and the body may read properties reactively. Inside `Column`, `Row`, `FlexRow` and `FlexColumn`, the items become children in place; elsewhere they are stacked in a column.
+- **`for`.** `for x in list { … }` builds its body once per item. Inside `Column`, `Row`, `FlexRow` and `FlexColumn`, the items become children in place; elsewhere they are stacked in a column.
+  - Over a list literal or `rust { }`, the body is built once, when the component is built; the body may read properties reactively.
+  - Over a list property (§3.8), or a list member of a named component, the rows follow the model: an added row builds its body, a removed row drops it, and a changed row updates in place. In the body, `x` is the row, and its reads follow that row. `x = e;` and `x.field = e;` in a handler write the row back to the model.
+  - `for x[i] in list` also names the row's position `i`, an int. Over a list property it follows inserts and removes above the row.
+  - **Rows of a `ListView`.** `ListView { for x[i] in xs { … } }` builds a row from the body for each row in view only (virtualised). Rows share one height: `item_height`, else the height the first row asks for. `selected`, `rows.selected` and `selected(index)` work as for string lists, with the model's row index. `items` and `item_heights` do not go with a `for` body.
 - In an `if` condition or a `for` list, `Name {` opens the body; write a struct value there in parentheses.
 
 ## 6. Widgets
@@ -303,6 +319,7 @@ A test in the compiler checks the widget table against these rules.
   | `.lps` | On the struct `C` |
   |---|---|
   | `pub property <int> n` | `pub n: Signal<i32>` |
+  | `pub property <[Task]> xs` | `pub xs: Signal<ModelRc<Task>>`; `xs.length` is `ModelRc::length_of(&xs)` |
   | `callback found(q: string) -> bool;` | `pub fn on_found(&self, f: impl Fn(String) -> bool + 'static)`, held in a `Callback<(String,), bool>` |
   | `pub fn total(a: int) -> int { … }` | `pub fn total(&self, a: i32) -> i32` |
   | `pub fn reset(name: string) { … }` | `pub fn reset(&self, name: &str)` |

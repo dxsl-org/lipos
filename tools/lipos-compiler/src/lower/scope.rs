@@ -120,11 +120,11 @@ impl Lower<'_> {
                             let var = self.member_var(el, spec.name);
                             let held = match conv {
                                 Conv::Index => "Option<usize>".to_string(),
-                                Conv::Plain => ty.rust(),
+                                Conv::Plain | Conv::Count => ty.rust(),
                             };
                             let zero = match conv {
                                 Conv::Index => "None",
-                                Conv::Plain => ty.zero(),
+                                Conv::Plain | Conv::Count => ty.zero(),
                             };
                             lines.push(format!("let {var}: Signal<{held}> = Signal::new({zero});"));
                             var
@@ -135,6 +135,7 @@ impl Lower<'_> {
                         var,
                         ty,
                         conv,
+                        row: None,
                     });
                 }
             } else if self.ifaces.contains_key(&el.name.text) && el.name.text != self.current {
@@ -151,6 +152,7 @@ impl Lower<'_> {
                         var,
                         ty,
                         conv: Conv::Plain,
+                        row: None,
                     });
                 }
             }

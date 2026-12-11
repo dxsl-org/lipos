@@ -33,6 +33,10 @@ mod components {
     include!("../../lipos-compiler/tests/snapshots/components.rs");
 }
 
+mod todo {
+    include!("../../lipos-compiler/tests/snapshots/todo.rs");
+}
+
 mod widgets {
     use lipos::prelude::widget::*;
     use std::sync::Arc;

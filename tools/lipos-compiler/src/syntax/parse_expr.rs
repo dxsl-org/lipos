@@ -186,11 +186,23 @@ impl Parser<'_> {
             kind,
             span: start..self.toks_end(),
         };
-        while self.at_punct(".") && self.peek_at(1).kind == Tok::Ident {
-            self.bump();
-            let field = self.name("a field name")?;
+        loop {
+            let kind = if self.at_punct(".") && self.peek_at(1).kind == Tok::Ident {
+                self.bump();
+                ExprKind::Field(Box::new(expr), self.name("a field name")?)
+            } else if self.at_punct("[") {
+                self.bump();
+                let outer = std::mem::replace(&mut self.no_struct, false);
+                let index = self.expr();
+                self.no_struct = outer;
+                let index = index?;
+                self.expect_punct("]")?;
+                ExprKind::Index(Box::new(expr), Box::new(index))
+            } else {
+                break;
+            };
             expr = Expr {
-                kind: ExprKind::Field(Box::new(expr), field),
+                kind,
                 span: start..self.toks_end(),
             };
         }

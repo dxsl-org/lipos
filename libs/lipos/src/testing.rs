@@ -99,6 +99,12 @@ impl Harness {
         ]);
     }
 
+    /// The bounding box of every region repainted since the last call (`None`:
+    /// nothing was), in pixels.
+    pub fn take_damage(&mut self) -> Option<crate::render::PixelRect> {
+        self.target.borrow_mut().take_damage()
+    }
+
     /// The running app, for what the methods above do not cover (overlays,
     /// focus, themes).
     pub fn app(&mut self) -> &mut App {

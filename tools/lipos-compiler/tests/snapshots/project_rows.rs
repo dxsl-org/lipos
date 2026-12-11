@@ -38,7 +38,7 @@ mod __lps_ContactRow {
     use super::*;
     use ::lipos::__lps::{
         format, ui, vec, AlignContent, AlignItems, Box, Callback, Color, FlexItem, FlexWrap,
-        IntoNode, Justify, Length, Node, Rc, Signal, String, TextSpan, ToString, TreeSlot, Vec,
+        IntoNode, Justify, Length, ModelRc, Node, Rc, Signal, String, TextSpan, ToString, TreeSlot, Vec,
     };
     const _: () = ::lipos::__lps::ABI_V1;
 
@@ -100,7 +100,7 @@ mod __lps_Page {
     use super::*;
     use ::lipos::__lps::{
         format, ui, vec, AlignContent, AlignItems, Box, Callback, Color, FlexItem, FlexWrap,
-        IntoNode, Justify, Length, Node, Rc, Signal, String, TextSpan, ToString, TreeSlot, Vec,
+        IntoNode, Justify, Length, ModelRc, Node, Rc, Signal, String, TextSpan, ToString, TreeSlot, Vec,
     };
     const _: () = ::lipos::__lps::ABI_V1;
 

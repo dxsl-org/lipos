@@ -5,11 +5,9 @@
 
 use super::element_checks::{flex_child, Item};
 use super::emit::{block, call, chain, stack};
-use super::expr::Mode;
-use super::ty::Ty;
 use super::widgets::{self, Call, Children, Kind, Slot, FLEX_CHILD};
 use super::Lower;
-use crate::syntax::ast::{Binding, Element, ExprKind, For, If, Node};
+use crate::syntax::ast::{Binding, Element, ExprKind, If, Node};
 
 /// What `ui::column![..]` / `ui::row![..]` expand to, spelled out for children
 /// built in steps.
@@ -33,6 +31,10 @@ impl Lower<'_> {
         let code = match node {
             Node::Element(el) => return self.element(el, in_flex),
             Node::If(i) => self.if_node(i),
+            Node::For(f) if self.is_dynamic(f) => {
+                let repeat = self.repeat_call(f);
+                chain(COLUMN.to_string(), &[repeat])
+            }
             Node::For(_) | Node::Slot(_) => {
                 let items = self.spread(node).unwrap_or_default();
                 with_children(COLUMN, items)
@@ -60,8 +62,26 @@ impl Lower<'_> {
     }
 
     /// `macro![children]`; with a `for` or `slot;` among them,
-    /// `hug.with_children(vec)` built in steps.
+    /// `hug.with_children(vec)` built in steps, or, with a `for` over a list
+    /// property, `hug.child(..).repeat(..)`.
     fn stack(&mut self, open: &str, hug: &str, nodes: &[Node]) -> String {
+        if nodes
+            .iter()
+            .any(|n| matches!(n, Node::For(f) if self.is_dynamic(f)))
+        {
+            let mut calls = Vec::new();
+            for node in nodes {
+                calls.push(match node {
+                    Node::For(f) if self.is_dynamic(f) => self.repeat_call(f),
+                    Node::For(_) | Node::Slot(_) => {
+                        let items = self.spread(node).unwrap_or_default();
+                        call(".with_children", &[items])
+                    }
+                    other => call(".child", &[self.node(other, false).code]),
+                });
+            }
+            return chain(hug.to_string(), &calls);
+        }
         if !nodes
             .iter()
             .any(|n| matches!(n, Node::For(_) | Node::Slot(_)))
@@ -73,11 +93,12 @@ impl Lower<'_> {
     }
 
     /// A block building `Vec<Box<dyn Node>>` of `nodes`, `for` and `slot;`
-    /// spread in place.
+    /// spread in place (a `for` over a list property is one column of rows).
     pub(super) fn children_vec(&mut self, nodes: &[Node]) -> String {
         let mut lines = vec!["let mut children: Vec<Box<dyn Node>> = Vec::new();".to_string()];
         for node in nodes {
-            match self.spread(node) {
+            let dynamic = matches!(node, Node::For(f) if self.is_dynamic(f));
+            match self.spread(node).filter(|_| !dynamic) {
                 Some(items) => lines.push(format!("children.extend({items});")),
                 None => lines.push(format!(
                     "children.push({}.into_node());",
@@ -87,34 +108,6 @@ impl Lower<'_> {
         }
         lines.push("children".into());
         block(&lines)
-    }
-
-    /// An iterator of the loop's nodes: `[..].into_iter().map(|v| node)`.
-    fn for_iter(&mut self, f: &For) -> String {
-        let Some(iter) = self.expr(&f.iter, Mode::Fixed) else {
-            return "core::iter::empty()".into();
-        };
-        let item = match &iter.ty {
-            Ty::List(item) => (**item).clone(),
-            Ty::Rust => Ty::Rust,
-            other => {
-                self.error(
-                    f.iter.span.clone(),
-                    format!("`for` goes over a list, not {other}"),
-                );
-                return "core::iter::empty()".into();
-            }
-        };
-        self.push_local(&f.var, item, true);
-        let body = self.scoped(&f.body);
-        self.locals.pop();
-        chain(
-            format!("{}.into_iter()", iter.operand()),
-            &[call(
-                ".map",
-                &[format!("|{}| {body}.into_node()", f.var.text)],
-            )],
-        )
     }
 
     fn if_node(&mut self, i: &If) -> String {
@@ -141,8 +134,23 @@ impl Lower<'_> {
         let mut calls = Vec::new();
         let mut flex = Vec::new();
         self.check_bindings(el, widget, in_flex);
+        // `ListView { for x in xs { .. } }`: rows built from the body.
+        let rows = widget.name == "ListView" && !el.children.is_empty();
         for spec in widget.props {
             let binding = el.bindings.iter().find(|b| b.name.text == spec.name);
+            if rows && matches!(spec.name, "items" | "item_heights") {
+                if let Some(b) = binding {
+                    self.error(
+                        b.name.span.clone(),
+                        format!(
+                            "`{}` does not go with rows from a `for`: rows share one height \
+                             (`item_height`) and come from the list",
+                            spec.name
+                        ),
+                    );
+                }
+                continue;
+            }
             if let Some(code) = self.member_slot(el, spec.name, spec.slot, binding) {
                 match spec.call {
                     Call::Arg(_) => args.push(Some(code)),
@@ -181,6 +189,7 @@ impl Lower<'_> {
         calls.extend(self.handlers(el, widget));
         let args: Vec<String> = args.into_iter().map(|a| a.unwrap_or_default()).collect();
         let base = match widget.children {
+            Children::None if rows => self.list_rows(el),
             Children::None => {
                 if let Some(child) = el.children.first() {
                     self.error(child.span(), format!("{name} holds no children"));
@@ -202,6 +211,7 @@ impl Lower<'_> {
                 let mut children = Vec::new();
                 for node in &el.children {
                     children.push(match node {
+                        Node::For(f) if self.is_dynamic(f) => self.repeat_call(f),
                         Node::For(_) | Node::Slot(_) => {
                             let items = self.spread(node).unwrap_or_default();
                             call(".with_children", &[items])

@@ -58,12 +58,28 @@ impl<'a> Lower<'a> {
                 "let {}: Signal<{rust_ty}> = Signal::new({value});",
                 prop.name.text
             ));
+            let is_list = matches!(ty, Ty::Model(_));
             self.props.push(super::Prop {
                 name: prop.name.text.clone(),
                 var: prop.name.text.clone(),
                 ty,
                 conv: Conv::Plain,
+                row: None,
             });
+            if is_list {
+                // `xs.length` follows the rows of whatever model `xs` holds.
+                let name = &prop.name.text;
+                body.push(format!(
+                    "let {name}_length: Signal<usize> = ModelRc::length_of(&{name});"
+                ));
+                self.props.push(super::Prop {
+                    name: format!("{name}.length"),
+                    var: format!("{name}_length"),
+                    ty: Ty::Int,
+                    conv: Conv::Count,
+                    row: None,
+                });
+            }
         }
         let mut methods = Vec::new();
         for cb in &comp.callbacks {
@@ -176,6 +192,7 @@ impl<'a> Lower<'a> {
     pub(super) fn var_ty(&self, var: &str) -> String {
         match self.props.iter().find(|p| p.var == var) {
             Some(p) if p.conv == Conv::Index => "Option<usize>".into(),
+            Some(p) if p.conv == Conv::Count => "usize".into(),
             Some(p) => p.ty.rust(),
             None => "_".into(),
         }

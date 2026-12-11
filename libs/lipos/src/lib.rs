@@ -26,6 +26,7 @@ pub mod event;
 mod font_context;
 pub mod layout;
 mod layout_cx;
+pub mod model;
 /// Page navigation (router, stack, tabs). Unstable: not part of the API until
 /// it is driven by a `Signal` route.
 #[doc(hidden)]
@@ -87,6 +88,7 @@ pub mod __lps {
         pub use crate::{column, row};
     }
     pub use crate::layout::Length;
+    pub use crate::model::ModelRc;
     pub use crate::render::Color;
     pub use crate::widgets::{AlignContent, AlignItems, FlexItem, FlexWrap, Justify, TextSpan};
     pub use crate::{Callback, IntoNode, Node, Signal, TreeSlot};

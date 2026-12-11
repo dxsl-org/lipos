@@ -212,6 +212,15 @@ pub struct FlexBox {
     bounds_cache: Cell<Rect>,
     /// Child measurements of the current layout pass (see `flex_layout`).
     measured: Vec<flex_layout::MeasureCache>,
+    /// Runs of children kept in step with a model (`repeat`).
+    repeats: Vec<Segment>,
+}
+
+/// A run of `len` children from `start`, owned by one model.
+struct Segment {
+    rows: Box<dyn super::repeat::RowSource>,
+    start: usize,
+    len: usize,
 }
 
 // ─── Builder ─────────────────────────────────────────────────────────────────
@@ -247,6 +256,7 @@ impl FlexBox {
             align_content: AlignContent::Start,
             bounds_cache: Cell::new(Rect::ZERO),
             measured: Vec::new(),
+            repeats: Vec::new(),
         }
     }
 
@@ -370,17 +380,78 @@ impl FlexBox {
         });
         self
     }
+
+    /// One child per row of the model `models` holds, after the children
+    /// added so far, built by `row(data, index)` and kept in step with the
+    /// model: a changed row updates its signals, inserted and removed rows
+    /// are added or dropped at the next layout, a replaced model rebuilds.
+    pub fn repeat<T: Clone + 'static, N: IntoNode>(
+        mut self,
+        models: &crate::signal::Signal<crate::model::ModelRc<T>>,
+        row: impl Fn(crate::signal::Signal<T>, crate::signal::Signal<i32>) -> N + 'static,
+    ) -> Self {
+        use super::repeat::RowSource;
+        let mut rows = super::repeat::Rows::new(
+            models,
+            Box::new(move |data, index| row(data, index).into_node()),
+        );
+        let start = self.children.len();
+        let nodes = rows.build_all();
+        let len = nodes.len();
+        self = self.with_children(nodes);
+        self.repeats.push(Segment {
+            rows: Box::new(rows),
+            start,
+            len,
+        });
+        self
+    }
+
+    /// Apply the models' changes to the repeated children.
+    fn sync(&mut self) {
+        use super::repeat::Splice;
+        for k in 0..self.repeats.len() {
+            let splices = self.repeats[k].rows.take_splices();
+            for splice in splices {
+                let seg = &mut self.repeats[k];
+                let (at, removed, nodes) = match splice {
+                    Splice::Insert(at, nodes) => (seg.start + at, 0, nodes),
+                    Splice::Remove(at, n) => (seg.start + at, n, Vec::new()),
+                    Splice::Replace(nodes) => (seg.start, seg.len, nodes),
+                };
+                let added = nodes.len();
+                let items = nodes.into_iter().map(FlexItem::fixed);
+                self.children.splice(at..at + removed, items);
+                seg.len = seg.len + added - removed;
+                for later in &mut self.repeats[k + 1..] {
+                    later.start = later.start + added - removed;
+                }
+            }
+        }
+    }
 }
 
 // ─── Node ───────────────────────────────────────────────────────────────────
 
 impl Node for FlexBox {
     fn layout(&mut self, constraints: Constraints, cx: &mut crate::layout::LayoutCx<'_>) -> Size {
+        self.sync();
         self.arrange(constraints, cx, true)
     }
 
     fn measure(&mut self, constraints: Constraints, cx: &mut crate::layout::LayoutCx<'_>) -> Size {
+        self.sync();
         self.arrange(constraints, cx, false)
+    }
+
+    fn collect_dirty_handles(
+        &mut self,
+        region: crate::dirty::DirtyRegion,
+    ) -> Vec<crate::signal::SubscriptionHandle> {
+        for seg in &mut self.repeats {
+            seg.rows.watch(alloc::rc::Rc::clone(&region));
+        }
+        Vec::new()
     }
 
     fn bounds(&self) -> Rect {

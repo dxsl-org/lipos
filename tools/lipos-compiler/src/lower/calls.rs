@@ -107,6 +107,16 @@ impl Lower<'_> {
         args: &[Expr],
         mode: Mode,
     ) -> Option<Lowered> {
+        if self.list_prop(obj).is_some() {
+            self.error(
+                e.span.clone(),
+                format!(
+                    "`{}.{}` edits a list; write it as a statement in a handler",
+                    obj.text, f.text
+                ),
+            );
+            return None;
+        }
         let (params, ret) = self.component_fn(obj, f)?;
         let Some(ret) = ret else {
             self.error(
@@ -161,6 +171,9 @@ impl Lower<'_> {
                 let l = self.user_call(e, name, args, Mode::Handler)?;
                 add_captures(captures, &l);
                 format!("{};", l.code)
+            }
+            ExprKind::MethodCall(obj, f, args) if self.list_prop(obj).is_some() => {
+                self.list_edit(e, obj, f, args, captures)?
             }
             ExprKind::MethodCall(obj, f, args) => {
                 let (params, ret) = self.component_fn(obj, f)?;
@@ -224,7 +237,7 @@ impl Lower<'_> {
 
     /// Arguments checked against `params`: text as `String` when `owned`,
     /// else as `&str`.
-    fn args(
+    pub(super) fn args(
         &mut self,
         e: &Expr,
         name: &Name,

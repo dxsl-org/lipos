@@ -124,6 +124,22 @@ impl Lower<'_> {
             (Ty::List(a), Ty::List(b)) if **a == Ty::Int && **b == Ty::Float => {
                 Some(format!("{}.map(|v| v as f32)", l.code))
             }
+            // A list literal as the first rows of a model.
+            (Ty::List(a), Ty::Model(b)) => {
+                let items = match (&**a, &**b) {
+                    (a, b) if a == b && *b == Ty::Str => format!("{}.map(String::from)", l.code),
+                    (a, b) if a == b => l.code.clone(),
+                    (Ty::Int, Ty::Float) => format!("{}.map(|v| v as f32)", l.code),
+                    (have, _) => {
+                        self.error(
+                            span.clone(),
+                            format!("expected {want}, found a list of {have}"),
+                        );
+                        return None;
+                    }
+                };
+                Some(format!("ModelRc::from(Vec::from({items}))"))
+            }
             (have, _) => {
                 self.error(span.clone(), format!("expected {want}, found {have}"));
                 None
@@ -154,6 +170,7 @@ impl Lower<'_> {
                 self.field(base, field)
             }
             ExprKind::StructLit(name, fields) => self.struct_value(name, fields, mode),
+            ExprKind::Index(list, index) => self.row_of(e, list, index, mode),
             ExprKind::Path(_) => {
                 self.error(
                     e.span.clone(),
@@ -239,6 +256,8 @@ impl Lower<'_> {
                 return None;
             }
             (Mode::Reactive, Conv::Index, _) => format!("{var}.map_or(-1, |i| i as i32)"),
+            (Mode::Reactive, Conv::Count, _) => format!("*{var} as i32"),
+            (Mode::Handler, Conv::Count, _) => format!("{var}.value() as i32"),
             (Mode::Handler, Conv::Index, _) => format!("{var}.value().map_or(-1, |i| i as i32)"),
             (Mode::Reactive, _, true) => format!("*{var}"),
             (Mode::Reactive, _, false) if ty == Ty::Str => format!("{var}.as_str()"),
