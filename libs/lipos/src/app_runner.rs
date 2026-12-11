@@ -13,6 +13,8 @@
 //!
 //! Consuming an event only stops its propagation; it implies no repaint.
 
+#[path = "app_close.rs"]
+mod app_close;
 #[path = "app_focus.rs"]
 mod app_focus;
 #[path = "app_input.rs"]
@@ -104,6 +106,8 @@ pub struct App {
     renderer: Box<dyn Renderer>,
     /// Physical pixels per logical pixel (`set_scale`).
     scale: f32,
+    /// Close requests from UI code (`close_handle`).
+    close: crate::close::CloseHandle,
     font_ctx: FontContext,
     dirty_region: DirtyRegion,
     dirty_handles: Vec<SubscriptionHandle>,
@@ -150,6 +154,7 @@ impl App {
             root: root.into_node(),
             renderer,
             scale: 1.0,
+            close: crate::close::CloseHandle::default(),
             font_ctx: FontContext::default(),
             dirty_region,
             dirty_handles: Vec::new(),

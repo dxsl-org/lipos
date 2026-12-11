@@ -23,6 +23,7 @@ mod app_theme;
 mod canvas;
 #[cfg(feature = "std")]
 mod channel;
+mod close;
 mod component;
 mod dirty;
 pub mod event;
@@ -66,6 +67,7 @@ pub mod render {
 pub use app_runner::App;
 #[cfg(feature = "std")]
 pub use channel::Sender;
+pub use close::CloseHandle;
 pub use component::{Callback, TreeSlot};
 pub use focus::FocusHandle;
 pub use node::IntoNode;

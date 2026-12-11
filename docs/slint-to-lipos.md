@@ -57,7 +57,7 @@ Written from Slint's public documentation; no Slint source is used.
 | `padding-left: 8px;` | — | One `padding` for every side; add a `Space` for one side. |
 | `x: 10px; y: 4px;` | — | No absolute positions: layouts place children. |
 | `width: parent.width * load;` | `ProgressBar { value: load; }`, or a `Drawing` | Sizes are fixed or `fill`/`shrink`; they do not follow properties. |
-| `Window { width: 360px; height: 220px; }` | `lipos_winit::run("…", (360, 220), …)` | A `width`/`height` on the root layout fixes the content size. |
+| `Window { preferred-width: 600px; min-width: 460px; … }` | `lipos_winit::Window::new("…", (600, 420)).min_size((460, 360)).centered(true)` | Also `max_size`, `resizable`. A `width`/`height` on the root layout fixes the content size. |
 | `horizontal-alignment: center;` | `horizontal_alignment: center;` | |
 | `wrap: word-wrap; overflow: elide;` | `wrap: word_wrap; overflow: elide;` | |
 | `Image { }` | `Image { source: f; width: ..; height: ..; }` | |
@@ -98,6 +98,7 @@ Written from Slint's public documentation; no Slint source is used.
 | `element.focus()` | `name.focus();` | `TextEdit`, `KeyArea`, `Button`, `Checkbox`, `Slider`. |
 | `enabled: false` | `enabled: false` | On every element. |
 | `invoke_from_event_loop` / `Weak::upgrade_in_event_loop` | `App::channel` | Rust: a `Sender<T>` usable from any thread. |
+| `slint::quit_event_loop()` | `app.close_handle().close()` | Get the handle in `Window::run_app`; call it from a `.lps` callback (`ui.on_close_window(move || close.close())`). |
 
 ## Rust side
 

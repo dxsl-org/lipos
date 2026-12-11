@@ -36,6 +36,8 @@ pub type MakeApp = dyn FnOnce(Box<dyn Renderer>) -> App;
 
 pub struct Handler {
     attributes: WindowAttributes,
+    /// Centre the window once its first frame is up.
+    centered: bool,
     make: Option<Box<MakeApp>>,
     /// Wakes the loop when another thread sends the app a value.
     proxy: EventLoopProxy<()>,
@@ -56,16 +58,20 @@ struct Running {
     theme_serial: u32,
     /// We asked for the next `RedrawRequested` (input, resize, timers).
     requested: bool,
+    /// Centre the window after the next presented frame.
+    centre_pending: bool,
 }
 
 impl Handler {
     pub fn new(
         attributes: WindowAttributes,
+        centered: bool,
         make: Box<MakeApp>,
         proxy: EventLoopProxy<()>,
     ) -> Self {
         Self {
             attributes,
+            centered,
             make: Some(make),
             proxy,
             running: None,
@@ -98,6 +104,7 @@ impl Handler {
             last_frame: Instant::now(),
             theme_serial: 0,
             requested: false,
+            centre_pending: self.centered,
         };
         let scale = running.window.scale_factor() as f32;
         running.app.set_scale(scale);
@@ -214,6 +221,13 @@ impl ApplicationHandler for Handler {
             WindowEvent::RedrawRequested => {
                 if let Err(e) = run.frame() {
                     self.fail(event_loop, Error::Present(e.to_string()));
+                    return;
+                }
+                if std::mem::take(&mut run.centre_pending) {
+                    centre_on_monitor(&run.window);
+                }
+                if run.app.take_close_request() {
+                    event_loop.exit();
                 }
             }
             _ => {}
@@ -247,4 +261,21 @@ impl ApplicationHandler for Handler {
             None => event_loop.set_control_flow(ControlFlow::Wait),
         }
     }
+}
+
+/// Centre `window` on the monitor it opened on, in winit's own physical
+/// coordinates (mixing in OS metrics breaks under DPI virtualisation). No-op
+/// where the monitor or size is unknown, or positioning is not allowed
+/// (Wayland).
+fn centre_on_monitor(window: &Window) {
+    let Some(monitor) = window.current_monitor() else {
+        return;
+    };
+    let (screen, origin, size) = (monitor.size(), monitor.position(), window.outer_size());
+    if screen.width == 0 || size.width == 0 {
+        return;
+    }
+    let x = origin.x + ((screen.width as i32 - size.width as i32) / 2).max(0);
+    let y = origin.y + ((screen.height as i32 - size.height as i32) / 2).max(0);
+    window.set_outer_position(winit::dpi::PhysicalPosition::new(x, y));
 }

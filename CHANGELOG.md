@@ -19,7 +19,8 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
 - `lipos-compiler`, `lipos-build`, `lipos-macros`: the `.lps` language, compiled
   to Rust from `build.rs` or inline with `lps!`.
 - `lipos-winit`: a desktop window (winit + softbuffer), with clipboard and IME,
-  drawn at the window's DPI scale.
+  drawn at the window's DPI scale. `Window` sets a minimum or maximum
+  size, resizability and centring; `App::close_handle` closes it from UI code.
 
 ### The `.lps` language
 
