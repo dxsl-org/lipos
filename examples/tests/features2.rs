@@ -16,6 +16,7 @@ const EXAMPLES: &[Example] = &[
     ("flex", || tree(FlexExample::new()), (330, 300)),
     ("focus", || tree(Focus::new()), (280, 200)),
     ("keys", || tree(Keys::new()), (320, 100)),
+    ("menu_editor", || tree(MenuEditor::new()), (300, 200)),
     ("rich_text", || tree(RichTextExample::new()), (360, 260)),
     (
         "settings_controls",
@@ -146,4 +147,26 @@ fn settings_controls_step_with_keys() {
     assert_eq!(*s.delay.get(), 350);
     ui.click(20.0, 20.0);
     assert!(!*s.autostart.get());
+}
+
+#[test]
+fn menu_editor_bar_and_context_menus_act() {
+    let m = MenuEditor::new();
+    let mut ui = Harness::new(m.clone(), (300, 200));
+    ui.frame();
+    ui.click(60.0, 12.0); // View
+    ui.frame();
+    ui.press(KeyCode::Down);
+    ui.press(KeyCode::Enter);
+    ui.frame();
+    assert!(!*m.wrap.get());
+    let (pos, button) = (lipos::layout::Point::new(60.0, 50.0), MouseButton::Right);
+    ui.send(&[
+        Event::MousePress { pos, button },
+        Event::MouseRelease { pos, button },
+    ]);
+    ui.frame();
+    ui.press(KeyCode::Down);
+    ui.press(KeyCode::Enter);
+    assert_eq!(*m.text.get(), "", "Clear");
 }

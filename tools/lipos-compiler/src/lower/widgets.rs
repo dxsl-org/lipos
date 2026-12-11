@@ -107,6 +107,12 @@ pub(crate) enum Children {
     Flex,
     /// `Tab { title: ..; page }` elements, each a `.tab(title, page)` call.
     Tabs,
+    /// `MenuItem`, `MenuSeparator` and `Menu` elements: a menu's entries.
+    Menu,
+    /// One `Menu` (the menu) and one other child (the area).
+    ContextMenu,
+    /// `Menu { title: ..; .. }` elements, left to right.
+    Menus,
 }
 
 #[derive(Debug)]

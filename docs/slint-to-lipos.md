@@ -91,6 +91,9 @@ Written from Slint's public documentation; no Slint source is used.
 | `SpinBox { minimum: 0; maximum: 100; step-size: 5; value <=> n; }` | `SpinBox { minimum: 0; maximum: 100; step: 5; value @= n; }` | Ints; `changed(value)`. |
 | radio buttons (none in Slint; iced `radio`) | `RadioGroup { options: [..]; selected @= i; }` | One Tab stop; `horizontal: true`. |
 | `TabWidget { Tab { title: "A"; … } }` | `TabWidget { current @= tab; Tab { title: "A"; … } }` | `current-index` → `current`; `changed(index)`. |
+| `ContextMenuArea { Menu { MenuItem { title: "Copy"; activated => { } } } child }` | same | `MenuSeparator { }`; a nested `Menu { title: ..; }` is a submenu. Shortcuts: `shortcut: "Ctrl+C";` (shown; bind keys with `KeyArea`). |
+| `MenuBar { Menu { title: "File"; … } }` (in a `Window`) | `MenuBar { Menu { title: "File"; … } }` at the top of the tree | Drawn by Lipos (no system menu bar). |
+| tooltips (none built in) | `tooltip: "..";` on any element | |
 
 ## Behaviour
 

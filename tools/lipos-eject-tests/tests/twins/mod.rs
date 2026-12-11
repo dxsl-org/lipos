@@ -6,6 +6,7 @@
 mod components_twin;
 mod controls_twin;
 mod input_twin;
+mod menus_twin;
 mod motion_twin;
 mod pointer_twin;
 mod project_twin;

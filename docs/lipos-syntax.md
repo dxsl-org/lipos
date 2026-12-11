@@ -164,7 +164,7 @@ Mistake: `states [ name when c : { } ]` — write `states { name when c { } }`.
 
 `Column`, `Row`, `FlexRow`, `FlexColumn`, `Text`, `Button`, `TextEdit`, `Checkbox`, `Switch`, `RadioGroup`, `SpinBox`, `Slider`, `ProgressBar`, `Spinner`,
 `Dropdown`, `ListView`, `ScrollArea`, `Card`, `TouchArea`, `KeyArea`, `Divider`, `Space`, `Image`, `Drawing`,
-`RichText`, `Markdown`, `Timer`, `TabWidget` (with `Tab` children). Their properties and handlers: [lipos-language.md §6.2](lipos-language.md#62-the-widgets).
+`RichText`, `Markdown`, `Timer`, `TabWidget` (with `Tab` children), `ContextMenuArea` and `MenuBar` (with `Menu`, `MenuItem`, `MenuSeparator`). Every element takes `tooltip: "..";`. Their properties and handlers: [lipos-language.md §6.2](lipos-language.md#62-the-widgets).
 
 ```lipos
 TouchArea {

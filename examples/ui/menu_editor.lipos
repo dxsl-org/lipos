@@ -1,0 +1,44 @@
+// An editor's menus: a menu bar with shortcuts and a check mark, a context
+// menu on the text with a submenu, and tooltips on the buttons.
+component MenuEditor {
+    pub property <string> text: "Lipos menus";
+    pub property <bool> wrap: true;
+    pub property <string> status: "Ready";
+
+    Column {
+        gap: 0px;
+        MenuBar {
+            Menu {
+                title: "File";
+                MenuItem { title: "New"; shortcut: "Ctrl+N"; activated => { text = ""; status = "New"; } }
+                MenuItem { title: "Open…"; shortcut: "Ctrl+O"; activated => { status = "Open"; } }
+                MenuSeparator { }
+                MenuItem { title: "Quit"; shortcut: "Ctrl+Q"; activated => { status = "Quit"; } }
+            }
+            Menu {
+                title: "View";
+                MenuItem { title: "Wrap lines"; checked: wrap; activated => { wrap = !wrap; } }
+            }
+        }
+        Column {
+            padding: 8px;
+            gap: 8px;
+            ContextMenuArea {
+                Menu {
+                    MenuItem { title: "Clear"; activated => { text = ""; } }
+                    Menu {
+                        title: "Case";
+                        MenuItem { title: "UPPER"; activated => { text = "LIPOS MENUS"; } }
+                        MenuItem { title: "lower"; activated => { text = "lipos menus"; } }
+                    }
+                }
+                TextEdit { text @= text; width: 260px; }
+            }
+            Row {
+                gap: 8px;
+                Button { text: "Save"; tooltip: "Ctrl+S"; clicked => { status = "Saved"; } }
+                Text { text: status; }
+            }
+        }
+    }
+}

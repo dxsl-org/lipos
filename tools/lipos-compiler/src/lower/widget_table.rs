@@ -362,6 +362,33 @@ pub(crate) const WIDGETS: &[Widget] = &[
         Children::One,
     ),
     widget(
+        "ContextMenuArea",
+        "ui::ContextMenuArea::new",
+        &[],
+        &[],
+        Children::ContextMenu,
+    ),
+    widget("MenuBar", "ui::MenuBar::new", &[], &[], Children::Menus),
+    widget(
+        "Menu",
+        "ui::Menu::new",
+        &[arg("title", Slot::Fixed(Kind::Str), Some("\"\""))],
+        &[],
+        Children::Menu,
+    ),
+    widget(
+        "MenuItem",
+        "ui::MenuItem::new",
+        &[
+            arg("title", Slot::Fixed(Kind::Str), None),
+            method("shortcut", Slot::Fixed(Kind::Str), "shortcut"),
+            method("enabled", Slot::Value(Kind::Bool), "enabled"),
+            method("checked", Slot::Value(Kind::Bool), "checked"),
+        ],
+        &[on("activated", "on_activated", &[], Args::Direct)],
+        Children::None,
+    ),
+    widget(
         "TouchArea",
         "ui::TouchArea::new",
         &[
@@ -535,6 +562,7 @@ mod tests {
             include_str!("../../tests/fixtures/tabs.lipos"),
             include_str!("../../tests/fixtures/pointer.lipos"),
             include_str!("../../tests/fixtures/controls.lipos"),
+            include_str!("../../tests/fixtures/menus.lipos"),
         ]
         .concat();
         let has = |needle: String| fixture.contains(&needle);

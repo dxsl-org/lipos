@@ -38,6 +38,8 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
 - Input: `TextEdit` options, `KeyArea` key handlers, `name.focus()`.
 - Settings controls: `Switch`, `RadioGroup`, `SpinBox`, `Spinner`; `Slider` takes
   `minimum`, `maximum`, `step` and `vertical`.
+- Menus and hints: `ContextMenuArea` and `MenuBar` with `Menu`, `MenuItem`, `MenuSeparator`;
+  `tooltip` on every element.
 - `TabWidget { Tab { title: ..; page } }` with a bound `current` tab.
 - Pointer and popups: `TouchArea` `has_hover`, `mouse_cursor`, `secondary_tapped(x, y)`,
   `double_tapped`, `scrolled(dx, dy)`; `PopupWindow as menu { .. }` inside an element,
@@ -65,6 +67,10 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
   `measure`, per-character `advance` and `kerning`. `Fonts::with_faces` and
   `App::with_fonts` link only the bundled faces a program draws (`Fonts::new` links all six).
 - Themes: light, dark and paper; `App::set_theme`, `App::follow_palette`.
+- Menus: `Menu` / `MenuItem` (shortcut text, check mark, disabled, submenus), `ContextMenuArea`
+  (right click, Shift+F10), `MenuBar` (click or keys; Left/Right move between menus); menus take the
+  keys while open (`EventCx::push_menu_at`). `Tooltip` (`Decoration::tooltip`) shows after the
+  pointer rests half a second.
 - Controls: `Switch`, `RadioGroup` (one Tab stop, arrows move the choice), `SpinBox` (typed,
   stepped by buttons, keys and the wheel), `Spinner` (turning or a fraction); `Slider` gains
   `minimum`/`maximum`/`step`/`vertical` and keyboard steps.
