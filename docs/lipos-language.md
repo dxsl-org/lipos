@@ -126,7 +126,9 @@ How the parser tells the forms apart:
 | `TextEdit` | `text` | string |
 | `Slider` | `value` | float |
 | `TabWidget` | `current` | int |
-| `Checkbox` | `checked` | bool |
+| `Checkbox`, `Switch` | `checked` | bool |
+| `RadioGroup` | `selected` | int, `-1` for none |
+| `SpinBox` | `value` | int |
 | `Dropdown` | `selected` | string |
 | `ListView` | `selected` | int, `-1` for none |
 | `TouchArea` | `has_hover` (read only: the area sets it) | bool |
@@ -134,7 +136,7 @@ How the parser tells the forms apart:
 
 A member is read like a property (§4.2): it follows in values and `if` conditions, is read when the handler runs in handlers and action functions, and is an error in fixed properties and defaults. The property a widget's member comes from may still be bound: `text: e` makes the member follow `e`, `text @= p` makes the member the property `p` itself.
 
-`name.focus();` in a handler or action function gives a named `TextEdit`, `KeyArea`, `Button`, `Checkbox` or `Slider` the keyboard focus (it holds a `FocusHandle` in Rust).
+`name.focus();` in a handler or action function gives a named `TextEdit`, `KeyArea`, `Button`, `Checkbox`, `Switch`, `RadioGroup`, `Slider` or `TabWidget` the keyboard focus (it holds a `FocusHandle` in Rust).
 
 `PopupWindow as menu { content }` inside an element makes `content` a popup that opens next to that element: `menu.show();` opens it below the element (above when there is no room), `menu.show_at(x, y);` with its top-left corner at `(x, y)` from the element's top-left corner, as a context menu opens at the pointer, and `menu.close();` closes it; Escape and a press outside it close it too. The content is built anew each time it opens, in a scope of its own: names declared in it are not visible outside. A `PopupWindow` takes no properties or handlers, must be named, and holds one child; in Rust the element is a `PopupAnchor` and `menu` a `PopupHandle`.
 
@@ -279,7 +281,11 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 | `Text` | `text` (value string), `color` (value), `font_size`, `letter_spacing` (fixed lengths), `font_weight` (normal, semibold, bold), `font_italic` (fixed bool), `font_family` (fixed string: `"ui"`, `"mono"` or a registered font), `horizontal_alignment` (left, center, right), `vertical_alignment` (top, center, bottom), `wrap` (no_wrap, word_wrap), `overflow` (clip, elide), `width`, `height` | — |
 | `Button` | `text` (value string), `font_size`, `font_weight` | `clicked` |
 | `ProgressBar` | `value` (value float), `color` and `track` (fixed colors), `vertical`, `show_label` (flags) | — |
-| `Slider` | `value` (bound float), `width` | `changed(value)` |
+| `Slider` | `value` (bound float), `minimum`, `maximum` (fixed floats, default 0 and 1), `step` (fixed float: snap to it, 0 for none), `vertical` (flag: bottom to top), `width`, `height`; the arrows move one step (a hundredth of the range without a step), Page Up/Down ten, Home/End to the ends | `changed(value)` |
+| `Switch` | `checked` (bound bool), `label` (value string); a click, Space or Enter flips it | `toggled(checked)` |
+| `RadioGroup` | `selected` (bound int, `-1` for none), `options` (value list of strings), `horizontal` (flag); one Tab stop, the arrows move the choice round | `selected(index)` |
+| `SpinBox` | `value` (bound int), `minimum`, `maximum` (fixed ints, default 0 and 100), `step` (fixed int, default 1), `width`; typed text is taken when it is a number in range, clamped on Enter and put back when it is not a number; − / + buttons, Up/Down, Page Up/Down (ten steps), the wheel | `changed(value)` |
+| `Spinner` | `progress` (value float, 0 to 1); without it the ring turns | — |
 | `TabWidget` | `current` (bound int, default 0); children: `Tab { title: ..; page }` elements only, `title` a value string. Pages are kept while hidden; Left/Right/Home/End on the title row and Ctrl+Tab / Ctrl+Shift+Tab inside switch | `changed(index)` (user switches only) |
 | `Checkbox` | `checked` (bound bool), `label` (value string) | `toggled(checked)` |
 | `TextEdit` | `text` (bound string), `placeholder` (value string), `multiline`, `password`, `read_only` (fixed bools), `max_length` (fixed int), `font_size`, `font_family`, `width`, `height` | `submitted(text)`, `edited(text)` |
@@ -315,7 +321,7 @@ A handler's parameters, when given, must match the table in number. They are loc
 
 | Parameter | Type |
 |---|---|
-| `value`, `dx`, `dy`, `x`, `y` | float |
+| `value`, `dx`, `dy`, `x`, `y` | float (`SpinBox`: `value` is an int) |
 | `checked` | bool |
 | `text`, `url` | string |
 | `index` | int |

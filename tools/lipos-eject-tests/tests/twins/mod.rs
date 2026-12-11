@@ -4,6 +4,7 @@
 //! draw the same pixels and hold the same state after each step.
 
 mod components_twin;
+mod controls_twin;
 mod input_twin;
 mod motion_twin;
 mod pointer_twin;

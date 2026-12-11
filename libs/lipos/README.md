@@ -57,7 +57,8 @@ set by the method of the same name.
 
 - Layout: `Column`, `Row`, `FlexRow`/`FlexColumn` (grow, wrap, justify, align), `ScrollArea`.
 - Widgets: `Text` (weights, italics, wrap, elide, alignment, font fallback), `Button`, `TextEdit`
-  (single and multi line, selection, undo, clipboard, IME), `Checkbox`, `Slider`, `ProgressBar`,
+  (single and multi line, selection, undo, clipboard, IME), `Checkbox`, `Switch`, `RadioGroup`, `SpinBox`,
+  `Slider` (range, step, vertical), `ProgressBar`, `Spinner`,
   `Dropdown`, virtualised `ListView`, `TabWidget`, `Card`, `Image`, `Drawing`, `RichText`, `Markdown`,
   charts, dialogs and toasts.
 - Box properties on any widget (`Decoration`): background colour or linear gradient, rounded corners,

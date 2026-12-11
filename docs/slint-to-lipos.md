@@ -77,8 +77,9 @@ Written from Slint's public documentation; no Slint source is used.
 | `LineEdit`, `TextInput` | `TextEdit` | `placeholder-text` → `placeholder`; `input-type: password` → `password: true`; `accepted` → `submitted(text)`; `edited(text)`. |
 | `TextEdit` (multiline) | `TextEdit { multiline: true; }` | |
 | `CheckBox` | `Checkbox` | `text` → `label`; `toggled(checked)`. |
-| `Slider` | `Slider` | `changed(value)`; range 0–1. |
+| `Slider { minimum: 0; maximum: 100; step: 5; orientation: vertical; }` | `Slider { minimum: 0; maximum: 100; step: 5; vertical: true; }` | `changed(value)`; default range 0–1. |
 | `ProgressIndicator` | `ProgressBar` | |
+| `Spinner { indeterminate: true; }`, `Spinner { progress: p; }` | `Spinner { }`, `Spinner { progress: p; }` | Turns unless `progress` is set. |
 | `ComboBox` | `Dropdown` | |
 | `StandardListView` | `ListView { items: [..]; }` | |
 | `TouchArea { clicked => { } }` | `TouchArea { tapped => { } }` | `dragged(dx, dy)`, `double_tapped`. |
@@ -86,8 +87,9 @@ Written from Slint's public documentation; no Slint source is used.
 | `TouchArea { pointer-event(e) => { if e.button == PointerEventButton.right … } }` | `TouchArea { secondary_tapped(x, y) => { … } }` | `scrolled(dx, dy)` for the wheel (`scroll-event`). |
 | `FocusScope { key-pressed(e) => { accept } }` | `KeyArea { key_pressed(event) => { return event.key == "Up"; } }` | `return` is the last statement, outside any `if`: return a condition. Key names: `"Up"`, `"Down"`, `"Left"`, `"Right"`, `"Enter"`, `"Escape"`, `"Tab"`… ([§6.3](lipos-language.md#63-handlers)). |
 | `Timer { interval: 1s; triggered => { } }` | same | `running`, `repeat`. |
-| `Switch` | `Checkbox` | Not supported yet. |
-| `SpinBox` | `Slider`, or `TextEdit` + `Button`s | Not supported yet. |
+| `Switch { text: ..; checked <=> on; }` | `Switch { label: ..; checked @= on; }` | `toggled(checked)`. |
+| `SpinBox { minimum: 0; maximum: 100; step-size: 5; value <=> n; }` | `SpinBox { minimum: 0; maximum: 100; step: 5; value @= n; }` | Ints; `changed(value)`. |
+| radio buttons (none in Slint; iced `radio`) | `RadioGroup { options: [..]; selected @= i; }` | One Tab stop; `horizontal: true`. |
 | `TabWidget { Tab { title: "A"; … } }` | `TabWidget { current @= tab; Tab { title: "A"; … } }` | `current-index` → `current`; `changed(index)`. |
 
 ## Behaviour
@@ -97,7 +99,7 @@ Written from Slint's public documentation; no Slint source is used.
 | `states [ hot when t > 30 : { color: red; } ]` | `states { hot when t > 30 { color: #ff0000; } }` | Inside the element whose properties change; each property needs its own binding too. |
 | `animate background { duration: 250ms; easing: ease-in-out; }` | `animate background { duration: 250ms; easing: ease_in_out; }` | Float, length, color and brush properties that follow values; a widget's fixed properties (§6.2) cannot be animated. |
 | `transitions [ … ]` | — | `animate` animates state changes. |
-| `element.focus()` | `name.focus();` | `TextEdit`, `KeyArea`, `Button`, `Checkbox`, `Slider`. |
+| `element.focus()` | `name.focus();` | `TextEdit`, `KeyArea`, `Button`, `Checkbox`, `Switch`, `RadioGroup`, `Slider`, `TabWidget`. |
 | `enabled: false` | `enabled: false` | On every element. |
 | `invoke_from_event_loop` / `Weak::upgrade_in_event_loop` | `App::channel` | Rust: a `Sender<T>` usable from any thread. |
 | `slint::quit_event_loop()` | `app.close_handle().close()` | Get the handle in `Window::run_app`; call it from a `.lipos` callback (`ui.on_close_window(move || close.close())`). |
@@ -115,7 +117,6 @@ Written from Slint's public documentation; no Slint source is used.
 
 ## Not supported (0.3)
 
-Hover on elements other than `TouchArea`, per-side padding, absolute `x`/`y` positions, sizes that follow properties, Accessibility, translations, radial gradients, drop shadows on arbitrary elements, `GridLayout`, `Switch`,
-`SpinBox`, image files and decoding (bring a `Bitmap` from Rust), globals, `transitions`,
+Hover on elements other than `TouchArea`, per-side padding, absolute `x`/`y` positions, sizes that follow properties, Accessibility, translations, radial gradients, drop shadows on arbitrary elements, `GridLayout`, image files and decoding (bring a `Bitmap` from Rust), globals, `transitions`,
 two-way bindings between arbitrary properties (only a property and a widget's own value), and a GPU
 renderer (the CPU renderer is used everywhere).

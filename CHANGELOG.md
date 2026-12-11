@@ -36,6 +36,8 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
 - Text styling: size, weight, italics, family, alignment, wrapping, eliding and
   letter spacing.
 - Input: `TextEdit` options, `KeyArea` key handlers, `name.focus()`.
+- Settings controls: `Switch`, `RadioGroup`, `SpinBox`, `Spinner`; `Slider` takes
+  `minimum`, `maximum`, `step` and `vertical`.
 - `TabWidget { Tab { title: ..; page } }` with a bound `current` tab.
 - Pointer and popups: `TouchArea` `has_hover`, `mouse_cursor`, `secondary_tapped(x, y)`,
   `double_tapped`, `scrolled(dx, dy)`; `PopupWindow as menu { .. }` inside an element,
@@ -63,6 +65,9 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
   `measure`, per-character `advance` and `kerning`. `Fonts::with_faces` and
   `App::with_fonts` link only the bundled faces a program draws (`Fonts::new` links all six).
 - Themes: light, dark and paper; `App::set_theme`, `App::follow_palette`.
+- Controls: `Switch`, `RadioGroup` (one Tab stop, arrows move the choice), `SpinBox` (typed,
+  stepped by buttons, keys and the wheel), `Spinner` (turning or a fraction); `Slider` gains
+  `minimum`/`maximum`/`step`/`vertical` and keyboard steps.
 - Pointer: `TouchArea` reports hover (`has_hover`), right clicks (`on_secondary_tapped`),
   double clicks and the wheel, and sets the mouse cursor (`mouse_cursor`, `CursorIcon`, `Platform::set_cursor`;
   text fields show an I-beam). Popups open next to a widget from code (`PopupAnchor`,

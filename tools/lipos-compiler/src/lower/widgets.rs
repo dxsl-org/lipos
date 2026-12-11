@@ -156,10 +156,7 @@ pub(crate) fn missing_hint(name: &str) -> Option<&'static str> {
              `border_color`; an empty box is `Space { width: ..; height: ..; background: ..; }`"
         }
         "GridLayout" => "grids are not in this version: nest `Row`s in a `Column`",
-        "Switch" => "not in this version: use a `Checkbox`",
-        "SpinBox" => "not in this version: use a `Slider`, or a `TextEdit` with buttons",
         "Tab" => "a `Tab` goes directly inside a `TabWidget`",
-        "PopupWindow" => "popups are built in Rust (`EventCx::push_popup`, `Dialog`)",
         "Window" => "the window is the app's (`lipos_winit::run`); start the tree with a layout",
         _ => return None,
     })

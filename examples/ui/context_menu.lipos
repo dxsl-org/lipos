@@ -1,0 +1,36 @@
+// A context menu: a right click on the note opens a menu at the pointer;
+// the note highlights while the pointer is over it.
+component ContextMenu {
+    pub property <string> note: "Right-click me";
+    property <bool> over;
+
+    Column {
+        padding: 12px;
+        TouchArea {
+            has_hover @= over;
+            mouse_cursor: pointer;
+            secondary_tapped(x, y) => { menu.show_at(x, y); }
+            Text {
+                text: note;
+                width: 200px;
+                height: 40px;
+                horizontal_alignment: center;
+                vertical_alignment: center;
+                background: over ? #e8f0fe : #f1f3f4;
+                border_radius: 6px;
+            }
+            PopupWindow as menu {
+                Column {
+                    padding: 4px;
+                    align_items: stretch;
+                    background: #ffffff;
+                    border_width: 1px;
+                    border_color: #c0c4c8;
+                    border_radius: 6px;
+                    Button { text: "Copy"; clicked => { note = "Copied"; menu.close(); } }
+                    Button { text: "Delete"; clicked => { note = "Deleted"; menu.close(); } }
+                }
+            }
+        }
+    }
+}

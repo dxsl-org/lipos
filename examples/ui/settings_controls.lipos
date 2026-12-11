@@ -1,0 +1,31 @@
+// Settings controls: on/off switches, one choice of a few, a number in a
+// range with steps, a stepped slider and busy indicators.
+component SettingsControls {
+    pub property <bool> autostart: true;
+    pub property <bool> sounds;
+    pub property <int> method: 0;
+    pub property <int> delay: 300;
+    pub property <float> volume: 60;
+
+    Column {
+        padding: 12px;
+        gap: 8px;
+        Switch { checked @= autostart; label: "Start with the system"; }
+        Switch { checked @= sounds; label: "Sounds"; }
+        Text { text: "Input method"; }
+        RadioGroup { selected @= method; options: ["Telex", "VNI", "VIQR"]; horizontal: true; }
+        Row {
+            gap: 8px;
+            align_items: center;
+            Text { text: "Delay (ms)"; }
+            SpinBox { value @= delay; minimum: 0; maximum: 2000; step: 50; }
+        }
+        Row {
+            gap: 8px;
+            align_items: center;
+            Text { text: "Volume \{round(volume)}"; }
+            Slider { value @= volume; minimum: 0; maximum: 100; step: 5; width: 160px; }
+        }
+        Row { gap: 8px; align_items: center; Spinner { } Text { text: "Checking for updates…"; } }
+    }
+}

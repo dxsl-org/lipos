@@ -11,11 +11,17 @@ use lipos_examples::*;
 const EXAMPLES: &[Example] = &[
     ("animation", || tree(AnimationExample::new()), (240, 120)),
     ("boxes", || tree(Boxes::new()), (260, 230)),
+    ("context_menu", || tree(ContextMenu::new()), (260, 160)),
     ("drawing", || tree(DrawingExample::new()), (280, 110)),
     ("flex", || tree(FlexExample::new()), (330, 300)),
     ("focus", || tree(Focus::new()), (280, 200)),
     ("keys", || tree(Keys::new()), (320, 100)),
     ("rich_text", || tree(RichTextExample::new()), (360, 260)),
+    (
+        "settings_controls",
+        || tree(SettingsControls::new()),
+        (340, 260),
+    ),
     ("styled_text", || tree(StyledText::new()), (320, 330)),
     ("text_fields", || tree(TextFields::new()), (300, 260)),
     ("timer", || tree(TimerExample::new()), (240, 120)),
@@ -114,4 +120,30 @@ fn drawing_repaints_when_level_changes() {
     ui.click(48.0, 76.0); // "+"
     assert!((*d.level.get() - 0.6).abs() < 1e-6);
     assert_ne!(before, ui.frame());
+}
+
+#[test]
+fn context_menu_opens_at_a_right_click_and_its_items_act() {
+    let c = ContextMenu::new();
+    let mut ui = Harness::new(c.clone(), (260, 160));
+    ui.frame();
+    let (pos, button) = (lipos::layout::Point::new(60.0, 30.0), MouseButton::Right);
+    ui.send(&[
+        Event::MousePress { pos, button },
+        Event::MouseRelease { pos, button },
+    ]);
+    ui.frame();
+    ui.click(80.0, 85.0);
+    assert_eq!(*c.note.get(), "Deleted");
+}
+
+#[test]
+fn settings_controls_step_with_keys() {
+    let s = SettingsControls::new();
+    let mut ui = Harness::new(s.clone(), (340, 260));
+    ui.click(130.0, 150.0);
+    ui.press(KeyCode::Up);
+    assert_eq!(*s.delay.get(), 350);
+    ui.click(20.0, 20.0);
+    assert!(!*s.autostart.get());
 }
