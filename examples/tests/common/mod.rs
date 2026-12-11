@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Frame checks: each example's first frame is hashed and compared with the
-//! hash recorded in a golden file; `UPDATE_FRAMES=1` rewrites the file.
+//! hash recorded in a golden file; `UPDATE_FRAMES=1` rewrites the file. The
+//! interaction script drives every example past its first frame, for backends
+//! compared against the CPU.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use lipos::prelude::*;
+use lipos::render::{BufferTarget, TargetRenderer};
+use lipos::testing::Harness;
 use lipos::{IntoNode, Node};
 
 /// One example: its name, a builder for its tree, and the window size.
@@ -48,4 +53,50 @@ pub fn check_frames(golden: &str, examples: &[Example]) {
         text == expected,
         "frames of {golden} changed; look at them, then rerun with UPDATE_FRAMES=1:\n{text}"
     );
+}
+
+/// Starts a harness for a tree on a physical size at a scale factor.
+pub type MakeHarness = fn(Box<dyn Node>, (u32, u32), f32) -> Harness;
+
+/// Frames of the interaction script, in order: the first frame, after Tab
+/// (focus ring), after a hover at the centre (a damage-only repaint), and with
+/// a modal on top (the blocking overlay's scrim).
+pub fn script_frames(
+    make: MakeHarness,
+    build: fn() -> Box<dyn Node>,
+    (w, h): (u32, u32),
+    scale: f32,
+) -> Vec<Vec<u8>> {
+    let size = ((w as f32 * scale) as u32, (h as f32 * scale) as u32);
+    let mut ui = make(build(), size, scale);
+    let mut frames = vec![ui.frame()];
+    ui.press(KeyCode::Tab);
+    frames.push(ui.frame());
+    ui.hover(size.0 as f32 / 2.0, size.1 as f32 / 2.0);
+    frames.push(ui.frame());
+    ui.app().push_modal(Text::new("modal"));
+    frames.push(ui.frame());
+    frames
+}
+
+/// A harness on a caller-supplied renderer: the CPU one, through
+/// `Harness::with_renderer`, the path a GPU backend takes.
+fn on_renderer(root: Box<dyn Node>, (w, h): (u32, u32), scale: f32) -> Harness {
+    let renderer = TargetRenderer::new(BufferTarget::new(w, h));
+    Harness::with_renderer(root, renderer, scale, |r| r.target().pixels().to_vec())
+}
+
+/// Run the script at scale 1 and 2 on the built-in buffer and through
+/// `with_renderer`: every frame must match, and the modal must show.
+pub fn check_script(examples: &[Example]) {
+    for scale in [1.0, 2.0] {
+        for (name, build, size) in examples {
+            let buffer = script_frames(Harness::with_scale, *build, *size, scale);
+            let other = script_frames(on_renderer, *build, *size, scale);
+            for (step, (a, b)) in buffer.iter().zip(&other).enumerate() {
+                assert!(a == b, "{name} at scale {scale}: step {step} differs");
+            }
+            assert!(buffer[3] != buffer[2], "{name} at scale {scale}: no modal");
+        }
+    }
 }

@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{check_frames, tree, Example};
+use common::{check_frames, check_script, tree, Example};
 use lipos::testing::Harness;
 use lipos_examples::*;
 
@@ -24,6 +24,11 @@ const EXAMPLES: &[Example] = &[
 #[test]
 fn feature_examples_draw_their_recorded_frames() {
     check_frames("features.frames", EXAMPLES);
+}
+
+#[test]
+fn features_script_frames_match_on_a_supplied_renderer() {
+    check_script(EXAMPLES);
 }
 
 /// Mount `c` (keeping a handle to it) in a harness of `size`.

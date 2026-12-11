@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{check_frames, tree, Example};
+use common::{check_frames, check_script, tree, Example};
 use lipos::testing::Harness;
 use lipos_examples::*;
 
@@ -17,6 +17,11 @@ const EXAMPLES: &[Example] = &[(
 #[test]
 fn the_robot_dashboard_draws_its_recorded_frame() {
     check_frames("robot.frames", EXAMPLES);
+}
+
+#[test]
+fn robot_script_frames_match_on_a_supplied_renderer() {
+    check_script(EXAMPLES);
 }
 
 /// The simulation of Cellos' `gui/cells/apps/robot-dashboard/src/sim.rs`,

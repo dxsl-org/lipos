@@ -5,7 +5,7 @@ mod common;
 
 use std::time::{Duration, Instant};
 
-use common::{check_frames, tree, Example};
+use common::{check_frames, check_script, tree, Example};
 use lipos::prelude::*;
 use lipos::testing::Harness;
 use lipos_examples::*;
@@ -37,6 +37,11 @@ fn settings_about() -> Box<dyn lipos::Node> {
 #[test]
 fn apps_draw_their_recorded_frames() {
     check_frames("apps.frames", EXAMPLES);
+}
+
+#[test]
+fn apps_script_frames_match_on_a_supplied_renderer() {
+    check_script(EXAMPLES);
 }
 
 /// Tick `ui` until `done` holds (values from other threads arrive at ticks).

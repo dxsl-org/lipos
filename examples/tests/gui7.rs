@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{check_frames, tree, Example};
+use common::{check_frames, check_script, tree, Example};
 use lipos::prelude::widget::*;
 use lipos::testing::Harness;
 use lipos_examples::*;
@@ -70,6 +70,11 @@ const EXAMPLES: &[Example] = &[
 #[test]
 fn gui7_examples_draw_their_recorded_frames() {
     check_frames("gui7.frames", EXAMPLES);
+}
+
+#[test]
+fn gui7_script_frames_match_on_a_supplied_renderer() {
+    check_script(EXAMPLES);
 }
 
 fn ctrl(key: char) -> (KeyCode, Modifiers) {
