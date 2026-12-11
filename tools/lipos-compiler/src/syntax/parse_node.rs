@@ -22,9 +22,19 @@ impl Parser<'_> {
             bindings: Vec::new(),
             handlers: Vec::new(),
             children: Vec::new(),
+            animations: Vec::new(),
+            states: Vec::new(),
             span: 0..0,
         };
         while !self.eat_punct("}") {
+            if self.at_word("animate") && self.peek_at(1).kind == Tok::Ident {
+                el.animations.push(self.animation()?);
+                continue;
+            }
+            if self.at_word("states") && self.peek_at(1).kind == Tok::Punct("{") {
+                el.states.extend(self.states()?);
+                continue;
+            }
             let next = self.peek_at(1).kind;
             let is_word =
                 self.peek().kind == Tok::Ident && !self.at_word("if") && !self.at_word("for");
@@ -52,7 +62,7 @@ impl Parser<'_> {
         el.span = start..self.toks_end();
         Ok(el)
     }
-    fn binding(&mut self) -> PResult<Binding> {
+    pub(super) fn binding(&mut self) -> PResult<Binding> {
         let name = self.name("a property name")?;
         let two_way = self.bump().kind == Tok::Punct("@=");
         let value = self.expr()?;

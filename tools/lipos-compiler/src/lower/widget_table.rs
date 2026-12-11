@@ -266,6 +266,17 @@ pub(crate) const WIDGETS: &[Widget] = &[
     ),
     widget("ScrollArea", "ui::ScrollArea::new", &[], &[], Children::One),
     widget(
+        "Timer",
+        "ui::Timer::new",
+        &[
+            arg("interval", Slot::Value(Kind::Int), Some("1000")),
+            method("running", Slot::Value(Kind::Bool), "running"),
+            method("repeat", Slot::Fixed(Kind::Bool), "repeat"),
+        ],
+        &[on("triggered", "on_triggered", &[], Args::Direct)],
+        Children::None,
+    ),
+    widget(
         "KeyArea",
         "ui::KeyArea::new",
         &[],
@@ -425,6 +436,7 @@ mod tests {
             include_str!("../../tests/fixtures/typography.lps"),
             include_str!("../../tests/fixtures/visuals.lps"),
             include_str!("../../tests/fixtures/input.lps"),
+            include_str!("../../tests/fixtures/motion.lps"),
         ]
         .concat();
         let has = |needle: String| fixture.contains(&needle);

@@ -24,6 +24,7 @@ mod handler;
 mod iface;
 mod lists;
 mod methods;
+mod motion;
 mod names;
 mod records;
 mod repeat;
@@ -46,8 +47,8 @@ use types::Types;
 
 /// What the generated modules import; every generated name comes from here.
 const IMPORTS: &str = "use super::*;\nuse ::lipos::__lps::{\n    \
-    format, ui, vec, AlignContent, AlignItems, Box, Callback, Color, FlexItem, FlexWrap,\n    \
-    FocusHandle, FontWeight, HorizontalAlignment, IntoNode, Justify, KeyEvent, Length, ModelRc,\n    \
+    easing, format, ui, vec, AlignContent, AlignItems, Animated, Box, Callback, Color, FlexItem,\n    \
+    FlexWrap, FocusHandle, FontWeight, HorizontalAlignment, IntoNode, Justify, KeyEvent, Length, ModelRc,\n    \
     Node, Paint, Rc, Signal, String, TextOverflow, TextSpan, TextWrap, ToString, TreeSlot, Vec,\n    \
     VerticalAlignment,\n};\n\
     const _: () = ::lipos::__lps::ABI_V1;\n";
@@ -133,6 +134,10 @@ pub(crate) struct Lower<'a> {
     /// Element names `.focus()` is called on, and their handles once declared.
     pub focus_targets: Vec<String>,
     pub focus_vars: Vec<(String, String)>,
+    /// Animations named so far, and the slot code they put in place of a
+    /// binding (by the binding name's offset).
+    pub anim_count: usize,
+    pub slot_overrides: Vec<(usize, String)>,
     pub props: Vec<Prop>,
     pub locals: Vec<Local>,
     /// Element names in scope.
@@ -258,6 +263,8 @@ pub(crate) fn generate<'a>(
         slotted: false,
         focus_targets: Vec::new(),
         focus_vars: Vec::new(),
+        anim_count: 0,
+        slot_overrides: Vec::new(),
         props: Vec::new(),
         locals: Vec::new(),
         named: Vec::new(),

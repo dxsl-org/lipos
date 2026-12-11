@@ -49,6 +49,10 @@ mod input {
     include!("../../lipos-compiler/tests/snapshots/input.rs");
 }
 
+mod motion {
+    include!("../../lipos-compiler/tests/snapshots/motion.rs");
+}
+
 mod widgets {
     use lipos::prelude::widget::*;
 

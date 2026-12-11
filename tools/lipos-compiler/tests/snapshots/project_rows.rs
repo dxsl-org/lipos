@@ -37,8 +37,8 @@ pub use __lps_Contact::Contact;
 mod __lps_ContactRow {
     use super::*;
     use ::lipos::__lps::{
-        format, ui, vec, AlignContent, AlignItems, Box, Callback, Color, FlexItem, FlexWrap,
-        FocusHandle, FontWeight, HorizontalAlignment, IntoNode, Justify, KeyEvent, Length, ModelRc,
+        easing, format, ui, vec, AlignContent, AlignItems, Animated, Box, Callback, Color, FlexItem,
+        FlexWrap, FocusHandle, FontWeight, HorizontalAlignment, IntoNode, Justify, KeyEvent, Length, ModelRc,
         Node, Paint, Rc, Signal, String, TextOverflow, TextSpan, TextWrap, ToString, TreeSlot, Vec,
         VerticalAlignment,
     };
@@ -101,8 +101,8 @@ pub use __lps_ContactRow::ContactRow;
 mod __lps_Page {
     use super::*;
     use ::lipos::__lps::{
-        format, ui, vec, AlignContent, AlignItems, Box, Callback, Color, FlexItem, FlexWrap,
-        FocusHandle, FontWeight, HorizontalAlignment, IntoNode, Justify, KeyEvent, Length, ModelRc,
+        easing, format, ui, vec, AlignContent, AlignItems, Animated, Box, Callback, Color, FlexItem,
+        FlexWrap, FocusHandle, FontWeight, HorizontalAlignment, IntoNode, Justify, KeyEvent, Length, ModelRc,
         Node, Paint, Rc, Signal, String, TextOverflow, TextSpan, TextWrap, ToString, TreeSlot, Vec,
         VerticalAlignment,
     };

@@ -21,7 +21,7 @@ use lipos::theme::SystemPalette;
 use lipos::App;
 use winit::application::ApplicationHandler;
 use winit::event::{Ime, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, ControlFlow};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoopProxy};
 use winit::window::{Theme, Window, WindowAttributes, WindowId};
 
 use crate::input;
@@ -40,6 +40,8 @@ pub struct Handler {
     attributes: WindowAttributes,
     make: Option<Box<MakeApp>>,
     rescale: Option<Box<Rescale>>,
+    /// Wakes the loop when another thread sends the app a value.
+    proxy: EventLoopProxy<()>,
     running: Option<Running>,
     pub error: Option<Error>,
 }
@@ -64,11 +66,13 @@ impl Handler {
         attributes: WindowAttributes,
         make: Box<MakeApp>,
         rescale: Option<Box<Rescale>>,
+        proxy: EventLoopProxy<()>,
     ) -> Self {
         Self {
             attributes,
             make: Some(make),
             rescale,
+            proxy,
             running: None,
             error: None,
         }
@@ -103,6 +107,10 @@ impl Handler {
         running
             .app
             .set_platform(Box::new(WinitPlatform::new(running.window.clone())));
+        let proxy = self.proxy.clone();
+        running.app.set_waker(move || {
+            let _ = proxy.send_event(());
+        });
         running.set_theme(running.window.theme());
         running.redraw();
         self.running = Some(running);
@@ -217,6 +225,13 @@ impl ApplicationHandler for Handler {
         }
     }
 
+    fn user_event(&mut self, _: &ActiveEventLoop, (): ()) {
+        // A value arrived from another thread: tick to run its receiver.
+        if let Some(run) = self.running.as_mut() {
+            run.redraw();
+        }
+    }
+
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         let Some(run) = self.running.as_mut() else {
             return;
@@ -224,14 +239,17 @@ impl ApplicationHandler for Handler {
         if !run.pending.is_empty() {
             run.redraw();
         }
-        if run.app.has_timers() {
-            let next = run.last_frame + FRAME;
-            if Instant::now() >= next {
-                run.redraw();
+        match run.app.next_deadline() {
+            Some(ms) => {
+                // Animations tick every frame; timers sleep until they are due.
+                let wait = Duration::from_millis(u64::from(ms)).max(FRAME);
+                let next = run.last_frame + wait;
+                if Instant::now() >= next {
+                    run.redraw();
+                }
+                event_loop.set_control_flow(ControlFlow::WaitUntil(next));
             }
-            event_loop.set_control_flow(ControlFlow::WaitUntil(next));
-        } else {
-            event_loop.set_control_flow(ControlFlow::Wait);
+            None => event_loop.set_control_flow(ControlFlow::Wait),
         }
     }
 }

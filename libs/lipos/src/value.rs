@@ -84,6 +84,7 @@ constant_from! {
     &str => String,
     String => String,
     f32 => f32,
+    i32 => i32,
     bool => bool,
     Vec<String> => Vec<String>,
     Vec<TextSpan> => Vec<TextSpan>,

@@ -18,6 +18,7 @@ const RUST_KEYWORDS: &[&str] = &[
 const IMPORTED: &[&str] = &[
     "AlignContent",
     "AlignItems",
+    "Animated",
     "Box",
     "Callback",
     "Color",
@@ -43,6 +44,7 @@ const IMPORTED: &[&str] = &[
     "TreeSlot",
     "Vec",
     "VerticalAlignment",
+    "easing",
     "ui",
 ];
 

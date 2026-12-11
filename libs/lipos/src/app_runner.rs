@@ -135,6 +135,11 @@ pub struct App {
     text_input: Option<crate::layout::Rect>,
     /// The last left press, for double clicks.
     clicks: app_input::Clicks,
+    /// Receivers of values from other threads, and what wakes the adapter.
+    #[cfg(feature = "std")]
+    inboxes: Vec<crate::channel::Inbox>,
+    #[cfg(feature = "std")]
+    waker: crate::channel::Waker,
 }
 
 impl App {
@@ -161,6 +166,10 @@ impl App {
             platform: Rc::new(crate::platform::LocalPlatform::default()),
             text_input: None,
             clicks: app_input::Clicks::default(),
+            #[cfg(feature = "std")]
+            inboxes: Vec::new(),
+            #[cfg(feature = "std")]
+            waker: alloc::sync::Arc::default(),
         }
     }
 
@@ -169,7 +178,27 @@ impl App {
     /// Whether ticks must keep coming without input: an animation is running
     /// or a toast is counting down. Idle animations do not count.
     pub fn has_timers(&self) -> bool {
-        self.animations.iter().any(|anim| anim.is_active()) || !self.toast_entries.is_empty()
+        self.next_deadline().is_some()
+    }
+
+    /// Milliseconds until something needs a tick: `Some(0)` while an
+    /// animation runs (tick every frame), the time to the next timer or toast
+    /// change, or `None` when nothing is pending and the app can sleep until
+    /// input arrives.
+    pub fn next_deadline(&self) -> Option<u32> {
+        let animating = self.animations.iter().any(|anim| anim.is_active());
+        let toasts = self
+            .toast_entries
+            .iter()
+            .filter(|t| t.config.duration_ms > 0)
+            .map(|t| t.config.duration_ms.saturating_sub(t.elapsed_ms));
+        let clocks = self.dirty_region.borrow_mut().clocks();
+        animating
+            .then_some(0)
+            .into_iter()
+            .chain(toasts)
+            .chain(clocks.iter().filter_map(|c| c.next_deadline()))
+            .min()
     }
 
     /// Show `widget` as a modal overlay: it takes every input and the
@@ -285,12 +314,21 @@ impl App {
             }
         }
         self.clicks.advance(dt_ms);
+        #[cfg(feature = "std")]
+        for inbox in &mut self.inboxes {
+            inbox();
+        }
         // ── Advance animations ────────────────────────────────────────────────
         // Animations update Signal<f32> values which trigger dirty-region marks
         // via their subscriptions — no explicit dirty flag needed here.
         if dt_ms > 0 {
             for anim in &mut self.animations {
                 anim.tick(dt_ms);
+            }
+            // Taken out first: a timer's handler may change signals.
+            let clocks = self.dirty_region.borrow_mut().clocks();
+            for clock in clocks {
+                clock.advance(dt_ms);
             }
         }
 
@@ -579,6 +617,7 @@ impl App {
     /// Rebuild signal subscriptions for root and overlays, so their closures
     /// capture the bounds of the latest layout.
     fn resubscribe(&mut self) {
+        self.dirty_region.borrow_mut().clear_clocks();
         let mut handles = Vec::new();
         crate::tree::subscribe_tree(&mut *self.root, &self.dirty_region, &mut handles);
         for entry in &mut self.overlays {

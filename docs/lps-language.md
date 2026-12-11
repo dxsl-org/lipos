@@ -101,6 +101,7 @@ How the parser tells the forms apart:
   | `bool` | `bool` | `false` |
   | `color` | `Color` | transparent |
   | `brush` | `Paint` (a color or a gradient) | transparent |
+  | `duration` | `i32` (milliseconds) | `0` |
 
 - **Default values.** A default is computed once and cannot read properties.
 - **The root.** A component's nodes form its root. Several nodes are stacked in a `Column`.
@@ -210,6 +211,8 @@ Expression types are int, float, string, bool, color, list, the declared struct,
 
 **Text.** `"…\{e}…"` formats each interpolated value, which may be a number, string, bool or `rust` value; a struct or enum is written out with a conditional or a function.
 
+**Durations.** `250ms`, `1s` and `0.5s` are ints of milliseconds; they mix with int arithmetic (`2 * 100ms`).
+
 **Lists.** `[a, b]` is a list literal whose items share one type. It feeds `for`, list-valued widget properties and the defaults of list properties (§3.8).
 
 **Functions.** `min(a, b)`, `max(a, b)`, `abs(x)` and `clamp(x, lo, hi)` take numbers; `linear_gradient(angle, c1, c2, …)` makes a brush (§6.2). The component's pure functions take their declared parameters (an int is accepted for a float). Callbacks are called in handlers only (§3.3).
@@ -238,6 +241,8 @@ A binding may hold a `rust { }` block or read properties, but not both. Inside a
   - Over a list property (§3.8), or a list member of a named component, the rows follow the model: an added row builds its body, a removed row drops it, and a changed row updates in place. In the body, `x` is the row, and its reads follow that row. `x = e;` and `x.field = e;` in a handler write the row back to the model.
   - `for x[i] in list` also names the row's position `i`, an int. Over a list property it follows inserts and removes above the row.
   - **Rows of a `ListView`.** `ListView { for x[i] in xs { … } }` builds a row from the body for each row in view only (virtualised). Rows share one height: `item_height`, else the height the first row asks for. `selected`, `rows.selected` and `selected(index)` work as for string lists, with the model's row index. `items` and `item_heights` do not go with a `for` body.
+- **`states`.** Inside an element, `states { name when cond { p: v; … } … }` gives properties of the element other values while a condition holds; the first state whose condition holds wins, otherwise the element's own bindings apply. Every property a state sets needs its own binding on the element. It is the same as writing each property as `cond1 ? v1 : cond2 ? v2 : own`.
+- **`animate`.** Inside an element, `animate p { duration: 200ms; easing: ease_out; }` makes the element's value property `p` (a float, length, color, or a brush given as a color) move to each new value over `duration` (default 250 ms) instead of jumping. `easing` is `linear`, `ease_in`, `ease_out` or `ease_in_out` (the default). Changes from `states` animate too. In Rust: an `Animated` value shown by the property, and the element wrapped in `Animate::new(..).with(&animated)`.
 - In an `if` condition or a `for` list, `Name {` opens the body; write a struct value there in parentheses.
 
 ## 6. Widgets
@@ -276,6 +281,7 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 | `Divider` | `color` | — |
 | `Space` | `width`, `height` (fixed) | — |
 | `Image` | `source` (Rust value: `Signal<Option<Bitmap>>`), `width`, `height` (fixed; default: the bitmap's size, else scaled) | — |
+| `Timer` | `interval` (value duration, default 1 s), `running` (value bool, default true), `repeat` (fixed bool, default true; `false` fires once and sets `running` to false); takes no space | `triggered` |
 | `Drawing` | `paint` (function, required), `width`, `height`, `redraw` (a property or a list of properties), `event` (function) | — |
 | `RichText` | `spans` (Rust value, required), `line_spacing`, `color` | `link(url)` |
 | `Markdown` | `text` (value string), `font_scale` | `link(url)` |

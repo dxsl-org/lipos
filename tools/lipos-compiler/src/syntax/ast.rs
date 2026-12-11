@@ -120,7 +120,27 @@ pub(crate) struct Element {
     pub bindings: Vec<Binding>,
     pub handlers: Vec<Handler>,
     pub children: Vec<Node>,
+    /// `animate p { .. }`
+    pub animations: Vec<Animation>,
+    /// `states { name when cond { p: v; } }`
+    pub states: Vec<State>,
     pub span: Span,
+}
+
+/// `animate prop { duration: e; easing: name; }`
+#[derive(Debug, Clone)]
+pub(crate) struct Animation {
+    pub prop: Name,
+    pub duration: Option<Expr>,
+    pub easing: Option<Name>,
+}
+
+/// `name when cond { bindings }` in a `states` block.
+#[derive(Debug, Clone)]
+pub(crate) struct State {
+    pub name: Name,
+    pub when: Expr,
+    pub bindings: Vec<Binding>,
 }
 
 /// `name: value;` or, with `two_way`, `name @= value;`.

@@ -5,6 +5,7 @@
 //! Widgets take `Value<T>`/`Signal<T>` properties and `Fn` callbacks; a signal
 //! change repaints only the widget that reads it.
 
+pub(crate) mod animate;
 pub(crate) mod bar_chart;
 pub(crate) mod button;
 pub(crate) mod card;
@@ -33,10 +34,12 @@ pub(crate) mod text;
 pub(crate) mod text_edit;
 mod text_edit_keys;
 mod text_edit_view;
+pub(crate) mod timer;
 pub(crate) mod toast;
 pub(crate) mod touch_area;
 pub(crate) mod when;
 
+pub use animate::Animate;
 pub use bar_chart::BarChart;
 pub use button::Button;
 pub use card::Card;
@@ -59,6 +62,7 @@ pub use slider::Slider;
 pub use space::Space;
 pub use text::{RichText, TextSpan};
 pub use text_edit::TextEdit;
+pub use timer::Timer;
 pub use toast::{Toast, ToastConfig, ToastKind};
 pub use touch_area::TouchArea;
 pub use when::When;

@@ -34,6 +34,7 @@ impl Ty {
         Some(match name {
             "int" => Ty::Int,
             "float" | "length" => Ty::Float,
+            "duration" => Ty::Int,
             "string" => Ty::Str,
             "bool" => Ty::Bool,
             "color" => Ty::Color,

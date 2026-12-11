@@ -20,6 +20,8 @@ extern crate alloc;
 pub mod animation;
 mod app_runner;
 mod canvas;
+#[cfg(feature = "std")]
+mod channel;
 mod component;
 mod dirty;
 pub mod event;
@@ -60,6 +62,8 @@ pub mod render {
 }
 
 pub use app_runner::App;
+#[cfg(feature = "std")]
+pub use channel::Sender;
 pub use component::{Callback, TreeSlot};
 pub use focus::FocusHandle;
 pub use node::IntoNode;
@@ -94,6 +98,7 @@ pub mod __lps {
         pub use crate::widgets::*;
         pub use crate::{column, row};
     }
+    pub use crate::animation::{easing, Animated};
     pub use crate::layout::Length;
     pub use crate::model::ModelRc;
     pub use crate::render::{Color, Paint};

@@ -38,6 +38,9 @@ impl Lower<'_> {
     /// The builder code for `binding` of a property taking `slot`, or `None`
     /// after reporting why it does not fit.
     pub fn slot(&mut self, binding: &Binding, slot: Slot) -> Option<String> {
+        if let Some(code) = self.slot_override(binding) {
+            return Some(code);
+        }
         let value = &binding.value;
         if binding.two_way && matches!(slot, Slot::Index) {
             self.error(

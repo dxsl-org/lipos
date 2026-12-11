@@ -123,6 +123,15 @@ impl Lower<'_> {
     }
 
     fn element(&mut self, el: &Element, in_flex: bool) -> Item {
+        let el = &*self.with_states(el);
+        let name = el.name.text.as_str();
+        let anims = self.animations(el, widgets::find(name));
+        let mut item = self.element_body(el, in_flex);
+        item.code = self.animated(anims, item.code);
+        item
+    }
+
+    fn element_body(&mut self, el: &Element, in_flex: bool) -> Item {
         let name = el.name.text.as_str();
         let Some(widget) = widgets::find(name) else {
             let code = self.component_use(el);

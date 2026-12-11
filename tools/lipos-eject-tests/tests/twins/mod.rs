@@ -5,6 +5,7 @@
 
 mod components_twin;
 mod input_twin;
+mod motion_twin;
 mod project_twin;
 mod todo_twin;
 mod typography_twin;
@@ -21,6 +22,8 @@ enum Step {
     Click(f32, f32),
     Type(&'static str),
     Press(KeyCode),
+    /// Time passing, in milliseconds.
+    Advance(u32),
 }
 
 /// Clicks a grid over the window, row by row, then types into whatever took
@@ -62,6 +65,7 @@ fn assert_twins<S: PartialEq + core::fmt::Debug>(
                 Step::Click(x, y) => ui.click(x, y),
                 Step::Type(text) => ui.type_text(text),
                 Step::Press(key) => ui.press(key),
+                Step::Advance(ms) => ui.advance(ms),
             }
         }
         check(&mut a, &mut b, &format!("after step {i}"));

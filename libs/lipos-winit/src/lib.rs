@@ -71,10 +71,11 @@ fn start(
 ) -> Result<(), Error> {
     let event_loop = EventLoop::new().map_err(|e| Error::EventLoop(e.to_string()))?;
     event_loop.set_control_flow(ControlFlow::Wait);
+    let proxy = event_loop.create_proxy();
     let attributes = Window::default_attributes()
         .with_title(title)
         .with_inner_size(LogicalSize::new(size.0, size.1));
-    let mut app = app::Handler::new(attributes, make, rescale);
+    let mut app = app::Handler::new(attributes, make, rescale, proxy);
     event_loop
         .run_app(&mut app)
         .map_err(|e| Error::EventLoop(e.to_string()))?;

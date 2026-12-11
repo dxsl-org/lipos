@@ -94,6 +94,15 @@ impl Parser<'_> {
                 let (number, unit) = text.split_at(unit_at.unwrap_or(text.len()));
                 match unit {
                     "px" => ExprKind::Px(number.parse().unwrap_or_default()),
+                    // Durations are ints of milliseconds.
+                    "ms" | "s" => {
+                        let n: f64 = number.parse().unwrap_or_default();
+                        let ms = if unit == "s" { n * 1000.0 } else { n };
+                        if ms.fract() != 0.0 || ms > f64::from(i32::MAX) {
+                            return self.error(t.span, "a duration is a whole number of milliseconds");
+                        }
+                        ExprKind::Int(ms as i64)
+                    }
                     "%" => {
                         return self.error(
                             t.span,
@@ -103,7 +112,7 @@ impl Parser<'_> {
                     _ => {
                         return self.error(
                             t.span,
-                            format!("unit `{unit}` is not supported; lengths are in px"),
+                            format!("unit `{unit}` is not supported; lengths are in px, durations in ms or s"),
                         )
                     }
                 }

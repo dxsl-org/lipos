@@ -16,6 +16,9 @@ use core::cell::RefCell;
 
 use crate::signal::Signal;
 
+mod animated;
+pub use animated::{Animated, Lerp};
+
 // ─── Animatable ──────────────────────────────────────────────────────────────
 
 /// Object-safe interface for time-driven animations.
