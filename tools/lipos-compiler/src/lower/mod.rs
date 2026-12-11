@@ -34,6 +34,7 @@ mod repeat;
 mod scope;
 mod slot;
 mod slots;
+mod table;
 mod tabs;
 mod ty;
 mod types;

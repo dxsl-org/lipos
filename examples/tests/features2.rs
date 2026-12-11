@@ -18,6 +18,7 @@ const EXAMPLES: &[Example] = &[
     ("form_grid", || tree(FormGrid::new()), (460, 220)),
     ("keys", || tree(Keys::new()), (320, 100)),
     ("menu_editor", || tree(MenuEditor::new()), (300, 200)),
+    ("people_table", || tree(PeopleTable::new()), (380, 260)),
     ("rich_text", || tree(RichTextExample::new()), (360, 260)),
     (
         "settings_controls",
@@ -192,4 +193,27 @@ fn form_grid_fields_edit_and_the_splitter_moves() {
         },
     ]);
     assert!(*f.split.get() < 0.5, "{}", *f.split.get());
+}
+
+#[test]
+fn people_table_selects_opens_asks_to_sort_and_the_combo_filters() {
+    let p = PeopleTable::new();
+    let mut ui = Harness::new(p.clone(), (380, 260));
+    ui.frame();
+    ui.click(60.0, 106.0);
+    assert_eq!(*p.current.get(), 2);
+    ui.press(KeyCode::Enter);
+    ui.click(200.0, 24.0);
+    assert_eq!(*p.opened.get(), "Grace Hopper");
+    assert_eq!(*p.sort.get(), "column 1, up");
+    ui.click(270.0, 208.0);
+    ui.press(KeyCode::End);
+    for _ in 0.."Việt Nam".chars().count() {
+        ui.press(KeyCode::Backspace);
+    }
+    ui.type_text("phầ");
+    ui.frame();
+    ui.press(KeyCode::Down);
+    ui.press(KeyCode::Enter);
+    assert_eq!(*p.country.get(), "Phần Lan");
 }

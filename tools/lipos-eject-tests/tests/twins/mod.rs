@@ -5,6 +5,7 @@
 
 mod components_twin;
 mod controls_twin;
+mod data_twin;
 mod input_twin;
 mod layout_twin;
 mod menus_twin;

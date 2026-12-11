@@ -384,7 +384,58 @@ pub(crate) const WIDGETS: &[Widget] = &[
         &[],
         Children::None,
     ),
-    widget("ScrollArea", "ui::ScrollArea::new", &[], &[], Children::One),
+    widget(
+        "ComboBox",
+        "ui::ComboBox::new",
+        &[
+            arg(
+                "selected",
+                Slot::Signal(Kind::Str),
+                Some("Signal::new(String::new())"),
+            ),
+            arg(
+                "items",
+                Slot::Value(Kind::StrList),
+                Some("Vec::<String>::new()"),
+            ),
+            method("allow_custom", Slot::Flag, "allow_custom"),
+            WIDTH,
+        ],
+        &[on("selected", "on_selected", &[Kind::Str], Args::Direct)],
+        Children::None,
+    ),
+    widget(
+        "TableView",
+        "ui::TableView::new",
+        &[
+            arg("rows", Slot::Rows, None),
+            method("current_row", Slot::Bound(Kind::Int), "current_row"),
+            WIDTH,
+            HEIGHT,
+        ],
+        &[
+            on(
+                "sort_requested",
+                "on_sort_requested",
+                &[Kind::Int, Kind::Bool],
+                Args::Index,
+            ),
+            on(
+                "row_activated",
+                "on_row_activated",
+                &[Kind::Int],
+                Args::Index,
+            ),
+        ],
+        Children::Table,
+    ),
+    widget(
+        "ScrollArea",
+        "ui::ScrollArea::new",
+        &[method("horizontal", Slot::Flag, "horizontal")],
+        &[],
+        Children::One,
+    ),
     widget(
         "Timer",
         "ui::Timer::new",
@@ -609,6 +660,7 @@ mod tests {
             include_str!("../../tests/fixtures/controls.lipos"),
             include_str!("../../tests/fixtures/menus.lipos"),
             include_str!("../../tests/fixtures/layout.lipos"),
+            include_str!("../../tests/fixtures/data.lipos"),
         ]
         .concat();
         let has = |needle: String| fixture.contains(&needle);

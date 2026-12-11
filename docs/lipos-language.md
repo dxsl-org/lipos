@@ -130,6 +130,8 @@ How the parser tells the forms apart:
 | `RadioGroup` | `selected` | int, `-1` for none |
 | `SpinBox` | `value` | int |
 | `Dropdown` | `selected` | string |
+| `ComboBox` | `selected` | string |
+| `TableView` | `current_row` | int, `-1` for none |
 | `ListView` | `selected` | int, `-1` for none |
 | `TouchArea` | `has_hover` (read only: the area sets it) | bool |
 | another component | its `pub property`s | their types |
@@ -302,7 +304,9 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 | `KeyArea` | one child | `key_pressed(event)`, `key_released(event)`: return `true` when handled |
 | `ListView` | `items` (value list of strings, or a Rust value), `item_height` (fixed), `item_heights`, `selected` (fixed int, `-1` for none), `width`, `height` | `selected(index)` |
 | `Dropdown` | `selected` (`@=` a string property, or a starting value), `items` (fixed list of strings, or a Rust value), `width` | — |
-| `ScrollArea`, `Card`, `TouchArea` | one child; `Card`: `padding`, `background` (value brush), `border` (value color); `TouchArea`: `has_hover` (`@=` a bool property, or read `name.has_hover`: true while the mouse pointer is over it), `mouse_cursor` (default, pointer, text, resize_horizontal, resize_vertical, move, not_allowed) | `TouchArea`: `tapped`, `dragged(dx, dy)`, `secondary_tapped(x, y)` (a right click, at a point of the area), `double_tapped`, `scrolled(dx, dy)` (the wheel, in lines; the child then gets none) |
+| `ComboBox` | `selected` (`@=` a string property, or a starting value), `items` (value list of strings), `allow_custom` (flag: Enter takes text that is no item), `width`. Typing filters the items (case- and accent-composition-insensitive) into a list under the field; Down/Up move in it, Enter takes one, Escape puts the text back | `selected(value)` |
+| `TableView` | `rows` (a list property of struct rows, by name), `current_row` (bound int, `-1` for none), `width`, `height`; children: `TableColumn { title: "..."; field: name; width: 120px; }` elements, each showing one field (text, number or bool) of the row. Only the rows in view are drawn; columns are resized by dragging a header edge; the arrows, Page Up/Down and Home/End move the current row | `sort_requested(column, ascending)` (the app reorders the list), `row_activated(index)` (double click or Enter) |
+| `ScrollArea`, `Card`, `TouchArea` | one child; `ScrollArea`: `horizontal` (flag: scrolls sideways too); `Card`: `padding`, `background` (value brush), `border` (value color); `TouchArea`: `has_hover` (`@=` a bool property, or read `name.has_hover`: true while the mouse pointer is over it), `mouse_cursor` (default, pointer, text, resize_horizontal, resize_vertical, move, not_allowed) | `TouchArea`: `tapped`, `dragged(dx, dy)`, `secondary_tapped(x, y)` (a right click, at a point of the area), `double_tapped`, `scrolled(dx, dy)` (the wheel, in lines; the child then gets none) |
 | `Divider` | `color` | — |
 | `Space` | `width`, `height` (fixed) | — |
 | `Image` | `source` (Rust value: `Signal<Option<Bitmap>>`), `width`, `height` (fixed; default: the bitmap's size, else scaled) | — |

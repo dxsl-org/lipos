@@ -63,7 +63,7 @@ Written from Slint's public documentation; no Slint source is used.
 | `horizontal-alignment: center;` | `horizontal_alignment: center;` | |
 | `wrap: word-wrap; overflow: elide;` | `wrap: word_wrap; overflow: elide;` | |
 | `Image { }` | `Image { source: f; width: ..; height: ..; }` | |
-| `Flickable`, `ScrollView` | `ScrollArea` | |
+| `Flickable`, `ScrollView` | `ScrollArea` | `horizontal: true` scrolls sideways too. |
 | `Path`, custom drawing | `Drawing { paint: rust_fn; }` | Drawn in Rust on a `Canvas`. |
 | `if cond : Element { }` | `if cond { Element { } }` | |
 | `for x in model : Element { }` | `for x in model { Element { } }` | `for x[i] in model` names the index. |
@@ -82,7 +82,8 @@ Written from Slint's public documentation; no Slint source is used.
 | `Slider { minimum: 0; maximum: 100; step: 5; orientation: vertical; }` | `Slider { minimum: 0; maximum: 100; step: 5; vertical: true; }` | `changed(value)`; default range 0–1. |
 | `ProgressIndicator` | `ProgressBar` | |
 | `Spinner { indeterminate: true; }`, `Spinner { progress: p; }` | `Spinner { }`, `Spinner { progress: p; }` | Turns unless `progress` is set. |
-| `ComboBox` | `Dropdown` | |
+| `ComboBox` | `Dropdown` | Lipos's own `ComboBox` is the editable one: typing filters `items`; `allow_custom: true` is Slint's `editable`-style free text. |
+| `StandardTableView { columns: [..]; rows: [..]; }` | `TableView { rows: people; TableColumn { title: "Name"; field: name; } }` | Rows are a list of structs, one field per column; `sort-ascending`/`sort-descending` → `sort_requested(column, ascending)`; `current-row` → `current_row`; `row-pointer-event` → `row_activated(index)`. |
 | `StandardListView` | `ListView { items: [..]; }` | |
 | `TouchArea { clicked => { } }` | `TouchArea { tapped => { } }` | `dragged(dx, dy)`, `double_tapped`. |
 | `TouchArea { has-hover; mouse-cursor: pointer; }` | `TouchArea { has_hover @= hot; mouse_cursor: pointer; }` | Or name it and read `area.has_hover`. |

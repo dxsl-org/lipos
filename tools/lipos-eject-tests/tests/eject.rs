@@ -73,6 +73,10 @@ mod layout {
     include!("../../lipos-compiler/tests/snapshots/layout.rs");
 }
 
+mod data {
+    include!("../../lipos-compiler/tests/snapshots/data.rs");
+}
+
 mod widgets {
     use lipos::prelude::widget::*;
 

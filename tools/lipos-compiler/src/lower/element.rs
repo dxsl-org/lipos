@@ -311,6 +311,11 @@ impl Lower<'_> {
                 calls.splice(0..0, layers);
                 call(widget.builder, &args)
             }
+            Children::Table => {
+                let columns = self.table_columns(el);
+                calls.splice(0..0, columns);
+                call(widget.builder, &args)
+            }
             Children::Two => {
                 if el.children.len() != 2 {
                     self.error(el.name.span.clone(), format!("{name} holds two children"));
