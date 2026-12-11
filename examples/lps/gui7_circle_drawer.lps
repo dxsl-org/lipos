@@ -1,0 +1,87 @@
+// 7GUIs task 6, Circle Drawer: click the canvas to add a circle; the circle
+// under the pointer is selected; right-click it to adjust its diameter. Undo
+// and Redo replay every change. Painting and pointer input are Rust (src/gui7.rs).
+struct Gui7Circle { x: float, y: float, d: float }
+// One undoable change: circle `index`, at (x, y), went from diameter `before`
+// to `after`; a diameter of 0 means the circle is not there (an added circle).
+struct Gui7CircleEdit { index: int, x: float, y: float, before: float, after: float }
+
+component Gui7CircleDrawer {
+    pub property <[Gui7Circle]> circles;
+    pub property <[Gui7CircleEdit]> undo_stack;
+    pub property <[Gui7CircleEdit]> redo_stack;
+    pub property <int> selected: -1;     // the circle under the pointer
+    pub property <bool> adjusting;       // the diameter panel is open
+    property <Gui7Circle> editing;       // the circle the panel adjusts
+    property <float> before;             // its diameter when the panel opened
+
+    fn record(edit: Gui7CircleEdit) { undo_stack.push(edit); redo_stack.clear(); }
+
+    // Called by the canvas (gui7_circle_input).
+    fn hover(index: int) { selected = index; }
+    fn add(x: float, y: float) {
+        circles.push(Gui7Circle { x: x, y: y, d: 30 });
+        record(Gui7CircleEdit { index: circles.length - 1, x: x, y: y, before: 0, after: 30 });
+    }
+    pub fn adjust() { editing = circles[selected]; before = editing.d; adjusting = true; }
+
+    fn resize(value: float) { editing.d = 10 + value * 90; circles[selected] = editing; }
+    fn done() {
+        adjusting = false;
+        record(Gui7CircleEdit {
+            index: selected, x: editing.x, y: editing.y, before: before, after: editing.d,
+        });
+    }
+    // Takes the circle of `e` from diameter `from` to `to`.
+    fn apply(e: Gui7CircleEdit, from: float, to: float) {
+        if to == 0 {
+            circles.remove(e.index);
+        } else if from == 0 {
+            circles.insert(e.index, Gui7Circle { x: e.x, y: e.y, d: to });
+        } else {
+            circles[e.index].d = to;
+        }
+    }
+    fn undo_edit(e: Gui7CircleEdit) {
+        undo_stack.remove(undo_stack.length - 1);
+        apply(e, e.after, e.before);
+        redo_stack.push(e);
+    }
+    fn redo_edit(e: Gui7CircleEdit) {
+        redo_stack.remove(redo_stack.length - 1);
+        apply(e, e.before, e.after);
+        undo_stack.push(e);
+    }
+    pub fn undo() { if undo_stack.length > 0 { undo_edit(undo_stack[undo_stack.length - 1]); } }
+    pub fn redo() { if redo_stack.length > 0 { redo_edit(redo_stack[redo_stack.length - 1]); } }
+
+    Column {
+        padding: 12px;
+        gap: 8px;
+
+        Row {
+            gap: 8px;
+            Button { text: "Undo"; enabled: undo_stack.length > 0 && !adjusting; clicked => { undo(); } }
+            Button { text: "Redo"; enabled: redo_stack.length > 0 && !adjusting; clicked => { redo(); } }
+        }
+        Drawing {
+            width: fill;
+            height: 200px;
+            enabled: !adjusting;
+            paint: rust { gui7_circle_paint(circles.clone(), selected.clone()) };
+            event: rust { gui7_circle_input(circles.clone(), hover.clone(), add.clone(), adjust.clone()) };
+            redraw: [circles, selected];
+        }
+        if adjusting {
+            Card {
+                padding: 8px;
+                Column {
+                    gap: 6px;
+                    Text { text: "Adjust diameter of circle at (\{editing.x}, \{editing.y})"; }
+                    Slider { value: (editing.d - 10) / 90; changed(value) => { resize(value); } }
+                    Button { text: "Done"; clicked => { done(); } }
+                }
+            }
+        }
+    }
+}

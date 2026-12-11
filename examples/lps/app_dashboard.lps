@@ -1,0 +1,78 @@
+// Dashboard: a Timer feeds live numbers to ProgressBar gauges and to two
+// sample lists that Rust-only charts (LineChart, BarChart) draw; the charts
+// come in through `slot;` (`dashboard()` in src/apps.rs builds them).
+extern type AppSamples;
+
+component AppDashboard {
+    pub property <int> ticks;
+    pub property <bool> live: true;
+    pub property <float> cpu: 0.42;
+    pub property <float> memory: 0.63;
+    pub property <float> disk: 0.31;
+    pub property <AppSamples> cpu_history;
+    pub property <AppSamples> requests;
+
+    // A deterministic wobble in 0..1: no random numbers, so frames repeat.
+    fn wave(t: int, k: int) -> float { ((t * 37 + k * 53) % 100) / 100.0 }
+
+    Timer {
+        interval: 500ms;
+        running: live;
+        triggered => {
+            ticks += 1;
+            cpu = 0.2 + 0.6 * wave(ticks, 1);
+            memory = clamp(memory + (wave(ticks, 2) - 0.5) / 10.0, 0.3, 0.95);
+            disk = min(disk + 0.002, 1.0);
+            rust { push_sample(&cpu_history, *cpu.get(), 40); }
+            rust { push_sample(&requests, wave(*ticks.get(), 3) * 100.0, 12); }
+        }
+    }
+    Column {
+        padding: 12px;
+        gap: 10px;
+        width: fill;
+        height: fill;
+
+        FlexRow {
+            gap: 12px;
+            align_items: center;
+            Text { text: "System dashboard"; font_size: 20px; font_weight: semibold; }
+            Text { text: "tick \{ticks}"; font_family: "mono"; }
+            Button { text: live ? "Pause" : "Resume"; clicked => { live = !live; } }
+        }
+        Row {
+            gap: 10px;
+            Card {
+                padding: 8px;
+                Column {
+                    gap: 4px;
+                    width: 176px;
+                    Text { text: "CPU"; font_weight: semibold; }
+                    ProgressBar { value: cpu; show_label: true; }
+                }
+            }
+            Card {
+                padding: 8px;
+                Column {
+                    gap: 4px;
+                    width: 176px;
+                    Text { text: "Memory"; font_weight: semibold; }
+                    ProgressBar { value: memory; color: #7c3aed; show_label: true; }
+                }
+            }
+            Card {
+                padding: 8px;
+                Column {
+                    gap: 4px;
+                    width: 176px;
+                    Text { text: "Disk"; font_weight: semibold; }
+                    ProgressBar { value: disk; color: #d97706; show_label: true; }
+                }
+            }
+        }
+        Row {
+            gap: 10px;
+            slot;
+        }
+    }
+}

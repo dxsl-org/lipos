@@ -1,0 +1,22 @@
+// Timer: counts seconds while `running`; a button starts and stops it.
+component TimerExample {
+    pub property <int> seconds;
+    pub property <bool> running: true;
+
+    Column {
+        padding: 12px;
+        gap: 6px;
+
+        Timer { interval: 1s; running: running; triggered => { seconds += 1; } }
+        Text { text: "\{seconds} s"; font_size: 28px; font_weight: semibold; }
+        Row {
+            gap: 6px;
+            if running {
+                Button { text: "Stop"; clicked => { running = false; } }
+            } else {
+                Button { text: "Start"; clicked => { running = true; } }
+            }
+            Button { text: "Reset"; clicked => { seconds = 0; } }
+        }
+    }
+}

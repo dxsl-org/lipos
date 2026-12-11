@@ -1,0 +1,23 @@
+// A struct and an enum as property types: build, read and write fields, compare variants.
+enum Mood { Calm, Happy, Grumpy }
+struct Pet { name: string, age: int, mood: Mood }
+
+component StructsEnums {
+    pub property <Pet> pet: Pet { name: "Rex", age: 3 };
+
+    fn describe(m: Mood) -> string {
+        m == Mood.Calm ? "calm" : m == Mood.Happy ? "happy" : "grumpy"
+    }
+
+    Column {
+        padding: 16px;
+        gap: 8px;
+        Text { text: "\{pet.name}, \{pet.age} years, \{describe(pet.mood)}"; font_size: 18px; }
+        Row {
+            gap: 8px;
+            Button { text: "Birthday"; clicked => { pet.age += 1; pet.mood = Mood.Happy; } }
+            Button { text: "Tease"; clicked => { pet.mood = Mood.Grumpy; } }
+            Button { text: "New pet"; clicked => { pet = Pet { name: "Tom", mood: Mood.Calm }; } }
+        }
+    }
+}

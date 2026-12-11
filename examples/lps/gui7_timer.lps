@@ -1,0 +1,36 @@
+// 7GUIs task 4, Timer: a gauge and a label show the time elapsed, a slider
+// sets the duration (0 to 30 s); the timer stops at the duration and goes on
+// when the duration grows. Reset starts again from zero.
+component Gui7Timer {
+    pub property <int> elapsed;          // in tenths of a second
+    pub property <float> duration: 15;   // in seconds
+
+    fn seconds(s: float) -> string { rust { format!("{s:.1} s") } }
+
+    Column {
+        padding: 12px;
+        gap: 8px;
+        width: 280px;
+
+        Timer {
+            interval: 100ms;
+            running: elapsed < duration * 10;
+            triggered => { elapsed += 1; }
+        }
+        Row {
+            gap: 8px;
+            align_items: center;
+            Text { text: "Elapsed Time:"; width: 110px; }
+            ProgressBar { value: duration > 0 ? min(elapsed / (duration * 10), 1.0) : 1.0; }
+        }
+        Text { text: seconds(elapsed / 10.0); }
+        Row {
+            gap: 8px;
+            align_items: center;
+            Text { text: "Duration:"; width: 110px; }
+            Slider { value: duration / 30; changed(value) => { duration = value * 30; } }
+        }
+        Text { text: seconds(duration); }
+        Button { text: "Reset"; clicked => { elapsed = 0; } }
+    }
+}

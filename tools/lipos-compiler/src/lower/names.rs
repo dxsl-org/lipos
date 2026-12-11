@@ -45,6 +45,7 @@ const IMPORTED: &[&str] = &[
     "Vec",
     "VerticalAlignment",
     "easing",
+    "math",
     "ui",
 ];
 

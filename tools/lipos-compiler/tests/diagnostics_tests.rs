@@ -75,7 +75,7 @@ fn reserved_and_removed_syntax_is_rejected_by_name() {
     assert!(one("component T { states x { } }").contains("`states` is a reserved word"));
     assert!(one("component T { animate x { } }").contains("`animate` is a reserved word"));
     assert!(one("component T { in-out property <int> n; }")
-        .contains("`in` is not a property visibility"));
+        .contains("`in-out` is not a property visibility"));
     assert!(one("component T { Text { text #= \"a\"; } }").contains("`#=` was removed"));
     assert!(one("component T { Text { @ } }").contains("found `@`"));
 }

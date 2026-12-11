@@ -44,12 +44,22 @@ impl Clock for State {
             self.elapsed.set(elapsed);
             return;
         }
-        // At most one trigger per tick: a slow tick does not fire a burst.
-        self.elapsed.set((elapsed - interval).min(interval - 1));
         if !self.repeat {
+            self.elapsed.set(0);
             self.running.set(false);
+            (self.on_triggered)();
+            return;
         }
-        (self.on_triggered)();
+        // One trigger per whole interval, so a count of ticks keeps time
+        // through a slow frame; past `MAX_CATCH_UP` the rest is dropped.
+        let due = elapsed / interval;
+        self.elapsed.set(elapsed % interval);
+        for _ in 0..due.min(MAX_CATCH_UP) {
+            (self.on_triggered)();
+            if !self.live() {
+                break;
+            }
+        }
     }
 
     fn next_deadline(&self) -> Option<u32> {
@@ -58,10 +68,15 @@ impl Clock for State {
     }
 }
 
+/// The most triggers one tick fires; a longer gap (a suspended machine) drops
+/// the rest.
+const MAX_CATCH_UP: u32 = 100;
+
 /// Runs [`on_triggered`](Self::on_triggered) every `interval` milliseconds
 /// while `running`. It is a node so it lives as long as its place in the
 /// tree, but it takes no space and draws nothing. Time comes from the app's
-/// ticks (`App::tick_with_dt`); a tick longer than the interval fires once.
+/// ticks (`App::tick_with_dt`); a tick longer than the interval fires once per
+/// interval it covers (at most 100 times).
 ///
 /// ```
 /// use lipos::prelude::*;
@@ -173,15 +188,19 @@ mod tests {
     }
 
     #[test]
-    fn a_slow_tick_fires_once_and_a_stopped_timer_lets_the_app_sleep() {
+    fn a_slow_tick_fires_for_each_interval_and_a_stopped_timer_lets_the_app_sleep() {
         let (timer, fired) = counting(100);
         let running = timer.running_signal();
         let mut ui = Harness::new(lipos_column(timer), (10, 10));
         ui.frame();
         assert!(ui.app().has_timers());
         assert_eq!(ui.app().next_deadline(), Some(100));
-        ui.advance(1000);
-        assert_eq!(*fired.get(), 1);
+        ui.advance(1050);
+        assert_eq!(*fired.get(), 10, "one trigger per interval the tick covers");
+        ui.advance(50);
+        assert_eq!(*fired.get(), 11, "the remainder carries over");
+        ui.advance(60_000);
+        assert_eq!(*fired.get(), 111, "a long gap fires at most 100 times");
         running.set(false);
         ui.advance(16);
         assert!(!ui.app().has_timers());

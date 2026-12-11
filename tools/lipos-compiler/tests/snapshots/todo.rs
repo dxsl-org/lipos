@@ -20,7 +20,7 @@ pub use __lps_Task::Task;
 mod __lps_App {
     use super::*;
     use ::lipos::__lps::{
-        easing, format, ui, vec, AlignContent, AlignItems, Animated, Box, Callback, Color, FlexItem,
+        easing, format, math, ui, vec, AlignContent, AlignItems, Animated, Box, Callback, Color, FlexItem,
         FlexWrap, FocusHandle, FontWeight, HorizontalAlignment, IntoNode, Justify, KeyEvent, Length, ModelRc,
         Node, Paint, Rc, Signal, String, TextOverflow, TextSpan, TextWrap, ToString, TreeSlot, Vec,
         VerticalAlignment,

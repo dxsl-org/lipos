@@ -268,6 +268,15 @@ impl Lower<'_> {
                 let mut calls = Vec::new();
                 for item in items {
                     match self.prop_name(item) {
+                        // A list repaints on row edits too, not only a new model.
+                        Some(p)
+                            if matches!(
+                                self.prop(&p).map(|q| &q.ty),
+                                Some(super::Ty::Model(_))
+                            ) =>
+                        {
+                            calls.push(format!(".{method}(&ModelRc::revision_of(&{p}))"))
+                        }
                         Some(p) => calls.push(format!(".{method}(&{p})")),
                         None => self.error(item.span.clone(), "`redraw` lists properties"),
                     }

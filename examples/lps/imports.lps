@@ -1,0 +1,11 @@
+// `import { … } from "path.lps";` uses components and types of another file.
+import { ToneBadge, Tone } from "parts_a/badge.lps";
+
+component Imports {
+    Row {
+        padding: 16px;
+        gap: 8px;
+        ToneBadge { label: "info"; }
+        ToneBadge { label: "careful"; tone: Tone.Warning; }
+    }
+}

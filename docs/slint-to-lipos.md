@@ -1,0 +1,112 @@
+# Porting from Slint to `.lps`
+
+Lipos has its own syntax; it does not read `.slint` files. This table maps
+Slint constructs to the `.lps` way of writing them, so a port (by hand or by an
+AI agent with this page and [lps-syntax.md](lps-syntax.md)) is mechanical. The
+compiler recognises most Slint spellings and names the replacement in its
+error, so a port converges quickly.
+
+Written from Slint's public documentation; no Slint source is used.
+
+## Files and components
+
+| Slint | `.lps` | Note |
+|---|---|---|
+| `export component App inherits Window { }` | `component App { }` | No `export`, no `inherits`; the window belongs to the app (`lipos_winit::run`). |
+| `import { X } from "x.slint";` | `import { X } from "x.lps";` | |
+| `global Settings { in-out property <bool> dark; }` | — | No globals: put shared state on a component and pass it along, or keep it in Rust signals. |
+| `struct P { x: int }` | `struct P { x: int }` | Same. |
+| `enum E { a, b }` | `enum E { A, B }` | Variants are written `E.A`. |
+| `in property <int> x;` / `in-out` / `out` | `pub property <int> x;` | One visibility for the app's fields; private is `property`. |
+| `property <int> x <=> other.x;` | `TextEdit { text @= x; }` | `@=` shares a property with a widget both ways. |
+| `callback clicked;` | `callback clicked();` | Parameters are named: `callback found(q: string) -> bool;` |
+| `pure function f(a: int) -> int { a * 2 }` | `fn f(a: int) -> int { a * 2 }` | |
+| `public function reset() { … }` | `pub fn reset() { … }` | |
+| `root.x`, `self.x` | `x` or `self.x` | |
+| `@children` | `slot;` | |
+| `name := Element { }` | `Element as name { }` | |
+
+## Values and expressions
+
+| Slint | `.lps` | Note |
+|---|---|---|
+| `"a" + b` | `"a\{b}"` | Strings join by interpolation. |
+| `red`, `#f00` | `#ff0000` | Colors are hex (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`). |
+| `@linear-gradient(90deg, #f00 0%, #00f 100%)` | `linear_gradient(90, #ff0000, #0000ff)` | Stops are evenly spaced. Radial gradients: not supported. |
+| `250ms`, `1s` | `250ms`, `1s` | Ints of milliseconds. |
+| `100%` | `fill` (in `width`/`height`) | No percentages. |
+| `@image-url("a.png")` | `Image { source: my_bitmap; }` | Images are Rust values (`Signal<Option<Bitmap>>`); no file loading in `.lps`. |
+| `@tr("Hello")` | `"Hello"` | Translations: not supported. |
+| `x++` | `x += 1;` | |
+| `cond ? a : b` | `cond ? a : b` | Same. |
+| `model.length` | `xs.length` | |
+| `[1, 2, 3]` | `[1, 2, 3]` | A list literal; a property `<[int]>` is a model that can change. |
+
+## Layout and elements
+
+| Slint | `.lps` | Note |
+|---|---|---|
+| `VerticalLayout` / `VerticalBox` | `Column` | `padding`, `gap` (not `spacing`). |
+| `HorizontalLayout` / `HorizontalBox` | `Row` | |
+| `GridLayout` | nested `Row`s in a `Column` | Not supported. |
+| `Rectangle { background: …; border-radius: …; }` | any element with `background`, `border_radius`, `border_width`, `border_color` | An empty box: `Space { width: ..; height: ..; background: ..; }`. |
+| `opacity`, `clip` | `opacity`, `clip` | On every element. |
+| `Text { font-size: 12px; }` | `Text { font_size: 12px; }` | Property names use `_`. |
+| `horizontal-alignment: center;` | `horizontal_alignment: center;` | |
+| `wrap: word-wrap; overflow: elide;` | `wrap: word_wrap; overflow: elide;` | |
+| `Image { }` | `Image { source: f; width: ..; height: ..; }` | |
+| `Flickable`, `ScrollView` | `ScrollArea` | |
+| `Path`, custom drawing | `Drawing { paint: rust_fn; }` | Drawn in Rust on a `Canvas`. |
+| `if cond : Element { }` | `if cond { Element { } }` | |
+| `for x in model : Element { }` | `for x in model { Element { } }` | `for x[i] in model` names the index. |
+| `ListView { for x in model : Row { } }` | `ListView { for x in model { Row { } } }` | Virtualised; rows share one height (`item_height`). |
+| `PopupWindow` | Rust: `EventCx::push_popup`, `Dialog` | |
+| `Window { title: … }` | `lipos_winit::run("title", (w, h), …)` | |
+
+## Widgets
+
+| Slint | `.lps` | Note |
+|---|---|---|
+| `Button { clicked => { } }` | `Button { clicked => { } }` | |
+| `LineEdit`, `TextInput` | `TextEdit` | `accepted` → `submitted(text)`; `edited(text)`. |
+| `TextEdit` (multiline) | `TextEdit { multiline: true; }` | |
+| `CheckBox` | `Checkbox` | `toggled(checked)`. |
+| `Slider` | `Slider` | `changed(value)`; range 0–1. |
+| `ProgressIndicator` | `ProgressBar` | |
+| `ComboBox` | `Dropdown` | |
+| `StandardListView` | `ListView { items: [..]; }` | |
+| `TouchArea { clicked => { } }` | `TouchArea { tapped => { } }` | `dragged(dx, dy)`. |
+| `FocusScope { key-pressed(e) => { accept } }` | `KeyArea { key_pressed(event) => { return true; } }` | `event.key`, `event.text`, `event.shift`… |
+| `Timer { interval: 1s; triggered => { } }` | same | `running`, `repeat`. |
+| `Switch` | `Checkbox` | Not supported yet. |
+| `SpinBox` | `Slider`, or `TextEdit` + `Button`s | Not supported yet. |
+| `TabWidget` | `if` + a row of `Button`s | Not supported yet. |
+
+## Behaviour
+
+| Slint | `.lps` | Note |
+|---|---|---|
+| `states [ hot when t > 30 : { color: red; } ]` | `states { hot when t > 30 { color: #ff0000; } }` | Inside the element whose properties change; each property needs its own binding too. |
+| `animate background { duration: 250ms; easing: ease-in-out; }` | `animate background { duration: 250ms; easing: ease_in_out; }` | Float, length, color and color-brush properties. |
+| `transitions [ … ]` | — | `animate` animates state changes. |
+| `element.focus()` | `name.focus();` | `TextEdit`, `KeyArea`, `Button`, `Checkbox`, `Slider`. |
+| `enabled: false` | `enabled: false` | On every element. |
+| `invoke_from_event_loop` / `Weak::upgrade_in_event_loop` | `App::channel` | Rust: a `Sender<T>` usable from any thread. |
+
+## Rust side
+
+| Slint | Lipos | Note |
+|---|---|---|
+| `slint::include_modules!()` | `include!(concat!(env!("OUT_DIR"), "/lps.rs"));` | With `lipos_build::compile("ui/*.lps")` in `build.rs`. |
+| `App::new()?.run()` | `lipos_winit::run("App", (w, h), App::new)` | |
+| `app.get_x()` / `app.set_x(v)` | `app.x.get()` / `app.x.set(v)` | Properties are `Signal`s. |
+| `app.on_clicked(..)` | `app.on_clicked(..)` | Callbacks. |
+| `VecModel`, `ModelRc` | `VecModel`, `ModelRc` | Lists are `Signal<ModelRc<T>>`. |
+| `slint!{ … }` | `lipos::lps!{ … }` | |
+
+## Not supported (0.3)
+
+Accessibility, translations, radial gradients, drop shadows on arbitrary elements, `GridLayout`, `Switch`,
+`SpinBox`, `TabWidget`, image files and decoding (bring a `Bitmap` from Rust), globals, `transitions`,
+two-way bindings between arbitrary properties (only a property and a widget's own value), and a GPU
+renderer (the CPU renderer is used everywhere).

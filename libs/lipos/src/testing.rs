@@ -82,9 +82,24 @@ impl Harness {
         ]);
     }
 
-    /// Types `text` into the focused widget, one `Char` event per character.
+    /// Types `text` into the focused widget, one `Char` event per character
+    /// (`\n` presses Enter).
     pub fn type_text(&mut self, text: &str) {
-        let events: Vec<Event> = text.chars().map(Event::Char).collect();
+        // A keyboard sends Enter, not a newline character.
+        let mut events = Vec::new();
+        for c in text.chars() {
+            if c == '\n' {
+                events.push(Event::KeyPress {
+                    key: KeyCode::Enter,
+                    modifiers: Modifiers::default(),
+                });
+                events.push(Event::KeyRelease {
+                    key: KeyCode::Enter,
+                });
+            } else {
+                events.push(Event::Char(c));
+            }
+        }
         self.send(&events);
     }
 

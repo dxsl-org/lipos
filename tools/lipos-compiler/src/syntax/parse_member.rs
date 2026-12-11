@@ -9,6 +9,15 @@ impl Parser<'_> {
     pub(super) fn callback(&mut self) -> PResult<CallbackDecl> {
         self.bump();
         let name = self.name("a callback name")?;
+        if self.at_punct(";") {
+            return self.error(
+                self.peek().span.clone(),
+                format!(
+                    "a callback lists its parameters: write `callback {}();`",
+                    name.text
+                ),
+            );
+        }
         let params = self.params("callback")?;
         let ret = self.ret()?;
         self.expect_punct(";")?;

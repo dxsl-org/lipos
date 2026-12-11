@@ -29,6 +29,12 @@ impl Lower<'_> {
         if !self.ifaces.contains_key(&name) {
             let message = match widgets::rename_hint(&name) {
                 Some(new) => format!("unknown widget `{name}`; did you mean `{new}`?"),
+                None if widgets::missing_hint(&name).is_some() => {
+                    format!(
+                        "Lipos has no `{name}`: {}",
+                        widgets::missing_hint(&name).unwrap_or("")
+                    )
+                }
                 None if widgets::rust_only(&name) => {
                     format!("{name} is not available in .lps; build it in Rust (lipos::widgets)")
                 }

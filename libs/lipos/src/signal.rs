@@ -197,8 +197,10 @@ impl<T: 'static> Signal<T> {
         other.follow(self);
     }
 
-    /// Keep `handle` alive as long as this signal lives.
-    pub(crate) fn keep(&self, handle: SubscriptionHandle) {
+    /// Keep `handle` alive as long as this signal lives: a subscription that
+    /// belongs with the value (feeding a worker each time it changes) needs
+    /// no other owner.
+    pub fn keep(&self, handle: SubscriptionHandle) {
         self.inner.followed.borrow_mut().push((handle, None));
     }
 

@@ -73,3 +73,26 @@ fn length_follows_edits_and_a_replaced_model() {
     models.get().clear();
     assert_eq!(*length.get(), 0);
 }
+
+#[test]
+fn the_revision_changes_on_every_row_edit_and_a_replaced_model() {
+    let models = Signal::new(ModelRc::from(alloc::vec![1, 2]));
+    let revision = ModelRc::revision_of(&models);
+    let mut last = *revision.get();
+    let mut changed = |what: &str| {
+        let now = *revision.get();
+        assert_ne!(now, last, "{what} changes the revision");
+        last = now;
+    };
+    models.get().set(0, 5);
+    changed("setting a row");
+    models.get().push(3);
+    changed("adding a row");
+    models.get().remove(0);
+    changed("removing a row");
+    let old = models.get().clone();
+    models.set(ModelRc::from(alloc::vec![7]));
+    changed("a new model");
+    old.push(4);
+    assert_eq!(*revision.get(), last, "the old model no longer counts");
+}

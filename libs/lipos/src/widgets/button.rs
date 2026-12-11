@@ -10,6 +10,7 @@ use crate::layout::{Constraints, Point, Rect, Size};
 use crate::node::Node;
 use crate::render_ctx::RenderCtx;
 use crate::text::{FontWeight, TextStyle};
+use crate::value::Value;
 use lipos_raster::CONTROL_RADIUS;
 
 const PAD: f32 = 6.0;
@@ -20,7 +21,7 @@ const PAD: f32 = 6.0;
 /// left-click occurs (press + release on the button bounds).
 pub struct Button {
     focus: Option<crate::FocusHandle>,
-    pub(crate) label: String,
+    pub(crate) label: Value<String>,
     pub(crate) on_click: Box<dyn Fn()>,
     style: TextStyle,
     hovered: bool,
@@ -29,9 +30,9 @@ pub struct Button {
 }
 
 impl Button {
-    /// A button showing `label`; [`on_clicked`](Self::on_clicked) sets what a
+    /// A button showing `label` (a constant or a signal to follow); [`on_clicked`](Self::on_clicked) sets what a
     /// click does.
-    pub fn new(label: impl Into<String>) -> Self {
+    pub fn new(label: impl Into<Value<String>>) -> Self {
         Self {
             focus: None,
             label: label.into(),
@@ -76,7 +77,7 @@ impl Node for Button {
         let fonts = cx.font.fonts();
         let desired = Size {
             w: fonts
-                .shape_spaced(&self.label, o.font, o.px, o.letter_spacing)
+                .shape_spaced(&self.label.get(), o.font, o.px, o.letter_spacing)
                 .width
                 + PAD * 2.0,
             h: fonts.line_height(o.font, o.px) + PAD * 2.0,
@@ -112,7 +113,7 @@ impl Node for Button {
         let run = cx
             .font
             .fonts()
-            .shape_spaced(&self.label, o.font, o.px, o.letter_spacing);
+            .shape_spaced(&self.label.get(), o.font, o.px, o.letter_spacing);
         let x = b.x + (b.w - run.width) * 0.5;
         let y = b.y + (b.h - run.line_height) * 0.5;
         let text = cx.theme.text_primary();

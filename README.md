@@ -44,7 +44,9 @@ cargo run -p lipos-winit --example quick_start   # the app above
 cargo run -p lipos-winit --example counter       # the same kind of UI in .lps
 ```
 
-The `.lps` language is specified in [docs/lps-language.md](docs/lps-language.md).
+The `.lps` language: [one-page syntax](docs/lps-syntax.md), [full reference](docs/lps-language.md),
+[porting from Slint](docs/slint-to-lipos.md). Examples for every feature and demo apps (the 7GUIs
+tasks among them) are in [examples](examples/lps). AI agents: start at [llms.txt](llms.txt).
 
 ## Platforms
 

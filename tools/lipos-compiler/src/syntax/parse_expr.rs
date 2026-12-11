@@ -143,6 +143,7 @@ impl Parser<'_> {
                 return self.error(t.span, "a struct value names its type: `Point { x: 1 }`")
             }
             Tok::Ident => return self.word(),
+            Tok::Punct("@") => return self.error(t.span, at_function_hint(self.peek_word_at(1))),
             _ => return self.unexpected("an expression"),
         };
         Ok(Expr { kind, span: t.span })
@@ -355,5 +356,24 @@ impl Parser<'_> {
             return inner.unexpected("`}` closing the interpolation");
         }
         Ok(expr)
+    }
+}
+
+/// What to write instead of `@name(..)`.
+fn at_function_hint(name: Option<&str>) -> String {
+    match name {
+        Some("linear-gradient" | "linear") => {
+            "gradients are `linear_gradient(angle, c1, c2, ..)`, angle in degrees".into()
+        }
+        Some("radial-gradient" | "radial") => {
+            "only linear gradients are in this version: `linear_gradient(angle, c1, c2, ..)`".into()
+        }
+        Some("image-url" | "image") => {
+            "images come from Rust: `Image { source: my_bitmap_fn; }` with a function \
+             returning `Signal<Option<Bitmap>>`"
+                .into()
+        }
+        Some("tr") => "translations are not in this version; write the text".into(),
+        _ => "`@` starts nothing in .lps".into(),
     }
 }

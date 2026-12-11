@@ -1,0 +1,29 @@
+// `slot;` marks where a component puts the children its user writes.
+component SlotPanel {
+    pub property <string> title;
+
+    Card {
+        padding: 10px;
+        Column {
+            gap: 6px;
+            Text { text: title; font_weight: semibold; }
+            Divider { }
+            slot;
+        }
+    }
+}
+
+component Slots {
+    property <int> likes;
+
+    Column {
+        padding: 16px;
+        gap: 10px;
+        SlotPanel {
+            title: "Profile";
+            Text { text: "Children read the user's properties:"; }
+            FlexRow { gap: 8px; align_items: center; Button { text: "Like"; clicked => { likes += 1; } } Text { text: "\{likes} likes"; } }
+        }
+        SlotPanel { title: "Empty panel"; }
+    }
+}

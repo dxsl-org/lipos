@@ -1,0 +1,32 @@
+// A child raises a `callback` (with a parameter and a result) and exposes a
+// `pub fn`; the parent handles the callback and calls the function.
+component Stepper {
+    callback stepped(by: int) -> bool;
+    pub property <string> note;
+
+    pub fn bump() { note = stepped(1) ? "ok" : "refused"; }
+
+    Row {
+        gap: 8px;
+        Button { text: "+1"; clicked => { bump(); } }
+        Button { text: "+5"; clicked => { note = stepped(5) ? "ok" : "refused"; } }
+        Text { text: note; }
+    }
+}
+
+component Callbacks {
+    pub property <int> total;
+
+    Column {
+        padding: 16px;
+        gap: 8px;
+        Stepper as stepper {
+            stepped(by) => {
+                total += by;
+                return total <= 10;
+            }
+        }
+        Text { text: "total \{total} (limit 10)"; }
+        Button { text: "Bump from parent"; clicked => { stepper.bump(); } }
+    }
+}

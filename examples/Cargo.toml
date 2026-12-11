@@ -1,0 +1,15 @@
+[package]
+name = "lipos-examples"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.88"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Small .lps programs for every feature, and demo apps; built and frame-tested in CI"
+
+[dependencies]
+lipos = { path = "../libs/lipos", features = ["std"] }
+lipos-winit = { path = "../libs/lipos-winit" }
+
+[build-dependencies]
+lipos-build = { path = "../tools/lipos-build" }

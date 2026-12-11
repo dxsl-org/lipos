@@ -1,0 +1,26 @@
+// A ListView with a `for` body: only visible rows are built; rows share item_height.
+struct Song { title: string, minutes: int }
+
+component ListViewExample {
+    pub property <[Song]> songs: [
+        Song { title: "Intro", minutes: 2 }, Song { title: "Rain", minutes: 4 },
+        Song { title: "Night drive", minutes: 5 }, Song { title: "Outro", minutes: 3 },
+        Song { title: "Bonus", minutes: 6 },
+    ];
+    pub property <int> picked: -1;
+
+    Column {
+        padding: 16px;
+        gap: 8px;
+        ListView as rows {
+            item_height: 24px;
+            height: 96px;
+            width: 220px;
+            selected(index) => { picked = index; }
+            for s[i] in songs {
+                Text { text: "\{i + 1}. \{s.title} (\{s.minutes} min)"; }
+            }
+        }
+        Text { text: rows.selected < 0 ? "nothing selected" : "playing row \{rows.selected}"; }
+    }
+}

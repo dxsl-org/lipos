@@ -1,0 +1,27 @@
+// TextEdit options: placeholder, multiline, password, read_only and
+// max_length, with the edited and submitted handlers.
+component TextFields {
+    pub property <string> name;
+    pub property <string> notes: "line one\nline two";
+    pub property <string> secret;
+    pub property <int> edits;
+    pub property <string> submitted_name;
+
+    Column {
+        padding: 12px;
+        gap: 6px;
+
+        TextEdit {
+            text @= name;
+            placeholder: "Your name (max 12)";
+            max_length: 12;
+            width: 260px;
+            edited(text) => { edits += 1; }
+            submitted(text) => { submitted_name = text; }
+        }
+        TextEdit { text @= notes; multiline: true; width: 260px; height: 64px; }
+        TextEdit { text @= secret; password: true; placeholder: "Password"; width: 260px; }
+        TextEdit { text: "read only: \{name}"; read_only: true; width: 260px; }
+        Text { text: "edits: \{edits}, submitted: \{submitted_name}"; }
+    }
+}

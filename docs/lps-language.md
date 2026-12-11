@@ -25,16 +25,16 @@ Source anchors:
 
 - **Whitespace and comments.** Whitespace separates tokens. Comments are `// …` to end of line and `/* … */`; block comments do not nest.
 - **Names.** Names are ASCII: `[A-Za-z_][A-Za-z0-9_]*`. Any other character is an error.
-- **Numbers.** `42` is an int and `1.5` is a float. A number directly followed by a unit is a length. The only unit is `px`; `%` and other units are errors.
+- **Numbers.** `42` is an int and `1.5` is a float. A number directly followed by a unit is a length (`16px`) or a duration in milliseconds (`250ms`, `1s`, `0.5s`; an int). `%` and other units are errors.
 - **Colours.** `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`, in hex. A missing alpha means opaque.
 - **Strings.** A string is `"…"` on one line. Escapes are `\"`, `\\`, `\n`, `\t` and `\{expr}` (interpolation); any other escape is an error. The braces of an interpolation may contain strings and braces of their own.
 - **Rust blocks.** `rust { … }` holds Rust source, read the way rustc reads it, so braces inside strings, chars and comments do not count. The text is copied into the output byte for byte.
-- **Keywords.** `component`, `property`, `pub`, `callback`, `fn`, `return`, `as`, `struct`, `enum`, `extern`, `type`, `import`, `from`, `slot`, `if`, `else`, `for`, `in`, `self`, `true`, `false`, `rust`.
+- **Keywords.** `component`, `property`, `pub`, `callback`, `fn`, `return`, `as`, `struct`, `enum`, `extern`, `type`, `import`, `from`, `slot`, `if`, `else`, `for`, `in`, `self`, `true`, `false`, `rust`, `animate`, `states`, `when`.
 - **Reserved words.** These have no meaning yet, and using one is an error:
-  - `export` (everything at file level can be imported), `animate`, `states`, `transitions`, `global`;
+  - `export` (everything at file level can be imported), `transitions`, `global`;
   - `let`, `match`, `while`, `loop`.
 
-  The operators `@` and `#=` are errors too: `#=` was removed, and `:` already follows the properties it reads.
+  The operators `@` and `#=` are errors too: `#=` was removed, and `:` already follows the properties it reads; `@linear-gradient`, `@image-url` and `@tr` name their `.lps` replacements in the error.
 
 ## 2. Grammar
 
@@ -52,15 +52,19 @@ function  = [ "pub" ] "fn" NAME "(" [ param { "," param } ] ")"
             ( "->" type "{" expr "}"            (* pure function *)
             | "{" { stmt } "}" ) ;               (* action function *)
 param     = NAME ":" type ;
-type      = "int" | "float" | "length" | "string" | "bool" | "color" | NAME   (* NAME: struct, enum, extern type *)
+type      = "int" | "float" | "length" | "duration" | "string" | "bool" | "color" | "brush"
+          | NAME                                                           (* struct, enum, extern type *)
           | "[" type "]" ;                                                 (* list: not of lists *)
 node      = element | if | for | "slot" ";" ;
-element   = NAME [ "as" NAME ] "{" { binding | handler | node } "}" ;
+element   = NAME [ "as" NAME ] "{" { binding | handler | animate | states | node } "}" ;
+animate   = "animate" NAME "{" { ( "duration" ":" expr | "easing" ":" NAME ) ";" } "}" ;
+states    = "states" "{" { NAME "when" expr "{" { binding } "}" } "}" ;
 binding   = NAME ( ":" | "@=" ) expr ";" ;
 handler   = NAME [ "(" [ NAME { "," NAME } ] ")" ] "=>" "{" { stmt } "}" ;
 stmt      = target ( "=" | "+=" | "-=" ) expr ";"
           | call ";"
           | "return" expr ";"
+          | "if" expr "{" { stmt } "}" [ "else" ( "if" … | "{" { stmt } "}" ) ]
           | RUST [ ";" ] ;
 target    = [ "self" "." ] NAME [ "[" expr "]" ] { "." NAME } ;
 call      = [ NAME "." ] NAME "(" [ expr { "," expr } [ "," ] ] ")" ;
@@ -103,7 +107,7 @@ How the parser tells the forms apart:
   | `brush` | `Paint` (a color or a gradient) | transparent |
   | `duration` | `i32` (milliseconds) | `0` |
 
-- **Default values.** A default is computed once and cannot read properties.
+- **Default values.** A default is computed once and cannot read properties. A `rust { }` default is Rust run once while the component is built; it sees the `Signal`s of the properties declared before it (for example to build a model over another list).
 - **The root.** A component's nodes form its root. Several nodes are stacked in a `Column`.
 - **Name rules.**
   - Component, property, callback, function, element, variable and parameter names must not be Rust keywords or start with `__lps`.
@@ -152,7 +156,7 @@ With a `slot;` it also takes children (§3.6); otherwise children are an error. 
 - **Action function:** `fn name(params) { stmts }`. Its body is statements, as in a handler, without `return`. It is called as a statement, from handlers and other action functions.
 - A function cannot call itself, directly or through others.
 - `pub fn` also makes it a method of the struct, callable by the app and, from `.lps`, by a parent through `name.f(args)`: pure ones in handlers, action ones as statements.
-- `min`, `max`, `abs` and `clamp` are built-in and cannot be redefined.
+- `min`, `max`, `abs` and `clamp` (numbers of one kind) and `round`, `floor`, `ceil` (a number to an int) are built-in and cannot be redefined.
 
 ### 3.5 Struct and enum types
 
@@ -181,8 +185,8 @@ With a `slot;` it also takes children (§3.6); otherwise children are an error. 
 
 ### 3.8 List properties
 
-- `property <[T]> xs;` is a list that can change while it is shown: rows are added, removed and changed, and what shows them follows. `T` is any `.lps` type but a list; a struct field cannot be a list. It starts empty; a default may be a list literal (`: [Task { title: "a" }]`), which gives the first rows.
-- In Rust the property is `Signal<ModelRc<T>>`. The app edits its rows (`app.xs.value().push(row)`) or replaces the whole model, for example with its own `Model` implementation (`app.xs.set(ModelRc::new(rows))`); what shows the list rebuilds once.
+- `property <[T]> xs;` is a list that can change while it is shown: rows are added, removed and changed, and what shows them follows. `T` is any `.lps` type but a list; a struct field cannot be a list. It starts empty; a default may be a list literal (`: [Task { title: "a" }]`), which gives the first rows, or a `rust { }` block giving a `ModelRc<T>`.
+- In Rust the property is `Signal<ModelRc<T>>`. The app edits its rows (`app.xs.value().push(row)`) or replaces the whole model, for example with its own `Model` implementation (`app.xs.set(ModelRc::new(rows))`); what shows the list rebuilds once. It reads them with `app.xs.value().len()` and `app.xs.value().get(i)` (an `Option<T>` copy).
 - `xs.length` is the number of rows, an int that follows edits and a replaced model. It cannot be assigned.
 - In handlers and action functions:
   - `xs[i]` reads a copy of row `i`. Past the end, debug builds panic and release builds give the type's default.
@@ -256,7 +260,7 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 | value | any expression of the type (§4.2) |
 | bound | a value; `@= p` shares property `p`, so the widget's edits write into `p` |
 | fixed | an expression computed once |
-| length | a length in px, `fill` or `shrink` |
+| length | a length in px, `fill` or `shrink`; `fill` is all the room the parent offers (in a `Column` or `Row`, its whole size, not what the other children leave: use `FlexColumn`/`FlexRow` with `grow` to share the rest) |
 | flag | `true` or `false` |
 | keyword | one of the listed keywords |
 | function | a Rust function name or path, or `rust { }` |
@@ -266,10 +270,10 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 
 | Widget | Properties | Handlers |
 |---|---|---|
-| `Column`, `Row` | `padding`, `gap` (fixed), `width`, `height` (length) | — |
+| `Column`, `Row` | `padding`, `gap` (fixed), `width`, `height` (length), `align_items` (start, end, center, stretch) | — |
 | `FlexRow`, `FlexColumn` | `padding`, `gap`, `width`, `height`; `justify` (start, end, center, space_between, space_around, space_evenly), `align_items` (start, end, center, stretch), `align_content` (start, end, center, stretch, space_between, space_around), `wrap` (no_wrap, wrap, wrap_reverse) | — |
-| `Text` | `text` (value string), `color` (fixed), `font_size`, `letter_spacing` (fixed lengths), `font_weight` (normal, semibold, bold), `font_italic` (fixed bool), `font_family` (fixed string: `"ui"`, `"mono"` or a registered font), `horizontal_alignment` (left, center, right), `vertical_alignment` (top, center, bottom), `wrap` (no_wrap, word_wrap), `overflow` (clip, elide), `width`, `height` | — |
-| `Button` | `text` (fixed string), `font_size`, `font_weight` | `clicked` |
+| `Text` | `text` (value string), `color` (value), `font_size`, `letter_spacing` (fixed lengths), `font_weight` (normal, semibold, bold), `font_italic` (fixed bool), `font_family` (fixed string: `"ui"`, `"mono"` or a registered font), `horizontal_alignment` (left, center, right), `vertical_alignment` (top, center, bottom), `wrap` (no_wrap, word_wrap), `overflow` (clip, elide), `width`, `height` | — |
+| `Button` | `text` (value string), `font_size`, `font_weight` | `clicked` |
 | `ProgressBar` | `value` (value float), `color`, `track` (fixed), `vertical`, `show_label` (flag) | — |
 | `Slider` | `value` (bound float), `width` | `changed(value)` |
 | `Checkbox` | `checked` (bound bool), `label` (value string) | `toggled(checked)` |
@@ -281,9 +285,9 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 | `Divider` | `color` | — |
 | `Space` | `width`, `height` (fixed) | — |
 | `Image` | `source` (Rust value: `Signal<Option<Bitmap>>`), `width`, `height` (fixed; default: the bitmap's size, else scaled) | — |
-| `Timer` | `interval` (value duration, default 1 s), `running` (value bool, default true), `repeat` (fixed bool, default true; `false` fires once and sets `running` to false); takes no space | `triggered` |
-| `Drawing` | `paint` (function, required), `width`, `height`, `redraw` (a property or a list of properties), `event` (function) | — |
-| `RichText` | `spans` (Rust value, required), `line_spacing`, `color` | `link(url)` |
+| `Timer` | `interval` (value duration, default 1 s), `running` (value bool, default true), `repeat` (fixed bool, default true; `false` fires once and sets `running` to false); takes no space; a frame that covers several intervals fires once for each (up to 100), so counting ticks keeps time | `triggered` |
+| `Drawing` | `paint` (required: a Rust `Fn(&mut RenderCtx, Rect)`, usually returned by a function that takes the signals it draws, as `paint: rust { gauge(level.clone()) }`), `width`, `height`, `redraw` (a property or a list of properties), `event` (function) | — |
+| `RichText` | `spans` (required: a Rust `Vec<TextSpan>`), `line_spacing`, `color` | `link(url)` |
 | `Markdown` | `text` (value string), `font_scale` | `link(url)` |
 
 **Text.** A `Text` shows its text in lines: `\n` always starts a line, `wrap: word_wrap` breaks lines at spaces to fit the width (a word wider than the line breaks between characters), and `overflow: elide` shortens a line that does not fit and ends it with `…`. Its box is the text's own size unless `width`/`height` are set or the parent stretches it; the alignments place the lines in the box. `font_weight: bold` draws the nearest bundled face (Inter SemiBold; JetBrains Mono Bold for `"mono"`). A registered font family `name` uses fonts registered as `name-bold`, `name-italic` and `name-bold-italic` for the other faces (`App::register_font`); a character no font has is drawn from the fallback fonts (`App::add_fallback_font`) — Lipos bundles no CJK font.
@@ -292,7 +296,7 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 
 **Keys.** A `KeyArea` takes the keyboard focus like a field (a click or Tab) and reports keys while it has it. A key handler returns `true` with `return` when it handled the key, so `Tab`, `Escape` and `Enter` keep their app-wide meaning otherwise; a handler without `return` returns `false`.
 
-**Box properties.** Every element, widgets and components alike, also takes `background` (value brush), `border_radius`, `border_width` (value lengths), `border_color` (value color), `opacity` (value float, 0 to 1), `clip`, `enabled` and `focusable` (value bools). An element using any of them is wrapped in `Decoration::new(element)` with those methods; the box is the element's own size. The background is drawn behind the element, the border along the inside of its edge over it, `clip` clips the element to the rounded box, and `opacity` applies to all of it as one group. `enabled: false` draws the element at half its opacity and takes its input and focus away; `focusable: false` keeps the focus out of it. A property the widget or component defines itself (`Card.background`) is the widget's.
+**Box properties.** Every element, widgets and components alike, also takes `background` (value brush), `border_radius`, `border_width` (value lengths), `border_color` (value color), `opacity` (value float, 0 to 1), `clip`, `enabled` and `focusable` (value bools), and `padding` (fixed length: room between the box's edge and the element, by which the box grows). An element using any of them is wrapped in `Decoration::new(element)` with those methods; the box is the element's own size. The background is drawn behind the element, the border along the inside of its edge over it, `clip` clips the element to the rounded box, and `opacity` applies to all of it as one group. `enabled: false` draws the element at half its opacity and takes its input and focus away; `focusable: false` keeps the focus out of it. A property the widget or component defines itself (`Card.background`) is the widget's.
 
 **Brushes.** A brush is a color or `linear_gradient(angle, c1, c2, …)`: colors evenly spaced along a line at `angle` degrees (0 runs from the bottom up, 90 from left to right, as in CSS). A color is accepted wherever a brush is expected.
 
@@ -317,8 +321,9 @@ Statements run in order:
 - `p = e` sets a property; `name.m = e` sets a member (§3.1).
 - `p += e` and `p -= e` change a number property or member.
 - `f(args);` runs an action function or raises a callback; `name.f(args);` runs a named component's action.
-- `return e;` ends a handler of a callback with a result (§3.3).
-- `rust { }` runs Rust code.
+- `return e;` ends a handler of a callback with a result (§3.3); it is the last statement, outside any `if`.
+- `if c { … } else if d { … } else { … }` runs one branch; `c` is a bool.
+- `rust { }` runs Rust code; in it a property name is the property's `Signal`, a `for` item is the row's `Signal`, and an action function is a Rust closure of the same name.
 
 Only properties and members can be assigned. A value that reads a signal is computed before the write, and reads take a copy, so a statement may read and write the same signal.
 
@@ -367,7 +372,7 @@ A test in the compiler checks the widget table against these rules.
   - `lps!` reports each error at its string literal, with the line and column inside it.
   - `lipos-build` prints them with the file path and fails the build script. `try_compile` returns them.
 - **Errors in Rust.** Errors inside `rust { }` blocks are rustc's, reported in the generated file.
-- **Familiar spellings.** Spellings from other UI languages name the `.lps` form: `name := Element` (write `Element as name`), unnamed callback parameters (`callback f(value: int)`), `pure function` / `public function` (`fn` / `pub fn`), `root.x` (`self.x`), `<=>` (`@=`), `export` (not needed), `@children` (`slot;`), an anonymous `{ x: 1 }` (`Point { x: 1 }`), a lower-case variant (`Status.Online`).
+- **Familiar spellings.** Spellings from other UI languages name the `.lps` form: `in`/`in-out`/`out property` (`pub property`), `callback f;` (`callback f();`), `global` and `inherits` (not needed), kebab-case names (`font_size`), `for x in xs : E` and `if c : E` (a `{ .. }` body), `x++` (`x += 1;`), CSS color names (hex), `@linear-gradient`/`@image-url`/`@tr`, `states [ .. ]` (`states { .. }`), element names such as `Rectangle`, `LineEdit`, `FocusScope`, `Flickable`, `VerticalBox`, `GridLayout`, `Switch` (the replacement or workaround), handler names such as `TouchArea.clicked` (`tapped`), `name := Element` (write `Element as name`), unnamed callback parameters (`callback f(value: int)`), `pure function` / `public function` (`fn` / `pub fn`), `root.x` (`self.x`), `<=>` (`@=`), `export` (not needed), `@children` (`slot;`), an anonymous `{ x: 1 }` (`Point { x: 1 }`), a lower-case variant (`Status.Online`).
 
 ## See also
 

@@ -19,6 +19,11 @@ pub(crate) const DECORATION: &[PropSpec] = &[
     deco("clip", Kind::Bool),
     deco("enabled", Kind::Bool),
     deco("focusable", Kind::Bool),
+    PropSpec {
+        name: "padding",
+        slot: Slot::Fixed(Kind::Float),
+        call: Call::Method("padding"),
+    },
 ];
 
 const fn deco(name: &'static str, kind: Kind) -> PropSpec {
@@ -96,5 +101,31 @@ impl Lower<'_> {
             return code;
         }
         super::emit::chain(super::emit::call("ui::Decoration::new", &[code]), &calls)
+    }
+}
+
+impl Lower<'_> {
+    /// `round(x)`, `floor(x)`, `ceil(x)`: a number to the nearest, lower or
+    /// higher int.
+    pub(super) fn int_of(
+        &mut self,
+        e: &Expr,
+        name: &crate::syntax::ast::Name,
+        args: &[Expr],
+        mode: Mode,
+    ) -> Option<Lowered> {
+        let [x] = args else {
+            self.error(
+                e.span.clone(),
+                format!("`{}` takes 1 argument(s)", name.text),
+            );
+            return None;
+        };
+        let l = self.expr(x, mode)?;
+        let code = self.coerce(&l, &Ty::Float, &x.span)?;
+        let code = format!("math::{}({code})", name.text);
+        let mut out = Lowered::compound(code, Ty::Int, &[&l]);
+        out.atomic = true;
+        Some(out)
     }
 }

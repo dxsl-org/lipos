@@ -1,0 +1,22 @@
+// Focus: `name.focus()` from a button, `enabled` bound to a property, and
+// `focusable: false` to keep the keyboard focus out of an element.
+component Focus {
+    pub property <string> query;
+    pub property <bool> locked;
+    pub property <int> searches;
+
+    Column {
+        padding: 12px;
+        gap: 6px;
+
+        TextEdit as search { text @= query; placeholder: "Search"; width: 240px; }
+        Row {
+            gap: 6px;
+            Button { text: "Focus search"; clicked => { search.focus(); } }
+            Button { text: "Toggle lock"; clicked => { locked = !locked; } }
+        }
+        Button { text: "Search"; enabled: !locked; clicked => { searches += 1; } }
+        Button { text: "Not in Tab order"; focusable: false; }
+        Text { text: "searches: \{searches}"; }
+    }
+}

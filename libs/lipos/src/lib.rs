@@ -19,6 +19,7 @@ extern crate alloc;
 
 pub mod animation;
 mod app_runner;
+mod app_theme;
 mod canvas;
 #[cfg(feature = "std")]
 mod channel;
@@ -29,6 +30,7 @@ mod focus;
 mod font_context;
 pub mod layout;
 mod layout_cx;
+pub mod math;
 pub mod model;
 /// Page navigation (router, stack, tabs). Unstable: not part of the API until
 /// it is driven by a `Signal` route.
@@ -100,6 +102,7 @@ pub mod __lps {
     }
     pub use crate::animation::{easing, Animated};
     pub use crate::layout::Length;
+    pub use crate::math;
     pub use crate::model::ModelRc;
     pub use crate::render::{Color, Paint};
     pub use crate::text::{

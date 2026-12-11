@@ -1,0 +1,73 @@
+// Notes: a long list model shown by a virtualised ListView with `for` rows;
+// the selected note is edited in a multiline TextEdit (clipboard included),
+// and notes are added and deleted. `sample_notes()` (src/apps.rs) fills it.
+struct AppNote {
+    title: string,
+    body: string,
+}
+
+component AppNotes {
+    pub property <[AppNote]> notes: rust { sample_notes(200) };
+    pub property <int> current: -1;
+    pub property <string> draft;
+
+    fn open(i: int) {
+        current = i;
+        draft = notes[i].body;
+    }
+
+    Row {
+        padding: 8px;
+        gap: 8px;
+        width: fill;
+        height: fill;
+
+        FlexColumn {
+            gap: 6px;
+            width: 200px;
+            height: fill;
+            Text { text: "\{notes.length} notes"; font_weight: semibold; }
+            ListView as list {
+                item_height: 26px;
+                width: 200px;
+                grow: 1;
+                selected(index) => { open(index); }
+                for note[i] in notes {
+                    Text { text: note.title; width: 190px; overflow: elide; }
+                }
+            }
+            Row {
+                gap: 6px;
+                Button {
+                    text: "New";
+                    clicked => {
+                        notes.insert(0, AppNote { title: "New note", body: "New note" });
+                        list.selected = 0;
+                        open(0);
+                    }
+                }
+                Button {
+                    text: "Delete";
+                    enabled: current >= 0;
+                    clicked => {
+                        notes.remove(current);
+                        list.selected = -1;
+                        current = -1;
+                        draft = "";
+                    }
+                }
+            }
+        }
+        TextEdit {
+            text @= draft;
+            multiline: true;
+            enabled: current >= 0;
+            placeholder: "Pick a note";
+            width: fill;
+            height: fill;
+            edited(text) => {
+                notes[current] = AppNote { title: rust { first_line(&text) }, body: text };
+            }
+        }
+    }
+}

@@ -1,0 +1,16 @@
+// Two-way bindings: `@=` makes a widget edit a property, which is shown elsewhere.
+component TwoWay {
+    pub property <string> name: "Ada";
+    pub property <float> volume: 0.3;
+    pub property <bool> muted: false;
+
+    Column {
+        padding: 16px;
+        gap: 8px;
+        TextEdit { text @= name; placeholder: "Your name"; width: 200px; }
+        Slider { value @= volume; width: 200px; }
+        Checkbox { checked @= muted; label: "Muted"; }
+        Text { text: "Hi \{name}, volume \{volume}\{muted ? " (muted)" : ""}"; }
+        ProgressBar { value: muted ? 0.0 : volume; }
+    }
+}

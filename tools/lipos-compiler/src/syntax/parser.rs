@@ -154,11 +154,25 @@ impl<'a> Parser<'a> {
     }
 
     fn component(&mut self) -> PResult<Component> {
+        if self.at_word("global") {
+            return self.error(
+                self.peek().span.clone(),
+                "there are no globals: give the shared properties to a component and pass it \
+                 along, or keep them in Rust signals",
+            );
+        }
         if !self.at_word("component") {
             return self.unexpected("`component`");
         }
         self.bump();
         let name = self.name("a component name")?;
+        if self.at_word("inherits") {
+            return self.error(
+                self.peek().span.clone(),
+                "drop `inherits ..`: a component is its tree, and the window is the app's \
+                 (`lipos_winit::run`)",
+            );
+        }
         self.expect_punct("{")?;
         let mut properties = Vec::new();
         let mut callbacks = Vec::new();
@@ -176,6 +190,11 @@ impl<'a> Parser<'a> {
             } else if self.at_word("pub") || self.at_word("property") {
                 properties.push(self.property()?);
             } else if let Some(word) = ["in", "out", "private"].iter().find(|w| self.at_word(w)) {
+                let word = if *word == "in" && self.peek_at(1).kind == Tok::Punct("-") {
+                    "in-out"
+                } else {
+                    word
+                };
                 return self.error(
                     self.peek().span.clone(),
                     format!(

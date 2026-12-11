@@ -59,3 +59,50 @@ impl Parser<'_> {
         Ok(out)
     }
 }
+
+impl Parser<'_> {
+    /// `a-b-c` at the cursor, joined with `_`, if it continues to a `:` (a
+    /// kebab-case property name).
+    pub(super) fn kebab_name(&self) -> Option<String> {
+        let mut parts = vec![self.peek_word_at(0)?.to_string()];
+        let mut at = 1;
+        while self.peek_at(at).kind == Tok::Punct("-") && self.peek_at(at + 1).kind == Tok::Ident {
+            parts.push(self.peek_word_at(at + 1)?.to_string());
+            at += 2;
+        }
+        matches!(self.peek_at(at).kind, Tok::Punct(":" | "=>" | "(")).then(|| parts.join("_"))
+    }
+}
+
+impl Parser<'_> {
+    /// `if cond { stmts } [else if .. | else { stmts }]` in a handler.
+    pub(super) fn if_stmt(&mut self) -> PResult<super::ast::Stmt> {
+        self.bump();
+        let cond = self.header_expr()?;
+        let then = self.stmt_block()?;
+        let otherwise = if self.at_word("else") {
+            self.bump();
+            if self.at_word("if") {
+                vec![self.if_stmt()?]
+            } else {
+                self.stmt_block()?
+            }
+        } else {
+            Vec::new()
+        };
+        Ok(super::ast::Stmt::If {
+            cond,
+            then,
+            otherwise,
+        })
+    }
+
+    fn stmt_block(&mut self) -> PResult<Vec<super::ast::Stmt>> {
+        self.expect_punct("{")?;
+        let mut out = Vec::new();
+        while !self.eat_punct("}") {
+            out.push(self.stmt()?);
+        }
+        Ok(out)
+    }
+}

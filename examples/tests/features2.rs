@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The second group of feature examples: first frames, and what they do.
+
+mod common;
+
+use common::{check_frames, tree, Example};
+use lipos::prelude::*;
+use lipos::testing::Harness;
+use lipos_examples::*;
+
+const EXAMPLES: &[Example] = &[
+    ("animation", || tree(AnimationExample::new()), (240, 120)),
+    ("boxes", || tree(Boxes::new()), (260, 230)),
+    ("drawing", || tree(DrawingExample::new()), (280, 110)),
+    ("flex", || tree(FlexExample::new()), (330, 300)),
+    ("focus", || tree(Focus::new()), (280, 200)),
+    ("keys", || tree(Keys::new()), (320, 100)),
+    ("rich_text", || tree(RichTextExample::new()), (360, 260)),
+    ("styled_text", || tree(StyledText::new()), (320, 330)),
+    ("text_fields", || tree(TextFields::new()), (300, 260)),
+    ("timer", || tree(TimerExample::new()), (240, 120)),
+];
+
+#[test]
+fn feature_examples_2_draw_their_recorded_frames() {
+    check_frames("features2.frames", EXAMPLES);
+}
+
+#[test]
+fn boxes_fade_button_toggles_opacity() {
+    let b = Boxes::new();
+    let mut ui = Harness::new(b.clone(), (260, 230));
+    ui.click(30.0, 175.0);
+    assert_eq!(*b.fade.get(), 0.3);
+}
+
+#[test]
+fn text_fields_count_edits_and_submit() {
+    let t = TextFields::new();
+    let mut ui = Harness::new(t.clone(), (300, 260));
+    ui.click(100.0, 24.0);
+    ui.type_text("Ada Lovelace Byron");
+    ui.press(KeyCode::Enter);
+    assert_eq!(*t.name.get(), "Ada Lovelace");
+    assert!(*t.edits.get() > 0);
+    assert_eq!(*t.submitted_name.get(), "Ada Lovelace");
+}
+
+#[test]
+fn keys_arrows_move_the_marker_and_clamp() {
+    let k = Keys::new();
+    let mut ui = Harness::new(k.clone(), (320, 100));
+    ui.click(100.0, 50.0);
+    ui.press(KeyCode::Right);
+    ui.press(KeyCode::Down);
+    ui.press(KeyCode::Down);
+    for _ in 0..5 {
+        ui.press(KeyCode::Right);
+    }
+    assert_eq!((*k.x.get(), *k.y.get()), (4, 3));
+}
+
+#[test]
+fn focus_button_focuses_the_field_and_lock_disables_search() {
+    let f = Focus::new();
+    let mut ui = Harness::new(f.clone(), (280, 200));
+    ui.click(40.0, 60.0); // "Focus search"
+    ui.type_text("abc");
+    assert_eq!(*f.query.get(), "abc");
+    ui.click(40.0, 95.0); // "Search"
+    assert_eq!(*f.searches.get(), 1);
+    ui.click(160.0, 60.0); // "Toggle lock"
+    assert!(*f.locked.get());
+    ui.click(40.0, 95.0);
+    assert_eq!(*f.searches.get(), 1);
+}
+
+#[test]
+fn timer_counts_seconds_and_stops() {
+    let t = TimerExample::new();
+    let mut ui = Harness::new(t.clone(), (240, 120));
+    for _ in 0..3 {
+        ui.advance(1000);
+    }
+    assert_eq!(*t.seconds.get(), 3);
+    ui.click(30.0, 67.0); // "Stop"
+    assert!(!*t.running.get());
+    ui.advance(2000);
+    assert_eq!(*t.seconds.get(), 3);
+}
+
+#[test]
+fn animation_moves_to_the_new_state_over_time() {
+    let a = AnimationExample::new();
+    let mut ui = Harness::new(a.clone(), (240, 120));
+    let off = ui.frame();
+    ui.click(30.0, 25.0);
+    assert!(*a.on.get());
+    ui.advance(100);
+    let mid = ui.frame();
+    ui.advance(400);
+    let end = ui.frame();
+    assert_ne!(off, mid);
+    assert_ne!(mid, end);
+    ui.advance(200);
+    assert_eq!(end, ui.frame());
+}
+
+#[test]
+fn drawing_repaints_when_level_changes() {
+    let d = DrawingExample::new();
+    let mut ui = Harness::new(d.clone(), (280, 110));
+    let before = ui.frame();
+    ui.click(48.0, 76.0); // "+"
+    assert!((*d.level.get() - 0.6).abs() < 1e-6);
+    assert_ne!(before, ui.frame());
+}

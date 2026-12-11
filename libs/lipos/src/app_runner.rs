@@ -117,6 +117,8 @@ pub struct App {
     theme: Option<Box<dyn Theme>>,
     /// System theme serial seen at the last layout; a change repaints.
     theme_serial: u32,
+    /// The palette the app follows instead of the system's (`follow_palette`).
+    pub(crate) palette: crate::app_theme::PaletteFollow,
     /// Software key-repeat state. See `KeyRepeatState` for rationale.
     key_repeat: KeyRepeatState,
     /// The keyboard focus owner (see `app_focus`). Re-checked after every layout.
@@ -158,6 +160,7 @@ impl App {
             layout_dirty: true,
             theme: None,
             theme_serial: crate::theme::system_serial(),
+            palette: Default::default(),
             key_repeat: KeyRepeatState::new(),
             focus: FocusState::new(),
             overlays: Vec::new(),
@@ -281,6 +284,7 @@ impl App {
     /// Return to the system theme (the default).
     pub fn follow_system_theme(&mut self) {
         self.theme = None;
+        self.palette = Default::default();
         self.layout_dirty = true;
     }
 
@@ -312,6 +316,9 @@ impl App {
             if self.theme.is_none() {
                 self.layout_dirty = true;
             }
+        }
+        if self.palette.take_changed() && self.theme.is_none() {
+            self.layout_dirty = true;
         }
         self.clicks.advance(dt_ms);
         #[cfg(feature = "std")]
@@ -459,7 +466,7 @@ impl App {
             // Layout root widget.
             let theme: &dyn Theme = match &self.theme {
                 Some(theme) => &**theme,
-                None => crate::theme::system(),
+                None => self.palette.theme(),
             };
             let mut lcx = crate::layout::LayoutCx::with_theme(&mut self.font_ctx, theme);
             self.root.layout(screen, &mut lcx);
@@ -483,7 +490,7 @@ impl App {
             // Only they lay out again; their own repaint requests are the damage.
             let theme: &dyn Theme = match &self.theme {
                 Some(theme) => &**theme,
-                None => crate::theme::system(),
+                None => self.palette.theme(),
             };
             let mut lcx = crate::layout::LayoutCx::with_theme(&mut self.font_ctx, theme);
             crate::tree::layout_in_place(&mut *self.root, &mut lcx);
@@ -514,7 +521,7 @@ impl App {
         let font_ctx = &mut self.font_ctx;
         let theme: &dyn Theme = match &self.theme {
             Some(theme) => &**theme,
-            None => crate::theme::system(),
+            None => self.palette.theme(),
         };
         let root = &self.root;
         let overlays = &self.overlays;

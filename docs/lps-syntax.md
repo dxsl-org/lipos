@@ -1,0 +1,155 @@
+# `.lps` in one page
+
+A compact reference: each construct with one example and the mistake people
+(and AI agents) make most. The full rules are in [lps-language.md](lps-language.md);
+when they differ, that document wins. Porting from Slint: [slint-to-lipos.md](slint-to-lipos.md).
+
+## File
+
+```lps
+import { Badge } from "parts/badge.lps";   // components and types of another file
+
+struct Contact { name: string, online: bool }
+enum Status { Online, Away }
+extern type Avatar;                           // a Rust type carried, never looked into
+
+component App { … }
+```
+Mistake: `export component` — everything is importable; drop `export`.
+
+## Component, properties, types
+
+```lps
+component Profile {
+    pub property <string> name: "Ann";       // readable and writable from Rust
+    property <int> visits;                    // private
+    property <[Contact]> friends;             // a list (model)
+    property <duration> step: 250ms;          // an int of milliseconds
+    property <brush> fill: linear_gradient(90, #ff8800, #ff0088);
+    Column { Text { text: name; } }
+}
+```
+Types: `int`, `float`, `length` (`16px`), `duration` (`250ms`, `1s`), `string`, `bool`, `color` (`#rrggbb`),
+`brush` (color or gradient), structs, enums, extern types, `[T]`.
+Mistake: `in property` / `in-out property` — write `pub property`.
+
+## Elements and bindings
+
+```lps
+Column {
+    padding: 8px; gap: 4px;
+    Text { text: "Hello \{name}"; }          // `:` follows the properties it reads
+    TextEdit { text @= name; }                // `@=` shares the property both ways
+    Slider as volume { value: 0.5; }          // `as` names an element
+    Text { text: "\{volume.value}"; }         // read a named element's member
+}
+```
+Mistake: `name := Element { }` or `<=>` — write `Element as name { }` and `@=`.
+
+## Handlers and statements
+
+```lps
+Button {
+    text: "Add";
+    clicked => { count += 1; log.push("added"); }
+}
+TextEdit { submitted(text) => { last = text; } }
+```
+Statements: `p = e;`, `p += e;`, `p -= e;`, `f(args);`, `name.f(args);`, `xs.push(e);`, `if c { … } else { … }`, `return e;` (last, outside `if`), `rust { … }`.
+Built-in functions: `min`, `max`, `abs`, `clamp`, `round`, `floor`, `ceil` (to int), `linear_gradient`.
+Mistake: `count++;` — write `count += 1;`.
+
+## Callbacks and functions
+
+```lps
+component Search {
+    callback submitted(query: string) -> bool;
+    fn valid(text: string) -> bool { text != "" }       // pure: computes a value
+    pub fn clear() { input.text = ""; }                  // action: runs statements
+    pub property <string> status;
+    TextEdit as input { submitted(t) => { status = submitted(t) ? "found" : "none"; } }
+}
+Search { submitted(q) => { return q == "lipos"; } }       // a parent handles it
+```
+Mistake: `pure function` / `public function` — write `fn` / `pub fn`.
+
+## `if` and `for`
+
+```lps
+if count > 0 { Text { text: "some"; } } else { Text { text: "none"; } }
+for c[i] in friends { Text { text: "\{i + 1}. \{c.name}"; } }
+for word in ["a", "b"] { Text { text: word; } }
+```
+Mistake: `for c in friends : Text { }` or `if c : Text { }` — a body is a block: `{ Text { } }`.
+
+## Lists (models)
+
+```lps
+property <[Task]> tasks;
+Button { clicked => { tasks.push(Task { title: "new" }); } }
+Text { text: "\{tasks.length} tasks"; }
+for t[i] in tasks { Checkbox { checked: t.done; toggled(on) => { t.done = on; } } }
+ListView { item_height: 24px; for t in tasks { Text { text: t.title; } } }
+```
+Edits: `push`, `insert(i, e)`, `remove(i)`, `clear()`, `xs[i] = e;`, `xs[i].f = e;`. `xs[i]` reads only in handlers.
+Mistake: `model: tasks` on `ListView` — write a `for` body.
+
+## Slots
+
+```lps
+component Panel { Column { padding: 8px; slot; } }
+Panel { Text { text: "inside"; } }
+```
+Mistake: `@children` — write `slot;`.
+
+## Box properties (every element)
+
+```lps
+Text {
+    text: "Badge";
+    background: #ffeeaa; border_radius: 6px;
+    border_width: 1px; border_color: #cc9900;
+    opacity: 0.9; clip: true; enabled: true; focusable: true; padding: 4px;
+}
+```
+Mistake: `Rectangle { }` — any element takes these; an empty box is `Space { width: ..; height: ..; background: ..; }`.
+
+## Text
+
+```lps
+Text {
+    text: note; width: 200px;
+    font_size: 18px; font_weight: semibold; font_italic: true; font_family: "mono";
+    horizontal_alignment: center; vertical_alignment: center;
+    wrap: word_wrap; overflow: elide; letter_spacing: 1px;
+}
+```
+Mistake: `font-size` — names use `_`.
+
+## Text fields and keys
+
+```lps
+TextEdit as field { text @= notes; multiline: true; height: 80px; password: false;
+                    read_only: false; max_length: 200; edited(t) => { dirty = true; } }
+KeyArea { key_pressed(event) => { moves += 1; return event.key == "Left"; } Text { text: "keys"; } }
+Button { text: "Edit"; clicked => { field.focus(); } }
+```
+Mistake: `FocusScope` — write `KeyArea`; a key handler returns `true` when it handled the key.
+
+## Time
+
+```lps
+Timer { interval: 1s; running: ticking; triggered => { seconds += 1; } }
+Text {
+    text: "status"; background: #dddddd; opacity: level;
+    states { busy when load > 0.8 { background: #ff8800; } }
+    animate background { duration: 200ms; easing: ease_out; }
+}
+```
+Mistake: `states [ name when c : { } ]` — write `states { name when c { } }`.
+
+## Widgets
+
+`Column`, `Row`, `FlexRow`, `FlexColumn`, `Text`, `Button`, `TextEdit`, `Checkbox`, `Slider`, `ProgressBar`,
+`Dropdown`, `ListView`, `ScrollArea`, `Card`, `TouchArea`, `KeyArea`, `Divider`, `Space`, `Image`, `Drawing`,
+`RichText`, `Markdown`, `Timer`. Their properties and handlers: [lps-language.md §6.2](lps-language.md#62-the-widgets).

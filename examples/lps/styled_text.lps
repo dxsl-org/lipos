@@ -1,0 +1,24 @@
+// Text styling: size, weight, italic, font family, letter spacing,
+// alignment inside a sized box, word wrap and elision.
+component StyledText {
+    pub property <string> blurb: "Lipos wraps long text at spaces to fit the width it is given";
+
+    Column {
+        padding: 12px;
+        gap: 6px;
+
+        Text { text: "Heading"; font_size: 26px; font_weight: bold; }
+        Text { text: "Semibold subtitle"; font_size: 18px; font_weight: semibold; color: #335577; }
+        Text { text: "An italic aside"; font_italic: true; color: #666666; }
+        Text { text: "fn main() { mono(); }"; font_family: "mono"; }
+        Text { text: "LETTER SPACING"; letter_spacing: 3px; }
+        Row {
+            gap: 6px;
+            Text { text: "left"; width: 90px; height: 40px; background: #eef; horizontal_alignment: left; vertical_alignment: top; }
+            Text { text: "center"; width: 90px; height: 40px; background: #eef; horizontal_alignment: center; vertical_alignment: center; }
+            Text { text: "right"; width: 90px; height: 40px; background: #eef; horizontal_alignment: right; vertical_alignment: bottom; }
+        }
+        Text { text: blurb; width: 280px; wrap: word_wrap; background: #f4f4f4; }
+        Text { text: blurb; width: 280px; overflow: elide; background: #f4f4f4; }
+    }
+}

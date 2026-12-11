@@ -155,4 +155,38 @@ impl<T: Clone + 'static> ModelRc<T> {
         out.keep(on_replace);
         out
     }
+
+    /// A counter that changes on every edit of whatever model `models` holds
+    /// (rows set, added, removed) and when the model is replaced: give it to
+    /// what must repaint when any row changes (`Drawing::redraw`).
+    pub fn revision_of(models: &Signal<ModelRc<T>>) -> Signal<u64> {
+        let out = Signal::new(0u64);
+        let current: Rc<RefCell<Option<SubscriptionHandle>>> = Rc::new(RefCell::new(None));
+        let follow = {
+            let (out, current) = (out.downgrade(), Rc::clone(&current));
+            move |model: &ModelRc<T>| {
+                let weak = out.clone();
+                let handle = model.model().notify().subscribe(move |_| {
+                    if let Some(out) = weak.upgrade() {
+                        out.update(|n| *n += 1);
+                    }
+                });
+                *current.borrow_mut() = Some(handle);
+            }
+        };
+        follow(&models.get());
+        let source = models.downgrade();
+        let bump = out.downgrade();
+        let on_replace = models.subscribe(move || {
+            if let Some(models) = source.upgrade() {
+                let model = models.get().clone();
+                follow(&model);
+            }
+            if let Some(out) = bump.upgrade() {
+                out.update(|n| *n += 1);
+            }
+        });
+        out.keep(on_replace);
+        out
+    }
 }

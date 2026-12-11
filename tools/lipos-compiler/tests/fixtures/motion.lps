@@ -28,6 +28,16 @@ component Motion {
             animate background { duration: 200ms; easing: ease_out; }
             animate opacity { duration: 0.5s; }
         }
-        Button { text: "Pause"; clicked => { running = !running; } }
+        Row {
+            align_items: center;
+            gap: 4px;
+            Button {
+                text: running ? "Pause" : "Resume";
+                clicked => {
+                    if running { running = false; } else if ticks > 1000 { ticks = rust { (*level.get() * 0.0) as i32 }; } else { running = true; }
+                }
+            }
+            Text { text: "\{round(level * 100.0)}%"; padding: 4px; background: #eeeeee; }
+        }
     }
 }

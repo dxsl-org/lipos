@@ -1,0 +1,44 @@
+// FlexRow / FlexColumn: wrapping, justify, align and grow.
+component FlexExample {
+    Column {
+        padding: 12px;
+        gap: 10px;
+
+        FlexRow {
+            width: 300px;
+            gap: 6px;
+            wrap: wrap;
+            justify: center;
+            background: #f0f0f0;
+            for tag in ["rust", "ui", "retained", "signals", "lps", "flexbox", "wrap"] {
+                Text { text: tag; background: #cfe3ff; border_radius: 8px; }
+            }
+        }
+        FlexRow {
+            width: 300px;
+            justify: space_between;
+            background: #f0f0f0;
+            Text { text: "start"; }
+            Text { text: "middle"; }
+            Text { text: "end"; }
+        }
+        FlexRow {
+            width: 300px;
+            gap: 6px;
+            align_items: center;
+            Text { text: "fixed"; background: #ffd8a8; }
+            Text { text: "grows 1"; grow: 1; background: #b2f2bb; }
+            Text { text: "grows 2"; grow: 2; background: #a5d8ff; }
+        }
+        FlexColumn {
+            width: 300px;
+            height: 90px;
+            gap: 4px;
+            justify: end;
+            align_items: end;
+            background: #f0f0f0;
+            Text { text: "bottom-right"; background: #ffd8a8; }
+            Text { text: "align_self: start"; align_self: start; background: #a5d8ff; }
+        }
+    }
+}

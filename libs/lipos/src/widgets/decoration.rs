@@ -10,7 +10,7 @@ use crate::canvas::{Color, Paint, Radii};
 use crate::dirty::DirtyRegion;
 use crate::event::{Event, EventCx};
 use crate::layout::{Constraints, Rect, Size};
-use crate::node::{IntoNode, Node};
+use crate::node::{IntoNode, MeasureOrLayout, Node};
 use crate::render_ctx::RenderCtx;
 use crate::signal::SubscriptionHandle;
 use crate::value::Value;
@@ -137,6 +137,8 @@ impl Look {
 pub struct Decoration {
     child: Box<dyn Node>,
     look: Look,
+    /// Space between the box's edge and the child, on every side.
+    padding: f32,
     bounds_cache: Cell<Rect>,
 }
 
@@ -146,8 +148,16 @@ impl Decoration {
         Self {
             child: child.into_node(),
             look: Look::plain(),
+            padding: 0.0,
             bounds_cache: Cell::new(Rect::ZERO),
         }
+    }
+
+    /// Space between the box's edge and the child on every side, in pixels;
+    /// the box grows by it.
+    pub fn padding(mut self, padding: f32) -> Self {
+        self.padding = padding.max(0.0);
+        self
     }
 
     /// Fill behind the child: a [`Color`] or a [`Paint`] (gradient).
@@ -200,16 +210,38 @@ impl Decoration {
     }
 }
 
+impl Decoration {
+    /// The child sized (and with `place`, laid out) inside the padding.
+    fn arrange(
+        &mut self,
+        c: Constraints,
+        cx: &mut crate::layout::LayoutCx<'_>,
+        place: bool,
+    ) -> Size {
+        let p = self.padding;
+        if p == 0.0 {
+            return self.child.measure_or_layout(place, c, cx);
+        }
+        let inner = Constraints {
+            origin: crate::layout::Point::new(c.origin.x + p, c.origin.y + p),
+            min: Size::new((c.min.w - 2.0 * p).max(0.0), (c.min.h - 2.0 * p).max(0.0)),
+            max: Size::new((c.max.w - 2.0 * p).max(0.0), (c.max.h - 2.0 * p).max(0.0)),
+        };
+        let s = self.child.measure_or_layout(place, inner, cx);
+        c.constrain(Size::new(s.w + 2.0 * p, s.h + 2.0 * p))
+    }
+}
+
 impl Node for Decoration {
     fn layout(&mut self, constraints: Constraints, cx: &mut crate::layout::LayoutCx<'_>) -> Size {
-        let size = self.child.layout(constraints, cx);
+        let size = self.arrange(constraints, cx, true);
         self.bounds_cache
             .set(Rect::from_origin_size(constraints.origin, size));
         size
     }
 
     fn measure(&mut self, constraints: Constraints, cx: &mut crate::layout::LayoutCx<'_>) -> Size {
-        self.child.measure(constraints, cx)
+        self.arrange(constraints, cx, false)
     }
 
     fn bounds(&self) -> Rect {

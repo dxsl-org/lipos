@@ -18,6 +18,7 @@ use crate::signal::SubscriptionHandle;
 pub struct Animate {
     child: Box<dyn Node>,
     clocks: Vec<Rc<dyn Clock>>,
+    painted: Vec<Rc<core::cell::Cell<bool>>>,
 }
 
 impl Animate {
@@ -26,12 +27,14 @@ impl Animate {
         Self {
             child: child.into_node(),
             clocks: Vec::new(),
+            painted: Vec::new(),
         }
     }
 
     /// Run `animated` too.
     pub fn with<T: Lerp>(mut self, animated: &Animated<T>) -> Self {
         self.clocks.push(animated.clock());
+        self.painted.push(animated.painted());
         self
     }
 }
@@ -50,6 +53,9 @@ impl Node for Animate {
     }
 
     fn paint(&self, cx: &mut RenderCtx<'_>) {
+        for p in &self.painted {
+            p.set(true);
+        }
         self.child.paint(cx);
     }
 
@@ -87,6 +93,19 @@ mod tests {
     use crate::animation::{easing, Animated};
     use crate::prelude::*;
     use crate::testing::Harness;
+
+    #[test]
+    fn a_target_set_before_the_first_frame_is_shown_at_once() {
+        let on = Signal::new(false);
+        let level = Animated::new(on.map(|o| if *o { 1.0 } else { 0.0 }), 300, easing::linear);
+        on.set(true);
+        assert_eq!(*level.signal().get(), 1.0);
+        assert!(!level.animating());
+        let mut h = Harness::new(Animate::new(Space::new(10.0, 10.0)).with(&level), (20, 20));
+        h.frame();
+        on.set(false);
+        assert!(level.animating(), "after the first frame, changes animate");
+    }
 
     #[test]
     fn an_animated_color_moves_to_each_new_target_over_its_duration() {

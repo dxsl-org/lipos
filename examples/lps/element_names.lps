@@ -1,0 +1,19 @@
+// `Element as name` names an element; `name.member` reads or writes its value
+// (input.text, rows.selected, volume.value) without a property of your own.
+component ElementNames {
+    pub property <string> last;
+
+    Column {
+        padding: 16px;
+        gap: 8px;
+        Row {
+            gap: 8px;
+            TextEdit as input { placeholder: "Type here"; width: 160px; }
+            Button { text: "Save"; clicked => { last = input.text; input.text = ""; } }
+        }
+        Text { text: "typing: \{input.text} / saved: \{last}"; }
+        ListView as rows { items: ["red", "green", "blue"]; item_height: 22px; height: 70px; width: 160px; }
+        Text { text: rows.selected < 0 ? "no row" : "row \{rows.selected}"; }
+        Button { text: "Select first"; clicked => { rows.selected = 0; } }
+    }
+}

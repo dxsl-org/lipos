@@ -1,0 +1,22 @@
+// `if` / `else if` / `else` show one branch; the condition follows its properties.
+component Conditionals {
+    pub property <int> score: 50;
+
+    Column {
+        padding: 16px;
+        gap: 8px;
+        Slider { value: score / 100.0; width: 200px; changed(v) => { score = rust { (v * 100.0).round() as i32 }; } }
+        if score >= 80 {
+            Text { text: "Great: \{score}"; color: #1a8f3a; }
+        } else if score >= 40 {
+            Text { text: "Okay: \{score}"; color: #b07a00; }
+        } else {
+            Text { text: "Low: \{score}"; color: #c0392b; }
+        }
+        Row {
+            gap: 8px;
+            Button { text: "-30"; clicked => { score -= 30; } }
+            Button { text: "+30"; clicked => { score += 30; } }
+        }
+    }
+}

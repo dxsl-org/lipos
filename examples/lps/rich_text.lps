@@ -1,0 +1,15 @@
+// RichText spans built in Rust (src/features2.rs), with a link handler,
+// and Markdown text.
+component RichTextExample {
+    pub property <string> clicked_url;
+
+    Column {
+        padding: 12px;
+        gap: 8px;
+        width: 320px;
+
+        RichText { spans: intro_spans; link(url) => { clicked_url = url; } }
+        Markdown { text: "# Markdown\nSome **bold** and *italic* text, `code`, and a [link](https://example.com).\n\n- one\n- two"; link(url) => { clicked_url = url; } }
+        Text { text: "clicked: \{clicked_url}"; }
+    }
+}

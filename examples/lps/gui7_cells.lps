@@ -1,0 +1,71 @@
+// 7GUIs task 7, Cells: a spreadsheet of A-Z by 0-99. Click a cell, type in the
+// bar and press Enter: a number, text, or a formula such as =A1, =sum(A0:A9)
+// or =mul(B1, 2); the cells that read it follow. The sheet (parsing,
+// evaluation, propagation) is Rust: `Gui7Sheet` in src/gui7.rs.
+extern type Gui7Sheet;
+
+component Gui7Cells {
+    pub property <Gui7Sheet> sheet;
+    pub property <int> row;              // the selected cell
+    pub property <int> col;
+    property <string> formula;           // its content, edited in the bar
+    property <[int]> rows: rust { gui7_numbers(100) };
+    property <[int]> cols: rust { gui7_numbers(26) };
+
+    fn name(c: int, r: int) -> string { rust { gui7_cell_name(c, r) } }
+
+    Column {
+        padding: 8px;
+        gap: 6px;
+
+        Row {
+            gap: 6px;
+            align_items: center;
+            Text { text: name(col, row); width: 32px; font_weight: semibold; }
+            TextEdit as bar {
+                text @= formula;
+                width: fill;
+                font_family: "mono";
+                placeholder: "Click a cell, type, press Enter";
+                submitted(text) => { rust { sheet.get().set(col.value(), row.value(), &text); } }
+            }
+        }
+        Row {
+            gap: 0px;
+            Space { width: 32px; height: 1px; }
+            for c in cols {
+                Text { text: rust { gui7_column_name(&c) }; width: 46px; horizontal_alignment: center; }
+            }
+        }
+        ScrollArea {
+            Column {
+                for r in rows {
+                    Row {
+                        gap: 0px;
+                        Text { text: "\{r}"; width: 28px; padding: 2px; horizontal_alignment: right; font_size: 12px; }
+                        for c in cols {
+                            TouchArea {
+                                tapped => {
+                                    row = r;
+                                    col = c;
+                                    formula = rust { sheet.get().formula(c.value(), r.value()) };
+                                    bar.focus();
+                                }
+                                Text {
+                                    text: rust { sheet.get().value(c.value(), r.value()) };
+                                    width: 42px;
+                                    padding: 2px;
+                                    font_size: 12px;
+                                    overflow: elide;
+                                    background: row == r && col == c ? #cfe0ff : #ffffff;
+                                    border_width: 1px;
+                                    border_color: #d8d8d8;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

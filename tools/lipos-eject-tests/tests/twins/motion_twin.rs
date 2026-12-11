@@ -31,14 +31,31 @@ pub(crate) fn app() -> (impl IntoNode, (Signal<i32>, Signal<bool>, Signal<f32>))
         .background(background.signal().map(|c| Paint::from(*c)))
         .opacity(fade.signal());
     let pause = {
-        let running = running.clone();
-        move || running.set(!running.value())
+        let (running, ticks) = (running.clone(), ticks.clone());
+        move || {
+            if running.value() {
+                running.set(false);
+            } else if ticks.value() > 1000 {
+                ticks.set(0);
+            } else {
+                running.set(true);
+            }
+        }
     };
+    let caption = running.map(|r| String::from(if *r { "Pause" } else { "Resume" }));
+    let percent = level.map(|l| format!("{}%", lipos::math::round(*l * 100.0)));
     let root = lipos::column![
         Timer::new(&step).running(&running).on_triggered(tick),
         Timer::new(1000).repeat(false).on_triggered(raise),
         Animate::new(shown).with(&background).with(&fade),
-        Button::new("Pause").on_clicked(pause),
+        lipos::row![
+            Button::new(caption).on_clicked(pause),
+            Decoration::new(Text::new(percent))
+                .background(Color::rgb(238, 238, 238))
+                .padding(4.0),
+        ]
+        .gap(4.0)
+        .align_items(AlignItems::Center),
     ]
     .padding(8.0)
     .gap(6.0);

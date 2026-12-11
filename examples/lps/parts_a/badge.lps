@@ -1,0 +1,14 @@
+// Helper for imports.lps: a type and a component another file imports.
+enum Tone { Info, Warning }
+
+component ToneBadge {
+    pub property <string> label;
+    pub property <Tone> tone;
+
+    Card {
+        padding: 4px;
+        background: tone == Tone.Warning ? #ffd27a : #cfe3ff;
+        border: tone == Tone.Warning ? #d9a030 : #7aa7e0;
+        Text { text: label; }
+    }
+}

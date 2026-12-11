@@ -44,6 +44,13 @@ fn element(el: &Element, out: &mut Vec<String>) {
 
 fn scan(stmts: &[Stmt], out: &mut Vec<String>) {
     for s in stmts {
+        if let Stmt::If {
+            then, otherwise, ..
+        } = s
+        {
+            scan(then, out);
+            scan(otherwise, out);
+        }
         if let Stmt::Call(e) = s {
             if let ExprKind::MethodCall(obj, f, args) = &e.kind {
                 if f.text == "focus" && args.is_empty() && !out.contains(&obj.text) {

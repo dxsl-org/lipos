@@ -49,7 +49,17 @@ const HEIGHT: PropSpec = method("height", Slot::Length, "height");
 const COLOR: PropSpec = method("color", Slot::Fixed(Kind::Color), "color");
 const LINK: HandlerSpec = on("link", "on_link", &[Kind::Str], Args::Direct);
 
-const STACK: &[PropSpec] = &[PADDING, GAP, WIDTH, HEIGHT];
+const STACK: &[PropSpec] = &[
+    PADDING,
+    GAP,
+    WIDTH,
+    HEIGHT,
+    method(
+        "align_items",
+        Slot::Enum("AlignItems", ALIGN),
+        "align_items",
+    ),
+];
 
 const FONT_SIZE: PropSpec = method("font_size", Slot::Fixed(Kind::Float), "font_size");
 const WEIGHTS: &[(&str, &str)] = &[
@@ -145,7 +155,7 @@ pub(crate) const WIDGETS: &[Widget] = &[
         "ui::Text::new",
         &[
             arg("text", Slot::Value(Kind::Str), Some("\"\"")),
-            COLOR,
+            method("color", Slot::Value(Kind::Color), "color"),
             FONT_SIZE,
             FONT_WEIGHT,
             method("font_italic", Slot::Fixed(Kind::Bool), "font_italic"),
@@ -173,7 +183,7 @@ pub(crate) const WIDGETS: &[Widget] = &[
         "Button",
         "ui::Button::new",
         &[
-            arg("text", Slot::Fixed(Kind::Str), Some("\"\"")),
+            arg("text", Slot::Value(Kind::Str), Some("\"\"")),
             FONT_SIZE,
             FONT_WEIGHT,
         ],

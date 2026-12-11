@@ -63,3 +63,22 @@ fn a_state_sets_properties_that_have_their_own_binding() {
         "s",
     );
 }
+
+#[test]
+fn handler_ifs_take_bools_and_keep_return_last() {
+    assert_error(
+        "Button { clicked => { if x { x = 1.0; } } }",
+        "expected bool",
+        "x",
+    );
+    assert_error(
+        "KeyArea { key_pressed(e) => { if x > 1.0 { return true; } } Text { text: \"a\"; } }",
+        "outside any `if`",
+        "true",
+    );
+    assert_error(
+        "Text { text: \"\\{round(\"a\")}\"; }",
+        "expected float",
+        "\"a\"",
+    );
+}

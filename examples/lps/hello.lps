@@ -1,0 +1,9 @@
+// The smallest program: a component with a property, shown as text.
+component Hello {
+    pub property <string> name: "Lipos";
+
+    Column {
+        padding: 16px;
+        Text { text: "Hello, \{name}!"; font_size: 24px; font_weight: semibold; }
+    }
+}

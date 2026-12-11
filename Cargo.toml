@@ -10,4 +10,5 @@ members = [
     "tools/lipos-compiler",
     "tools/lipos-build",
     "tools/lipos-eject-tests",
+    "examples",
 ]

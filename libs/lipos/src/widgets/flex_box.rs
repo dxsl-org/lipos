@@ -528,6 +528,25 @@ mod tests {
         Constraints::new(Point::ZERO, Size::new(w, h))
     }
 
+    #[test]
+    fn a_set_width_is_the_line_children_align_in() {
+        // A column 200 wide in a 400 wide window: `End` puts a 50 wide
+        // child against the column's right edge, not the widest child's.
+        let mut fb = FlexBox::column()
+            .padding(0.0)
+            .width(Length::Fixed(200.0))
+            .align_items(AlignItems::End)
+            .child(FixedLeaf::new(50.0, 20.0))
+            .child(FixedLeaf::new(80.0, 20.0));
+        let size = fb.layout(
+            root(400.0, 100.0),
+            &mut crate::layout::LayoutCx::new(&mut crate::font_context::FontContext::default()),
+        );
+        assert_eq!(size.w, 200.0);
+        assert_eq!(fb.children[0].node.bounds().x, 150.0);
+        assert_eq!(fb.children[1].node.bounds().x, 120.0);
+    }
+
     // ── Row tests ─────────────────────────────────────────────────────────────
 
     #[test]

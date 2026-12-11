@@ -1,0 +1,27 @@
+// A list property is a model: `for t[i] in xs` follows push, remove and row edits.
+struct GroceryItem { name: string, qty: int }
+
+component Lists {
+    pub property <[GroceryItem]> items: [GroceryItem { name: "apples", qty: 2 }, GroceryItem { name: "pears", qty: 1 }];
+    property <string> draft: "plums";
+
+    Column {
+        padding: 16px;
+        gap: 6px;
+        Text { text: "\{items.length} items"; font_weight: semibold; }
+        for it[i] in items {
+            FlexRow {
+                gap: 8px;
+                align_items: center;
+                Text { text: "\{i + 1}. \{it.name} x\{it.qty}"; width: 120px; }
+                Button { text: "+"; clicked => { items[i].qty += 1; } }
+                Button { text: "x"; clicked => { items.remove(i); } }
+            }
+        }
+        Row {
+            gap: 8px;
+            TextEdit { text @= draft; width: 120px; }
+            Button { text: "Add"; clicked => { items.push(GroceryItem { name: draft, qty: 1 }); } }
+        }
+    }
+}

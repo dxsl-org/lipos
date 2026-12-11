@@ -1,0 +1,83 @@
+// 7GUIs task 5, CRUD: a list of people as a model, a surname prefix filter,
+// and Create / Update / Delete on the selected person. `gui7_matches`
+// (src/gui7.rs) keeps the filtered rows in step with `people` and `prefix`.
+struct Gui7Person { name: string, surname: string }
+// A row shown in the list: its person, and where it is in `people`.
+struct Gui7Match { index: int, person: Gui7Person }
+
+component Gui7Crud {
+    pub property <[Gui7Person]> people: [
+        Gui7Person { name: "Hans", surname: "Emil" },
+        Gui7Person { name: "Max", surname: "Mustermann" },
+        Gui7Person { name: "Roman", surname: "Tisch" },
+    ];
+    pub property <string> prefix;
+    pub property <string> name;
+    pub property <string> surname;
+    pub property <int> selected: -1;   // index in `people`, -1 for none
+    // The people whose surname starts with `prefix`; follows both.
+    property <[Gui7Match]> shown: rust { gui7_matches(&people, &prefix) };
+
+    fn deselect() { selected = -1; list.selected = -1; }
+
+    Column {
+        padding: 12px;
+        gap: 8px;
+
+        Row {
+            gap: 8px;
+            align_items: center;
+            Text { text: "Filter prefix:"; }
+            TextEdit { text @= prefix; width: 120px; edited(text) => { deselect(); } }
+        }
+        Row {
+            gap: 12px;
+            ListView as list {
+                width: 200px;
+                height: 120px;
+                border_width: 1px;
+                border_color: #c0c0c0;
+                selected(index) => {
+                    selected = shown[index].index;
+                    name = shown[index].person.name;
+                    surname = shown[index].person.surname;
+                }
+                for m in shown {
+                    Text { text: "\{m.person.surname}, \{m.person.name}"; padding: 3px; }
+                }
+            }
+            Column {
+                gap: 8px;
+                Row {
+                    gap: 8px;
+                    align_items: center;
+                    Text { text: "Name:"; width: 72px; }
+                    TextEdit { text @= name; width: 120px; }
+                }
+                Row {
+                    gap: 8px;
+                    align_items: center;
+                    Text { text: "Surname:"; width: 72px; }
+                    TextEdit { text @= surname; width: 120px; }
+                }
+            }
+        }
+        Row {
+            gap: 8px;
+            Button {
+                text: "Create";
+                clicked => { people.push(Gui7Person { name: name, surname: surname }); }
+            }
+            Button {
+                text: "Update";
+                enabled: selected >= 0;
+                clicked => { people[selected] = Gui7Person { name: name, surname: surname }; }
+            }
+            Button {
+                text: "Delete";
+                enabled: selected >= 0;
+                clicked => { people.remove(selected); deselect(); }
+            }
+        }
+    }
+}

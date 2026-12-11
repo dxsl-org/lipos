@@ -1,0 +1,28 @@
+// animate + states: a button toggles `on`; the panel's states pick new
+// values and `animate` moves to them instead of jumping.
+component AnimationExample {
+    pub property <bool> on;
+
+    Column {
+        padding: 12px;
+        gap: 8px;
+
+        Button { text: "Toggle"; clicked => { on = !on; } }
+        Text {
+            text: on ? "on" : "off";
+            width: 200px;
+            height: 48px;
+            horizontal_alignment: center;
+            vertical_alignment: center;
+            background: #cccccc;
+            opacity: 0.5;
+            border_radius: 4px;
+            states {
+                lit when on { background: #22aa66; opacity: 1.0; border_radius: 24px; }
+            }
+            animate background { duration: 300ms; easing: ease_out; }
+            animate opacity { duration: 300ms; }
+            animate border_radius { duration: 300ms; easing: ease_in_out; }
+        }
+    }
+}

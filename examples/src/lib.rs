@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Small `.lps` programs, one feature each (`lps/*.lps`), and demo apps. Each
+//! component here is built by `cargo build`, and its first frame is checked
+//! in `tests/`. Desktop runners are in `src/bin/`.
+//!
+//! The Rust functions the `.lps` files name live in the modules below.
+
+mod apps;
+mod features;
+mod features2;
+mod gui7;
+
+#[allow(unused_imports)]
+pub use apps::*;
+#[allow(unused_imports)]
+pub use features::*;
+#[allow(unused_imports)]
+pub use features2::*;
+#[allow(unused_imports)]
+pub use gui7::*;
+
+include!(concat!(env!("OUT_DIR"), "/lps.rs"));

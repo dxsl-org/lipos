@@ -27,6 +27,20 @@ impl Parser<'_> {
             span: 0..0,
         };
         while !self.eat_punct("}") {
+            if self.at_word("states") && self.peek_at(1).kind == Tok::Punct("[") {
+                return self.error(
+                    self.peek_at(1).span.clone(),
+                    "states are written `states { name when cond { p: v; } }`",
+                );
+            }
+            if self.peek().kind == Tok::Ident && self.peek_at(1).kind == Tok::Punct("-") {
+                if let Some(joined) = self.kebab_name() {
+                    return self.error(
+                        self.peek().span.clone(),
+                        format!("names use `_`, not `-`: write `{joined}`"),
+                    );
+                }
+            }
             if self.at_word("animate") && self.peek_at(1).kind == Tok::Ident {
                 el.animations.push(self.animation()?);
                 continue;
@@ -96,6 +110,9 @@ impl Parser<'_> {
         Ok(Handler { name, params, body })
     }
     pub(super) fn stmt(&mut self) -> PResult<Stmt> {
+        if self.at_word("if") {
+            return self.if_stmt();
+        }
         if self.peek().kind == Tok::Rust {
             let span = self.bump().span;
             self.eat_punct(";");
@@ -146,6 +163,15 @@ impl Parser<'_> {
             Tok::Punct("=") => AssignOp::Set,
             Tok::Punct("+=") => AssignOp::Add,
             Tok::Punct("-=") => AssignOp::Sub,
+            Tok::Punct(op @ ("+" | "-")) if self.peek_at(1).kind == Tok::Punct(op) => {
+                let what = target
+                    .path
+                    .iter()
+                    .map(|n| n.text.as_str())
+                    .collect::<Vec<_>>()
+                    .join(".");
+                return self.error(self.peek().span.clone(), format!("write `{what} {op}= 1;`"));
+            }
             _ => return self.unexpected("`=`, `+=` or `-=`"),
         };
         self.bump();
@@ -156,6 +182,12 @@ impl Parser<'_> {
     pub(super) fn if_node(&mut self) -> PResult<If> {
         let start = self.bump().span.start;
         let cond = self.header_expr()?;
+        if self.at_punct(":") {
+            return self.error(
+                self.peek().span.clone(),
+                "an `if` has a body: write `if cond { Element { .. } }`",
+            );
+        }
         let then = self.block()?;
         let otherwise = if self.at_word("else") {
             self.bump();
@@ -190,6 +222,12 @@ impl Parser<'_> {
         }
         self.bump();
         let iter = self.header_expr()?;
+        if self.at_punct(":") {
+            return self.error(
+                self.peek().span.clone(),
+                "a `for` has a body: write `for x in xs { Element { .. } }`",
+            );
+        }
         let body = self.block()?;
         let span = start..self.toks_end();
         Ok(For {

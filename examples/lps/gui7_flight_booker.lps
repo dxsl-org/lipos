@@ -1,0 +1,51 @@
+// 7GUIs task 3, Flight Booker: a one-way or return flight, two dates in
+// DD.MM.YYYY. A date that does not parse is framed in red; the return date is
+// disabled for one-way flights; Book is disabled while the booking is invalid.
+component Gui7FlightBooker {
+    pub property <string> kind: "one-way flight";
+    pub property <string> start: "27.03.2014";
+    pub property <string> back: "27.03.2014";
+    pub property <string> booked;
+
+    // Days since 1970 of a DD.MM.YYYY date, -1 if it is not a date (Rust: .lps cannot parse).
+    fn day(date: string) -> int { rust { gui7_day(date) } }
+    fn returns() -> bool { kind == "return flight" }
+    fn bookable() -> bool { day(start) >= 0 && (!returns() || day(back) >= day(start)) }
+
+    Column {
+        padding: 12px;
+        gap: 8px;
+        width: 240px;
+
+        Dropdown { selected @= kind; items: ["one-way flight", "return flight"]; width: fill; }
+        // The frame around a field turns red while its date is invalid (a
+        // border on the field itself would hide under its focus ring).
+        Row {
+            width: fill;
+            padding: 2px;
+            border_radius: 4px;
+            background: day(start) >= 0 ? #00000000 : #e03030;
+            TextEdit { text @= start; width: fill; }
+        }
+        Row {
+            width: fill;
+            padding: 2px;
+            border_radius: 4px;
+            background: day(back) >= 0 ? #00000000 : #e03030;
+            enabled: returns();
+            TextEdit { text @= back; width: fill; }
+        }
+        Button {
+            text: "Book";
+            enabled: bookable();
+            clicked => {
+                booked = returns()
+                    ? "You have booked a return flight on \{start}, back on \{back}."
+                    : "You have booked a one-way flight on \{start}.";
+            }
+        }
+        if booked != "" {
+            Text { text: booked; wrap: word_wrap; width: fill; }
+        }
+    }
+}

@@ -1,0 +1,22 @@
+// Drawing: a Rust paint function (in src/features2.rs) draws a gauge;
+// `redraw` repaints it when `level` changes.
+component DrawingExample {
+    pub property <float> level: 0.4;
+
+    Column {
+        padding: 12px;
+        gap: 8px;
+
+        Drawing {
+            paint: rust { gauge_painter(level.clone()) };
+            width: 240px;
+            height: 40px;
+            redraw: level;
+        }
+        Row {
+            gap: 6px;
+            Button { text: "-"; clicked => { level = max(level - 0.2, 0.0); } }
+            Button { text: "+"; clicked => { level = min(level + 0.2, 1.0); } }
+        }
+    }
+}

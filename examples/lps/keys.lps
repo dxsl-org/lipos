@@ -1,0 +1,28 @@
+// KeyArea: arrow keys move a marker; the handler returns true for the keys
+// it handled, so Tab, Enter and Escape keep their usual meaning.
+component Keys {
+    pub property <int> x: 2;
+    pub property <int> y: 1;
+
+    Column {
+        padding: 12px;
+        gap: 6px;
+
+        Text { text: "Click the box, then press the arrows"; }
+        KeyArea as board {
+            key_pressed(event) => {
+                if_left(event.key == "Left");
+                if_right(event.key == "Right");
+                if_up(event.key == "Up");
+                if_down(event.key == "Down");
+                return event.key == "Left" || event.key == "Right" || event.key == "Up" || event.key == "Down";
+            }
+            Text { text: "position: \{x}, \{y}"; width: 200px; height: 40px; background: #dde8ff; border_radius: 6px; horizontal_alignment: center; vertical_alignment: center; }
+        }
+    }
+
+    fn if_left(hit: bool) { x = hit ? max(x - 1, 0) : x; }
+    fn if_right(hit: bool) { x = hit ? min(x + 1, 4) : x; }
+    fn if_up(hit: bool) { y = hit ? max(y - 1, 0) : y; }
+    fn if_down(hit: bool) { y = hit ? min(y + 1, 4) : y; }
+}

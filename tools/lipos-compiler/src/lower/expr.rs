@@ -186,9 +186,12 @@ impl Lower<'_> {
             ExprKind::Ternary(c, a, b) => self.ternary(c, a, b, mode),
             ExprKind::List(items) => self.list(items, mode),
             ExprKind::Rust(span) => {
-                let mut l =
-                    Lowered::leaf(format!("{{ {} }}", self.src[span.clone()].trim()), Ty::Rust);
+                let text = self.src[span.clone()].trim();
+                let mut l = Lowered::leaf(format!("{{ {text} }}"), Ty::Rust);
                 l.rust = true;
+                if mode == Mode::Handler {
+                    self.rust_captures(text, &mut l.captures);
+                }
                 Some(l)
             }
         }
@@ -229,6 +232,8 @@ impl Lower<'_> {
             format!("`{name}` is a function; call it: `{name}(..)`")
         } else if self.hidden.iter().any(|h| h == name) {
             format!("`{name}` is declared inside a `for` body or an `if` branch and is only visible there")
+        } else if let Some(hex) = css_color(name) {
+            format!("colors are written `#rrggbb`: `{name}` is `{hex}`")
         } else {
             format!("unknown name `{name}`: not a property or variable")
         };
@@ -318,4 +323,21 @@ impl Lower<'_> {
         l.owned = true;
         Some(l)
     }
+}
+
+/// The hex form of a common CSS color name.
+fn css_color(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "black" => "#000000",
+        "white" => "#ffffff",
+        "red" => "#ff0000",
+        "green" => "#008000",
+        "blue" => "#0000ff",
+        "yellow" => "#ffff00",
+        "gray" | "grey" => "#808080",
+        "orange" => "#ffa500",
+        "purple" => "#800080",
+        "transparent" => "#00000000",
+        _ => return None,
+    })
 }

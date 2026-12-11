@@ -173,6 +173,12 @@ pub(crate) enum Stmt {
     Return(Expr),
     /// `rust { .. }`: the span of the Rust text.
     Rust(Span),
+    /// `if cond { stmts } else { stmts }` (`else if` nests).
+    If {
+        cond: Expr,
+        then: Vec<Stmt>,
+        otherwise: Vec<Stmt>,
+    },
 }
 
 /// What an assignment writes: a property (`count`, `self.count`) or a member

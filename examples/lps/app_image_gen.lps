@@ -1,0 +1,33 @@
+// Image generator: a block code drawn from the text, made on a worker
+// thread. `Image` shows the shared signal `generated_image()` (src/apps.rs),
+// which `start_image_gen` fills through `App::channel`.
+component AppImageGen {
+    pub property <string> text: "Lipos";
+    pub property <bool> busy;
+    callback changed(text: string);
+
+    Column {
+        padding: 16px;
+        gap: 12px;
+
+        Text { text: "Block code generator"; font_size: 20px; font_weight: semibold; }
+        TextEdit {
+            text @= text;
+            placeholder: "Type anything";
+            width: 232px;
+            edited(t) => { busy = true; changed(t); }
+        }
+        Card {
+            padding: 8px;
+            background: #ffffff;
+            border: #c8ccd4;
+            Image { source: generated_image; }
+        }
+        Text {
+            text: busy ? "generating…" : text;
+            color: #667085;
+            width: 232px;
+            overflow: elide;
+        }
+    }
+}

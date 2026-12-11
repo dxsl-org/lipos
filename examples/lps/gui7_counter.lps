@@ -1,0 +1,13 @@
+// 7GUIs task 1, Counter: a read-only field shows a count, and a button
+// increments it.
+component Gui7Counter {
+    pub property <int> count;
+
+    Row {
+        padding: 12px;
+        gap: 8px;
+
+        TextEdit { text: "\{count}"; read_only: true; width: 80px; }
+        Button { text: "Count"; clicked => { count += 1; } }
+    }
+}

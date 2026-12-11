@@ -25,7 +25,15 @@ impl Lower<'_> {
             }
             let Some(spec) = widget.handlers.iter().find(|s| s.name == name) else {
                 let known: Vec<&str> = widget.handlers.iter().map(|s| s.name).collect();
-                let hint = if known.is_empty() {
+                let renamed = match (widget.name, name) {
+                    ("TouchArea", "clicked") => Some("tapped"),
+                    ("TextEdit", "accepted") => Some("submitted"),
+                    ("Slider", "moved") => Some("changed"),
+                    _ => None,
+                };
+                let hint = if let Some(new) = renamed {
+                    format!("did you mean `{new}`?")
+                } else if known.is_empty() {
                     format!("{} has no handlers", widget.name)
                 } else {
                     format!("it has {}", known.join(", "))
@@ -126,6 +134,11 @@ impl Lower<'_> {
                 Stmt::Call(e) => self.call_stmt(e, captures),
                 Stmt::Rust(span) => Some(self.rust_stmt(span, captures)),
                 Stmt::Assign { target, op, value } => self.assign(target, *op, value, captures),
+                Stmt::If {
+                    cond,
+                    then,
+                    otherwise,
+                } => self.if_stmt(cond, then, otherwise, at, captures),
             };
             lines.extend(line);
         }
@@ -158,6 +171,13 @@ impl Lower<'_> {
 
     fn rust_stmt(&mut self, span: &Span, captures: &mut Vec<String>) -> String {
         let text = self.src[span.clone()].trim();
+        self.rust_captures(text, captures);
+        format!("{{ {text} }}")
+    }
+
+    /// Adds the properties, callbacks, functions, components and loop items
+    /// Rust text names to a closure's captures.
+    pub(super) fn rust_captures(&self, text: &str, captures: &mut Vec<String>) {
         for word in text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')) {
             let is_loop = self.local(word).is_some_and(|l| l.is_loop);
             let held = self.local(word).is_none()
@@ -169,7 +189,6 @@ impl Lower<'_> {
                 captures.push(word.to_string());
             }
         }
-        format!("{{ {text} }}")
     }
 }
 
@@ -241,4 +260,39 @@ fn returning_false(h: &Handler) -> Handler {
         span: h.name.span.clone(),
     }));
     h
+}
+
+impl Lower<'_> {
+    /// `if cond { .. } else { .. }` among a handler's statements.
+    fn if_stmt(
+        &mut self,
+        cond: &crate::syntax::ast::Expr,
+        then: &[Stmt],
+        otherwise: &[Stmt],
+        at: &Span,
+        captures: &mut Vec<String>,
+    ) -> Option<String> {
+        if let Some(Stmt::Return(v)) = then
+            .iter()
+            .chain(otherwise)
+            .find(|s| matches!(s, Stmt::Return(_)))
+        {
+            self.error(
+                v.span.clone(),
+                "`return` is the handler's last statement, outside any `if`: compute the \
+                 result in a conditional (`return c ? a : b;`)",
+            );
+            return None;
+        }
+        let l = self.expr(cond, Mode::Handler)?;
+        let c = self.coerce(&l, &Ty::Bool, &cond.span)?;
+        add_captures(captures, &l);
+        let then = self.body(then, None, at, captures);
+        let mut code = format!("if {c} {}", block(&then));
+        if !otherwise.is_empty() {
+            let other = self.body(otherwise, None, at, captures);
+            code = format!("{code} else {}", block(&other));
+        }
+        Some(code)
+    }
 }

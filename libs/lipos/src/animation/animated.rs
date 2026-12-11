@@ -48,6 +48,9 @@ pub(crate) struct State<T: Lerp> {
     /// The target; kept alive with its tracking.
     target: Value<T>,
     _follow: Cell<Option<SubscriptionHandle>>,
+    /// Set once the value is on screen; until then a new target is taken
+    /// at once, so a value set while building the app does not animate.
+    painted: Rc<Cell<bool>>,
 }
 
 impl<T: Lerp> Clock for State<T> {
@@ -95,7 +98,10 @@ pub struct Animated<T: Lerp> {
 }
 
 impl<T: Lerp> Animated<T> {
-    /// Follow `target`, starting at its current value.
+    /// Follow `target`, starting at its current value. Until an
+    /// [`Animate`](crate::widgets::Animate) holding it first paints, a new
+    /// target is shown at once: values set while building the app do not
+    /// animate.
     pub fn new(target: impl Into<Value<T>>, duration_ms: u32, easing: fn(f32) -> f32) -> Self {
         let target: Value<T> = target.into();
         let start = target.get().clone();
@@ -106,6 +112,7 @@ impl<T: Lerp> Animated<T> {
             easing,
             target,
             _follow: Cell::new(None),
+            painted: Rc::new(Cell::new(false)),
         });
         let weak = Rc::downgrade(&state);
         let handle = state.target.subscribe(move || {
@@ -113,6 +120,11 @@ impl<T: Lerp> Animated<T> {
                 return;
             };
             let to = s.target.get().clone();
+            if !s.painted.get() {
+                *s.run.borrow_mut() = None;
+                s.shown.set(to);
+                return;
+            }
             let from = s.shown.get().clone();
             *s.run.borrow_mut() = (from != to).then_some(Run {
                 from,
@@ -136,5 +148,10 @@ impl<T: Lerp> Animated<T> {
 
     pub(crate) fn clock(&self) -> Rc<dyn Clock> {
         self.state.clone()
+    }
+
+    /// The flag [`Animate`](crate::widgets::Animate) sets when it paints.
+    pub(crate) fn painted(&self) -> Rc<Cell<bool>> {
+        self.state.painted.clone()
     }
 }

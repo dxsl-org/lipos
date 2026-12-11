@@ -109,7 +109,7 @@ impl<'a> Lower<'a> {
             names::check_member_name(self, &f.name);
             if matches!(
                 f.name.text.as_str(),
-                "min" | "max" | "abs" | "clamp" | "linear_gradient"
+                "min" | "max" | "abs" | "clamp" | "round" | "floor" | "ceil" | "linear_gradient"
             ) {
                 self.error(
                     f.name.span.clone(),

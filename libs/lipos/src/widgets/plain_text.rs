@@ -96,7 +96,7 @@ impl Measure for TextMeasure {
 pub struct Text {
     pub(crate) text: Value<String>,
     /// Text colour; `None` uses the theme's `text_primary`.
-    pub(crate) color: Option<Color>,
+    pub(crate) color: Option<Value<Color>>,
     shape: Rc<Shape>,
     bounds: Rect,
     laid_out: Rc<Cell<(Size, Size)>>,
@@ -119,9 +119,10 @@ impl Text {
         self
     }
 
-    /// Text colour, replacing the theme's `text_primary`.
-    pub fn color(mut self, color: Color) -> Self {
-        self.color = Some(color);
+    /// Text colour (a constant or a signal to follow), replacing the theme's
+    /// `text_primary`.
+    pub fn color(mut self, color: impl Into<Value<Color>>) -> Self {
+        self.color = Some(color.into());
         self
     }
 
@@ -213,7 +214,10 @@ impl Node for Text {
 
     fn paint(&self, cx: &mut RenderCtx<'_>) {
         let b = self.bounds;
-        let color = self.color.unwrap_or_else(|| cx.theme.text_primary());
+        let color = self
+            .color
+            .as_ref()
+            .map_or_else(|| cx.theme.text_primary(), |c| *c.get());
         let layout = cx
             .font
             .fonts()
@@ -252,10 +256,15 @@ impl Node for Text {
             shape: self.shape.clone(),
             laid_out: self.laid_out.clone(),
         });
-        let h = self.text.subscribe(move || {
+        let mut handles = alloc::vec::Vec::new();
+        if let Some(color) = &self.color {
+            let region = region.clone();
+            handles.push(color.subscribe(move || region.borrow_mut().mark(rect)));
+        }
+        handles.push(self.text.subscribe(move || {
             region.borrow_mut().mark_measure(rect, probe.clone());
-        });
-        alloc::vec![h]
+        }));
+        handles
     }
 }
 

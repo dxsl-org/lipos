@@ -149,6 +149,11 @@ pub(crate) fn declare(file: &File, types: &mut Types) -> Vec<(crate::syntax::ast
 
 /// The message for a type name that is not known here.
 pub(crate) fn unknown_type(name: &str) -> String {
+    if name == "image" {
+        return "images are Rust values: show one with `Image { source: f; }`, `f` returning \
+                `Signal<Option<Bitmap>>`"
+            .into();
+    }
     if name.starts_with("[[") {
         return format!("`{name}` is a list of lists; a list holds one row type, not lists");
     }

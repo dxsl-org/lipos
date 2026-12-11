@@ -5,7 +5,7 @@
 mod __lps_Motion {
     use super::*;
     use ::lipos::__lps::{
-        easing, format, ui, vec, AlignContent, AlignItems, Animated, Box, Callback, Color, FlexItem,
+        easing, format, math, ui, vec, AlignContent, AlignItems, Animated, Box, Callback, Color, FlexItem,
         FlexWrap, FocusHandle, FontWeight, HorizontalAlignment, IntoNode, Justify, KeyEvent, Length, ModelRc,
         Node, Paint, Rc, Signal, String, TextOverflow, TextSpan, TextWrap, ToString, TreeSlot, Vec,
         VerticalAlignment,
@@ -48,13 +48,32 @@ mod __lps_Motion {
                         .background(__lps_anim_0.signal().map(|c| Paint::from(*c)))
                         .opacity(__lps_anim_1.signal())).with(&__lps_anim_0).with(&__lps_anim_1)
                 },
-                ui::Button::new("Pause").on_clicked({
-                    let running = running.clone();
-                    move || {
-                        let value = !running.value();
-                        running.set(value);
-                    }
-                }),
+                ui::row![
+                    ui::Button::new(
+                        running.map(|running| if *running { String::from("Pause") } else { String::from("Resume") }),
+                    )
+                    .on_clicked({
+                        let running = running.clone();
+                        let ticks = ticks.clone();
+                        let level = level.clone();
+                        move || if running.value() {
+                            running.set(false);
+                        } else {
+                            if ticks.value() > 1000 {
+                                ticks.set({ (*level.get() * 0.0) as i32 });
+                            } else {
+                                running.set(true);
+                            }
+                        }
+                    }),
+                    ui::Decoration::new(
+                        ui::Text::new(level.map(|level| format!("{}%", math::round(*level * 100.0)))),
+                    )
+                    .background(Paint::from(Color::rgb(238, 238, 238)))
+                    .padding(4.0),
+                ]
+                .gap(4.0)
+                .align_items(AlignItems::Center),
             ]
             .padding(8.0)
             .gap(6.0);
