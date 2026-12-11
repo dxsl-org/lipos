@@ -1,5 +1,5 @@
 // Box properties every element takes: background (color or gradient),
-// border_radius, border_width/border_color, opacity and clip.
+// border_radius, border_width/border_color, drop shadows, opacity and clip.
 component Boxes {
     pub property <float> fade: 1.0;
 
@@ -8,7 +8,7 @@ component Boxes {
         gap: 8px;
 
         Text { text: "solid background"; background: #ffe9a8; }
-        Text { text: "rounded with a border"; background: #e8f0ff; border_radius: 8px; border_width: 2px; border_color: #3366cc; }
+        Text { text: "rounded with a border"; background: #e8f0ff; border_radius: 8px; border_width: 2px; border_color: #3366cc; drop_shadow_color: #3366cc60; drop_shadow_blur: 6px; drop_shadow_offset_y: 2px; }
         Text { text: "vertical gradient"; color: #ffffff; background: linear_gradient(180, #3a7bd5, #00d2ff); border_radius: 4px; }
         Row {
             gap: 8px;

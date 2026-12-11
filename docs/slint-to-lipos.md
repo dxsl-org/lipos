@@ -54,6 +54,7 @@ Written from Slint's public documentation; no Slint source is used.
 | children placed with `x`/`y` over each other | `Stack { a Align { horizontal: end; vertical: start; b } }` | |
 | `Rectangle { background: …; border-radius: …; }` | any element with `background`, `border_radius`, `border_width`, `border_color` | An empty box: `Space { width: ..; height: ..; background: ..; }`. |
 | `opacity`, `clip` | `opacity`, `clip` | On every element. |
+| `drop-shadow-color`, `drop-shadow-blur`, `drop-shadow-offset-x`, `drop-shadow-offset-y` | `drop_shadow_color`, `drop_shadow_blur`, `drop_shadow_offset_x`, `drop_shadow_offset_y` | On every element; blur and offsets at most 32px. |
 | `Text { font-size: 12px; }` | `Text { font_size: 12px; }` | Property names use `_`. |
 | `font-weight: 700;` | `font_weight: bold;` | `normal`, `semibold`, `bold`. |
 | `padding-left: 8px;` | — | One `padding` for every side; add a `Space` for one side. |
@@ -125,6 +126,6 @@ Written from Slint's public documentation; no Slint source is used.
 
 ## Not supported (0.3)
 
-Hover on elements other than `TouchArea`, per-side padding, absolute `x`/`y` positions, sizes that follow properties, Accessibility, translations, radial gradients, drop shadows on arbitrary elements, globals, `transitions`,
+Hover on elements other than `TouchArea`, per-side padding, absolute `x`/`y` positions, sizes that follow properties, Accessibility, translations, radial gradients, globals, `transitions`,
 two-way bindings between arbitrary properties (only a property and a widget's own value), and a GPU
 renderer (the CPU renderer is used everywhere).

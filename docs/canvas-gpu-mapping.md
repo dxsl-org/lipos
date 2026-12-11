@@ -23,7 +23,8 @@ design review, not an implementation.
 | `stroke_round_rect(rect, radii, width, paint)` | The same quad and distance; the shader keeps `-width < d ≤ 0` (a band along the inside), so a stroke never grows the box. |
 | `draw_line(a, b, color)` | A quad one pixel wide along the segment (or a line primitive). |
 | `draw_text_run(origin, run, color, fonts)` | One instanced quad per glyph from a glyph atlas texture keyed by `(FontId, glyph, px)`. Missing atlas entries are rasterized from `fonts` (outline data; `Fonts` is shared, read-only from the canvas's point of view) and uploaded once; the color is instance data, coverage is the atlas alpha. Positions come from the run (`x`, `y`, `ascent`), so shaping happens once, outside the backend. |
-| `draw_bitmap(dest, bitmap)` | A textured quad. Textures are keyed by `Bitmap::id()`: a bitmap is uploaded the first time it is drawn and evicted when no frame used it for a while. Sampling is nearest, as on the CPU. |
+| `draw_bitmap(dest, bitmap)` | A textured quad. Textures are keyed by `Bitmap::id()`: a bitmap is uploaded the first time it is drawn and evicted when no frame used it for a while. Sampling is filtered as on the CPU: bilinear when enlarged, averaged when shrunk (a mip level or several taps), exact at 1:1. |
+| `draw_shadow(rect, radii, shadow)` | One instanced quad grown by blur and offset; the fragment shader evaluates the distance to the moved rounded box and the CPU's fade `(1 − d/blur)²`, and discards inside the unmoved box when blurred. |
 | `push_clip(rect, radii)` / `pop_clip()` | Square clips: a scissor rectangle (intersected with the parent's). Rounded clips: the stencil buffer (draw the rounded box into the stencil with the clip depth as reference, test equal while drawing, decrement on pop), or, with no stencil, the clip box and radii passed to every shader that discards outside it. |
 | `clip_rect()` | The backend's own clip stack, kept on the CPU side. |
 | `push_opacity(alpha)` / `pop_opacity()` | An offscreen render target the size of the current clip (from a pool); drawing goes there until the pop, which composites it with `alpha` as one textured quad. Same result as the CPU's snapshot-and-blend for src-over painting. `alpha ≥ 1` pushes nothing. |
@@ -38,6 +39,7 @@ design review, not an implementation.
 
 ## Differences to expect
 
-- The CPU raster puts shape edges on whole pixels without anti-aliasing; a GPU
-  backend may anti-alias edges. Frame tests compare CPU frames only.
+- The CPU canvas keeps straight edges on whole pixels and anti-aliases rounded
+  corners and slanted lines with coverage `clamp(0.5 − d)`; a GPU backend
+  computes the same coverage in the shader. Frame tests compare CPU frames only.
 - Radii are `f32` in the contract; the CPU rounds them to whole pixels.

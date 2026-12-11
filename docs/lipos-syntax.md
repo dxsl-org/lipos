@@ -110,6 +110,7 @@ Text {
     background: #ffeeaa; border_radius: 6px;
     border_width: 1px; border_color: #cc9900;
     opacity: 0.9; clip: true; enabled: true; focusable: true; padding: 4px;
+    drop_shadow_color: #00000040; drop_shadow_blur: 6px; drop_shadow_offset_y: 2px;
 }
 ```
 Mistake: `Rectangle { }` — any element takes these; an empty box is `Space { width: ..; height: ..; background: ..; }`.

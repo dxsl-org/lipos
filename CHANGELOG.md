@@ -55,6 +55,8 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
   `animate p { }`.
 - Built-in functions: `min`, `max`, `abs`, `clamp`, `round`, `floor`, `ceil`,
   `linear_gradient`.
+- Drop shadows on every element: `drop_shadow_color`, `drop_shadow_blur`,
+  `drop_shadow_offset_x`, `drop_shadow_offset_y` (Slint's `drop-shadow-*`).
 - Diagnostics recognise spellings from other UI languages (Slint among them) and
   name the `.lipos` form.
 
@@ -63,7 +65,11 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
 - One API for both ways of writing a UI: the `.lipos` element `Button` is the
   type `Button`, its handler `clicked` is `on_clicked`.
 - `Canvas` drawing with rounded rectangles, gradients (`Paint`), bitmaps, text
-  runs, clips and opacity groups; `docs/canvas-gpu-mapping.md` maps it to a GPU.
+  runs, drop shadows (`BoxShadow`), clips and opacity groups; `docs/canvas-gpu-mapping.md`
+  maps it to a GPU. The CPU canvas anti-aliases rounded corners, rounded clips and slanted
+  lines (straight edges stay on whole pixels) and filters scaled bitmaps (interpolated when
+  enlarged, averaged when shrunk, exact at their own size). `lipos-raster` keeps its
+  pixel-grid primitives and adds `*_smooth` ones.
 - `Animated` values and the `Animate` node, `Timer`, `App::channel` (`std`),
   `App::next_deadline` so a runner can sleep.
 - Logical pixels: every length is logical; `App::set_scale` draws them at a
