@@ -2,6 +2,7 @@
 //! TextEdit — single-line text input with cursor and keyboard editing.
 
 extern crate alloc;
+use crate::canvas::{Paint, Radii};
 use alloc::{boxed::Box, rc::Rc, string::String, vec::Vec};
 use core::cell::{Cell, RefCell};
 
@@ -174,18 +175,27 @@ impl Node for TextEdit {
         } else {
             (cx.theme.input_bg(), cx.theme.border())
         };
-        cx.canvas.fill_round_rect(b, CONTROL_RADIUS, bg);
-        cx.canvas.stroke_round_rect(b, CONTROL_RADIUS, border);
+        cx.canvas
+            .fill_round_rect(b, Radii::all(CONTROL_RADIUS as f32), &Paint::from(bg));
+        cx.canvas.stroke_round_rect(
+            b,
+            Radii::all(CONTROL_RADIUS as f32),
+            1.0,
+            &Paint::from(border),
+        );
 
         let ty = b.y + (b.h - cx.line_height()) * 0.5;
 
         // Clip text content to the inner area
-        cx.canvas.clip_push(Rect {
-            x: b.x + 1.0,
-            y: b.y + 1.0,
-            w: b.w - 2.0,
-            h: b.h - 2.0,
-        });
+        cx.canvas.push_clip(
+            Rect {
+                x: b.x + 1.0,
+                y: b.y + 1.0,
+                w: b.w - 2.0,
+                h: b.h - 2.0,
+            },
+            Radii::ZERO,
+        );
 
         let text = self.text.get();
         if text.is_empty() && !self.focused.get() {
@@ -212,7 +222,7 @@ impl Node for TextEdit {
             }
         }
 
-        cx.canvas.clip_pop();
+        cx.canvas.pop_clip();
     }
 
     fn is_focusable(&self) -> bool {

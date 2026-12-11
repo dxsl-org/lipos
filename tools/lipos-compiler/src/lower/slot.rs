@@ -11,11 +11,12 @@ use crate::syntax::ast::{Binding, Expr, ExprKind};
 impl Kind {
     pub fn ty(self) -> Ty {
         match self {
-            Kind::Int | Kind::Count => Ty::Int,
+            Kind::Int => Ty::Int,
             Kind::Float => Ty::Float,
             Kind::Str => Ty::Str,
             Kind::Bool => Ty::Bool,
             Kind::Color => Ty::Color,
+            Kind::Brush => Ty::Brush,
             Kind::StrList => Ty::List(Box::new(Ty::Str)),
         }
     }
@@ -150,11 +151,7 @@ impl Lower<'_> {
             }
         }
         let l = self.expr(e, Mode::Fixed)?;
-        let code = self.coerce(&l, &kind.ty(), &e.span)?;
-        Some(match kind {
-            Kind::Count if !l.int_literal => format!("({code} as u32)"),
-            _ => code,
-        })
+        self.coerce(&l, &kind.ty(), &e.span)
     }
 
     /// A value that follows the properties it reads: the shared signal for a

@@ -2,6 +2,7 @@
 //! Button v2 — clickable widget with a `Box<dyn Fn()>` callback.
 
 extern crate alloc;
+use crate::canvas::{Paint, Radii};
 use alloc::{boxed::Box, string::String};
 
 use crate::event::{Event, EventCx, MouseButton};
@@ -68,9 +69,14 @@ impl Node for Button {
             cx.theme.button_normal()
         };
         let b = self.bounds;
-        cx.canvas.fill_round_rect(b, CONTROL_RADIUS, bg);
         cx.canvas
-            .stroke_round_rect(b, CONTROL_RADIUS, cx.theme.border());
+            .fill_round_rect(b, Radii::all(CONTROL_RADIUS as f32), &Paint::from(bg));
+        cx.canvas.stroke_round_rect(
+            b,
+            Radii::all(CONTROL_RADIUS as f32),
+            1.0,
+            &Paint::from(cx.theme.border()),
+        );
 
         let x = b.x + (b.w - cx.measure(&self.label)) * 0.5;
         let y = b.y + (b.h - cx.line_height()) * 0.5;

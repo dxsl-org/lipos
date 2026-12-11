@@ -224,8 +224,8 @@ pub(crate) const WIDGETS: &[Widget] = &[
         "ui::Card::new",
         &[
             PADDING,
-            method("background", Slot::Fixed(Kind::Color), "background"),
-            method("border", Slot::Fixed(Kind::Color), "border"),
+            method("background", Slot::Value(Kind::Brush), "background"),
+            method("border", Slot::Value(Kind::Color), "border"),
         ],
         &[],
         Children::One,
@@ -251,9 +251,9 @@ pub(crate) const WIDGETS: &[Widget] = &[
         "Image",
         "ui::Image::new",
         &[
-            arg("pixels", Slot::RustValue, None),
-            arg("width", Slot::Fixed(Kind::Count), Some("0")),
-            arg("height", Slot::Fixed(Kind::Count), Some("0")),
+            arg("source", Slot::RustValue, None),
+            method("width", Slot::Fixed(Kind::Float), "width"),
+            method("height", Slot::Fixed(Kind::Float), "height"),
         ],
         &[],
         Children::None,

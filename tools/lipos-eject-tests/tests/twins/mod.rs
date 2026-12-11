@@ -6,6 +6,7 @@
 mod components_twin;
 mod project_twin;
 mod todo_twin;
+mod visuals_twin;
 mod widgets_twin;
 
 use lipos::prelude::widget::*;

@@ -100,6 +100,7 @@ How the parser tells the forms apart:
   | `string` | `String` | `""` |
   | `bool` | `bool` | `false` |
   | `color` | `Color` | transparent |
+  | `brush` | `Paint` (a color or a gradient) | transparent |
 
 - **Default values.** A default is computed once and cannot read properties.
 - **The root.** A component's nodes form its root. Several nodes are stacked in a `Column`.
@@ -209,7 +210,7 @@ Expression types are int, float, string, bool, color, list, the declared struct,
 
 **Lists.** `[a, b]` is a list literal whose items share one type. It feeds `for`, list-valued widget properties and the defaults of list properties (§3.8).
 
-**Functions.** `min(a, b)`, `max(a, b)`, `abs(x)` and `clamp(x, lo, hi)` take numbers. The component's pure functions take their declared parameters (an int is accepted for a float). Callbacks are called in handlers only (§3.3).
+**Functions.** `min(a, b)`, `max(a, b)`, `abs(x)` and `clamp(x, lo, hi)` take numbers; `linear_gradient(angle, c1, c2, …)` makes a brush (§6.2). The component's pure functions take their declared parameters (an int is accepted for a float). Callbacks are called in handlers only (§3.3).
 
 **Names.**
 - `x` is a loop variable or handler parameter if one is in scope, else a property. `self.x` is always the property. `name.member` is a member of a named element (§3.1).
@@ -268,13 +269,17 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 | `TextEdit` | `text` (bound string), `placeholder` (value string), `width` | `submitted(text)` |
 | `ListView` | `items` (value list of strings, or a Rust value), `item_height` (fixed), `item_heights`, `selected` (fixed int, `-1` for none), `width`, `height` | `selected(index)` |
 | `Dropdown` | `selected` (`@=` a string property, or a starting value), `items` (fixed list of strings, or a Rust value), `width` | — |
-| `ScrollArea`, `Card`, `TouchArea` | one child; `Card`: `padding`, `background`, `border` | `TouchArea`: `tapped`, `dragged(dx, dy)` |
+| `ScrollArea`, `Card`, `TouchArea` | one child; `Card`: `padding`, `background` (value brush), `border` (value color) | `TouchArea`: `tapped`, `dragged(dx, dy)` |
 | `Divider` | `color` | — |
 | `Space` | `width`, `height` (fixed) | — |
-| `Image` | `pixels` (Rust value: `Signal<Option<Arc<[u8]>>>`), `width`, `height` (fixed int) | — |
+| `Image` | `source` (Rust value: `Signal<Option<Bitmap>>`), `width`, `height` (fixed; default: the bitmap's size, else scaled) | — |
 | `Drawing` | `paint` (function, required), `width`, `height`, `redraw` (a property or a list of properties), `event` (function) | — |
 | `RichText` | `spans` (Rust value, required), `line_spacing`, `color` | `link(url)` |
 | `Markdown` | `text` (value string), `font_scale` | `link(url)` |
+
+**Box properties.** Every element, widgets and components alike, also takes `background` (value brush), `border_radius`, `border_width` (value lengths), `border_color` (value color), `opacity` (value float, 0 to 1) and `clip` (value bool). An element using any of them is wrapped in `Decoration::new(element)` with those methods; the box is the element's own size. The background is drawn behind the element, the border along the inside of its edge over it, `clip` clips the element to the rounded box, and `opacity` applies to all of it as one group. A property the widget or component defines itself (`Card.background`) is the widget's.
+
+**Brushes.** A brush is a color or `linear_gradient(angle, c1, c2, …)`: colors evenly spaced along a line at `angle` degrees (0 runs from the bottom up, 90 from left to right, as in CSS). A color is accepted wherever a brush is expected.
 
 **Flex children.** A child of `FlexRow` or `FlexColumn` also takes `grow`, `shrink`, `min_size`, `max_size` (fixed floats) and `align_self` (start, end, center, stretch).
 

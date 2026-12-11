@@ -119,6 +119,7 @@ impl Lower<'_> {
         match (&l.ty, want) {
             (a, b) if a == b => Some(l.code.clone()),
             (Ty::Rust, _) | (_, Ty::Rust) => Some(l.code.clone()),
+            (Ty::Color, Ty::Brush) => Some(format!("Paint::from({})", l.code)),
             (Ty::Int, Ty::Float) if l.int_literal => Some(format!("{}.0", l.code)),
             (Ty::Int, Ty::Float) => Some(format!("({} as f32)", l.operand())),
             (Ty::List(a), Ty::List(b)) if **a == Ty::Int && **b == Ty::Float => {

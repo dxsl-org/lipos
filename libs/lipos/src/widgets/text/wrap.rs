@@ -52,15 +52,14 @@ pub(crate) fn wrap(
     base_px: f32,
     font: &mut FontContext,
 ) -> Wrapped {
-    let atlas = &font.font;
     let base_px = font_px(base_px, font.size_px());
     let mut words = Vec::new();
     let (mut x, mut y, mut widest) = (0.0f32, 0.0f32, 0.0f32);
-    let mut row_h = atlas.line_height(base_px);
+    let mut row_h = font.line_height_at(base_px);
     for (index, span) in spans.iter().enumerate() {
         let size_px = font_px(span.size_px.unwrap_or(base_px), base_px);
-        let line_h = atlas.line_height(size_px);
-        let space_w = atlas.measure(" ", size_px);
+        let line_h = font.line_height_at(size_px);
+        let space_w = font.measure_at(" ", size_px);
         let bytes = span.text.as_bytes();
         let mut i = 0;
         while i < bytes.len() {
@@ -78,7 +77,7 @@ pub(crate) fn wrap(
                     while i < bytes.len() && !matches!(bytes[i], b' ' | b'\n') {
                         i += 1;
                     }
-                    let w = atlas.measure(&span.text[start..i], size_px);
+                    let w = font.measure_at(&span.text[start..i], size_px);
                     if x > 0.0 && x + w > max_w {
                         (x, y, row_h) = (0.0, y + row_h + line_spacing, line_h);
                     }

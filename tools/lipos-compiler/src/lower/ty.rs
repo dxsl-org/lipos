@@ -11,6 +11,8 @@ pub(crate) enum Ty {
     Str,
     Bool,
     Color,
+    /// A color or a gradient (`Paint`).
+    Brush,
     List(Box<Ty>),
     /// The value of a `rust { .. }` block: checked by rustc, not here.
     Rust,
@@ -35,6 +37,7 @@ impl Ty {
             "string" => Ty::Str,
             "bool" => Ty::Bool,
             "color" => Ty::Color,
+            "brush" => Ty::Brush,
             _ => return None,
         })
     }
@@ -47,6 +50,7 @@ impl Ty {
             Ty::Str => "String".into(),
             Ty::Bool => "bool".into(),
             Ty::Color => "Color".into(),
+            Ty::Brush => "Paint".into(),
             Ty::List(item) => format!("Vec<{}>", item.rust()),
             Ty::Rust => "_".into(),
             Ty::Unit => "()".into(),
@@ -63,7 +67,8 @@ impl Ty {
             Ty::Str => "String::new()",
             Ty::Bool => "false",
             Ty::Color => "Color::TRANSPARENT",
-            Ty::List(_)
+            Ty::Brush
+            | Ty::List(_)
             | Ty::Rust
             | Ty::Unit
             | Ty::Struct(_)
@@ -99,6 +104,7 @@ impl fmt::Display for Ty {
             Ty::Str => f.write_str("string"),
             Ty::Bool => f.write_str("bool"),
             Ty::Color => f.write_str("color"),
+            Ty::Brush => f.write_str("brush"),
             Ty::List(item) => write!(f, "a list of {item}"),
             Ty::Rust => f.write_str("a `rust` value"),
             Ty::Unit => f.write_str("nothing"),

@@ -128,7 +128,7 @@ pub(crate) fn build() -> (impl IntoNode, State) {
         .gap(2.0)
         .into_node(),
         ScrollArea::new(Text::new("scrolled")).into_node(),
-        TouchArea::new(Image::new(pixels(), 16, 8))
+        TouchArea::new(Image::new(pixels()).width(16.0).height(8.0))
             .on_tapped(touch_tap)
             .on_dragged(drag)
             .into_node(),

@@ -6,7 +6,8 @@ mod __lps_Widgets {
     use super::*;
     use ::lipos::__lps::{
         format, ui, vec, AlignContent, AlignItems, Box, Callback, Color, FlexItem, FlexWrap,
-        IntoNode, Justify, Length, ModelRc, Node, Rc, Signal, String, TextSpan, ToString, TreeSlot, Vec,
+        IntoNode, Justify, Length, ModelRc, Node, Paint, Rc, Signal, String, TextSpan, ToString,
+        TreeSlot, Vec,
     };
     const _: () = ::lipos::__lps::ABI_V1;
 
@@ -108,14 +109,14 @@ mod __lps_Widgets {
                 children.push(ui::row![
                     ui::Card::new(ui::Text::new("card"))
                         .padding(6.0)
-                        .background(Color::rgb(255, 255, 255))
+                        .background(Paint::from(Color::rgb(255, 255, 255)))
                         .border(Color::rgb(204, 204, 204)),
                     ui::Divider::horizontal().color(Color::rgb(136, 136, 136)),
                     ui::Space::new(4.0, 4.0),
                 ]
                 .gap(2.0).into_node());
                 children.push(ui::ScrollArea::new(ui::Text::new("scrolled")).into_node());
-                children.push(ui::TouchArea::new(ui::Image::new(pixels(), 16, 8))
+                children.push(ui::TouchArea::new(ui::Image::new(pixels()).width(16.0).height(8.0))
                     .on_tapped({
                         let taps = taps.clone();
                         move || taps.update(|n| *n += 1)
@@ -208,7 +209,8 @@ mod __lps_Badge {
     use super::*;
     use ::lipos::__lps::{
         format, ui, vec, AlignContent, AlignItems, Box, Callback, Color, FlexItem, FlexWrap,
-        IntoNode, Justify, Length, ModelRc, Node, Rc, Signal, String, TextSpan, ToString, TreeSlot, Vec,
+        IntoNode, Justify, Length, ModelRc, Node, Paint, Rc, Signal, String, TextSpan, ToString,
+        TreeSlot, Vec,
     };
     const _: () = ::lipos::__lps::ABI_V1;
 

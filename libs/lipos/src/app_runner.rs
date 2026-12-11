@@ -23,6 +23,7 @@
 mod app_focus;
 
 extern crate alloc;
+use crate::canvas::{Paint, Radii};
 use alloc::{boxed::Box, collections::VecDeque, rc::Rc, vec::Vec};
 use core::cell::RefCell;
 
@@ -447,7 +448,7 @@ impl App {
             let surface =
                 crate::layout::Rect::new(0.0, 0.0, canvas.width() as f32, canvas.height() as f32);
             let repaint = damage.unwrap_or(surface);
-            canvas.clip_push(repaint);
+            canvas.push_clip(repaint, Radii::ZERO);
             canvas.fill_rect(repaint, theme.bg().with_alpha(255));
             let mut cx = RenderCtx {
                 canvas,
@@ -476,9 +477,10 @@ impl App {
 
             // Post-paint focus ring — drawn on top of all widget content.
             if let Some(b) = focus_bounds {
-                cx.canvas.draw_rect_border(b, cx.theme.accent(), 2.0);
+                cx.canvas
+                    .stroke_round_rect(b, Radii::ZERO, 2.0, &Paint::from(cx.theme.accent()));
             }
-            cx.canvas.clip_pop();
+            cx.canvas.pop_clip();
         });
         true
     }

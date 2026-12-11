@@ -207,6 +207,7 @@ impl Lower<'_> {
         mode: Mode,
     ) -> Option<Lowered> {
         let arity = match name.text.as_str() {
+            "linear_gradient" => return self.linear_gradient(e, args, mode),
             "min" | "max" => 2,
             "abs" => 1,
             "clamp" => 3,

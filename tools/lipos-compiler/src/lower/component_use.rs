@@ -64,10 +64,12 @@ impl Lower<'_> {
                 .find(|(n, _)| n == prop)
                 .map(|(_, t)| t.clone())
             else {
-                self.error(
-                    b.name.span.clone(),
-                    format!("component `{name}` has no `pub property` `{prop}`"),
-                );
+                if !super::brush::is_decoration(prop, &[]) {
+                    self.error(
+                        b.name.span.clone(),
+                        format!("component `{name}` has no `pub property` `{prop}`"),
+                    );
+                }
                 continue;
             };
             let target = format!("{handle}.{prop}");

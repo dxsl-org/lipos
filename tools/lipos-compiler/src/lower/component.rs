@@ -105,7 +105,10 @@ impl<'a> Lower<'a> {
         }
         for f in &comp.functions {
             names::check_member_name(self, &f.name);
-            if matches!(f.name.text.as_str(), "min" | "max" | "abs" | "clamp") {
+            if matches!(
+                f.name.text.as_str(),
+                "min" | "max" | "abs" | "clamp" | "linear_gradient"
+            ) {
                 self.error(
                     f.name.span.clone(),
                     format!(

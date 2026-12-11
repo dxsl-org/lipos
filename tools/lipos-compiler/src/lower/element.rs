@@ -125,8 +125,15 @@ impl Lower<'_> {
     fn element(&mut self, el: &Element, in_flex: bool) -> Item {
         let name = el.name.text.as_str();
         let Some(widget) = widgets::find(name) else {
+            let code = self.component_use(el);
+            let own: Vec<String> = self
+                .ifaces
+                .get(name)
+                .map(|i| i.props.iter().map(|(n, _)| n.clone()).collect())
+                .unwrap_or_default();
+            let own: Vec<&str> = own.iter().map(String::as_str).collect();
             return Item {
-                code: self.component_use(el),
+                code: self.decorate(el, &own, code),
                 flex: Vec::new(),
             };
         };
@@ -223,8 +230,9 @@ impl Lower<'_> {
                 widget.builder.to_string()
             }
         };
+        let code = chain(base, &calls);
         Item {
-            code: chain(base, &calls),
+            code: self.decorate(el, &super::brush::own_props(widget), code),
             flex,
         }
     }

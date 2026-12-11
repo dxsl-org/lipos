@@ -6,6 +6,7 @@
 //! work as for any other widget.
 
 extern crate alloc;
+use crate::canvas::Radii;
 use alloc::{boxed::Box, vec::Vec};
 
 use crate::dirty::DirtyRegion;
@@ -89,9 +90,9 @@ impl Node for Drawing {
 
     fn paint(&self, cx: &mut RenderCtx<'_>) {
         // Containers cull by bounds, so the drawing must stay inside them.
-        cx.canvas.clip_push(self.bounds);
+        cx.canvas.push_clip(self.bounds, Radii::ZERO);
         (self.paint)(cx, self.bounds);
-        cx.canvas.clip_pop();
+        cx.canvas.pop_clip();
     }
 
     fn event(&mut self, event: &Event, cx: &EventCx<'_>) -> bool {

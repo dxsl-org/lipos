@@ -85,7 +85,7 @@ component Widgets {
         TouchArea {
             tapped => { taps += 1; }
             dragged(dx, dy) => { level = dx + dy; }
-            Image { pixels: pixels; width: 16; height: 8; }
+            Image { source: pixels; width: 16; height: 8; }
         }
         FlexRow {
             gap: 4px;

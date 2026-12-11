@@ -12,10 +12,10 @@ pub(crate) enum Kind {
     Str,
     Bool,
     Color,
+    /// A color or a gradient (`Paint`).
+    Brush,
     /// A list of strings (`Vec<String>`).
     StrList,
-    /// A pixel count (`u32`) given as an int.
-    Count,
 }
 
 /// How a property's value reaches the builder.

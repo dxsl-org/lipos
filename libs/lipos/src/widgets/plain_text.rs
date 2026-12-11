@@ -2,6 +2,7 @@
 //! `Text`: one line of text from a constant, a `Signal<String>` or a `Computed`.
 
 use crate::canvas::Color;
+use crate::canvas::Radii;
 use crate::dirty::{DirtyRegion, Measure};
 use crate::event::{Event, EventCx};
 use crate::font_context::FontContext;
@@ -89,9 +90,9 @@ impl Node for Text {
         let color = self.color.unwrap_or_else(|| cx.theme.text_primary());
         // Text wider than the laid-out bounds stays inside them: a repaint of
         // just these bounds must be able to erase everything this drew.
-        cx.canvas.clip_push(self.bounds);
+        cx.canvas.push_clip(self.bounds, Radii::ZERO);
         cx.draw_text(pos, &self.text.get(), color);
-        cx.canvas.clip_pop();
+        cx.canvas.pop_clip();
     }
 
     fn event(&mut self, _event: &Event, _cx: &EventCx<'_>) -> bool {

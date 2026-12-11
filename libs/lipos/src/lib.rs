@@ -40,6 +40,7 @@ pub mod signal;
 pub mod surface;
 mod target;
 pub mod testing;
+pub mod text;
 pub mod theme;
 mod tree;
 mod value;
@@ -48,7 +49,9 @@ pub mod widgets;
 /// Drawing: the canvas trait widgets paint through, the renderers that drive
 /// a frame, and the pixel targets they draw into.
 pub mod render {
-    pub use crate::canvas::{Canvas, Color, Font, FramebufferCanvas};
+    pub use crate::canvas::{
+        Bitmap, Canvas, Color, FramebufferCanvas, GradientStop, LinearGradient, Paint, Radii,
+    };
     pub use crate::font_context::FontContext;
     pub use crate::renderer::{Renderer, SharedTarget, TargetRenderer};
     pub use crate::target::{BufferTarget, PixelFormat, PixelRect, PixelTarget};
@@ -89,7 +92,7 @@ pub mod __lps {
     }
     pub use crate::layout::Length;
     pub use crate::model::ModelRc;
-    pub use crate::render::Color;
+    pub use crate::render::{Color, Paint};
     pub use crate::widgets::{AlignContent, AlignItems, FlexItem, FlexWrap, Justify, TextSpan};
     pub use crate::{Callback, IntoNode, Node, Signal, TreeSlot};
     pub use alloc::{boxed::Box, format, rc::Rc, string::String, string::ToString, vec, vec::Vec};

@@ -17,6 +17,7 @@
 //! When the signal is absent the fixed-height code path is unchanged.
 
 extern crate alloc;
+use crate::canvas::Radii;
 use alloc::{boxed::Box, vec::Vec};
 use core::cell::Cell;
 
@@ -224,7 +225,7 @@ impl Node for ListView {
         // Background
         cx.canvas.fill_rect(b, cx.theme.bg());
 
-        cx.canvas.clip_push(b);
+        cx.canvas.push_clip(b, Radii::ZERO);
 
         {
             let items = self.items.get();
@@ -319,7 +320,7 @@ impl Node for ListView {
             }
         }
 
-        cx.canvas.clip_pop();
+        cx.canvas.pop_clip();
 
         // Draw scrollbar when content overflows.  Use total content height from
         // whichever mode is active.
@@ -800,7 +801,7 @@ impl crate::node::Node for VirtualListView {
         // Background fill.
         cx.canvas.fill_rect(b, cx.theme.bg());
 
-        cx.canvas.clip_push(b);
+        cx.canvas.push_clip(b, Radii::ZERO);
 
         let sel = *self.selected.get();
         for slot in &self.slots {
@@ -820,7 +821,7 @@ impl crate::node::Node for VirtualListView {
             widget.paint(cx);
         }
 
-        cx.canvas.clip_pop();
+        cx.canvas.pop_clip();
 
         // Scrollbar — drawn outside clip so it appears on top of content.
         let total_h = self.total_content_height();

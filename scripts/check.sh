@@ -19,8 +19,12 @@ step cargo "+$STABLE" clippy --locked "${CORE[@]}" --target "$BARE" -- -D warnin
 step cargo "+$STABLE" test --locked --workspace --target "$HOST"
 RUSTDOCFLAGS="-D warnings" step cargo "+$STABLE" doc --locked --workspace --no-deps --target "$HOST"
 # Packages every publishable crate and builds each from the tarballs alone, as
-# crates.io would (lipos-eject-tests is publish = false and skipped).
-step cargo "+$STABLE" publish --locked --dry-run --workspace --allow-dirty
+# crates.io would (lipos-eject-tests is publish = false and skipped). Cargo
+# treats a packaged crate of an unchanged version as immutable, so a reused
+# target dir or unpacked copy of the temporary registry (the `-<hash>` entries
+# under `registry/`) would build against an earlier run's copy: start fresh.
+rm -rf target/publish-check "${CARGO_HOME:-$HOME/.cargo}"/registry/{cache,src,index}/-[0-9a-f]*
+CARGO_TARGET_DIR=target/publish-check step cargo "+$STABLE" publish --locked --dry-run --workspace --allow-dirty
 step cargo "+$MSRV" test --locked --workspace --target "$HOST"
 step cargo "+$MSRV" build --locked "${CORE[@]}" --target "$BARE"
 echo "Lipos: OK ($STABLE and $MSRV)"

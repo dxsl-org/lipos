@@ -6,6 +6,7 @@ extern crate alloc;
 use alloc::{string::String, vec::Vec};
 use core::ops::Deref;
 
+use crate::canvas::{Bitmap, Color, Paint};
 use crate::signal::{Computed, Link, Signal};
 use crate::widgets::text::TextSpan;
 use alloc::rc::Rc;
@@ -86,6 +87,11 @@ constant_from! {
     bool => bool,
     Vec<String> => Vec<String>,
     Vec<TextSpan> => Vec<TextSpan>,
+    Paint => Paint,
+    Color => Paint,
+    Color => Color,
+    Bitmap => Option<Bitmap>,
+    Option<Bitmap> => Option<Bitmap>,
 }
 
 #[cfg(test)]

@@ -27,6 +27,7 @@ const IMPORTED: &[&str] = &[
     "Justify",
     "Length",
     "ModelRc",
+    "Paint",
     "Node",
     "Rc",
     "Signal",

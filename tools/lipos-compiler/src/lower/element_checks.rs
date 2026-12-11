@@ -23,6 +23,7 @@ impl Lower<'_> {
                 continue;
             }
             let known = widget.props.iter().any(|p| p.name == name)
+                || super::brush::is_decoration(name, &super::brush::own_props(widget))
                 || (in_flex && FLEX_CHILD.iter().any(|p| p.name == name));
             if known {
                 continue;

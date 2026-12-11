@@ -10,7 +10,7 @@ pub use crate::event::{Event, KeyCode, Modifiers, MouseButton};
 pub use crate::layout::Length;
 pub use crate::model::{Model, ModelEvent, ModelNotify, ModelRc, VecModel};
 pub use crate::node::IntoNode;
-pub use crate::render::Color;
+pub use crate::render::{Bitmap, Color, Paint};
 pub use crate::signal::{Computed, Signal};
 pub use crate::theme::{
     DarkTheme, KioskTheme, LightTheme, PaperTheme, RobotTheme, SystemPalette, Theme, DARK_THEME,
@@ -27,6 +27,7 @@ pub mod widget {
     pub use crate::layout::{Axis, Constraints, LayoutCx, Padding, Point, Rect, Size};
     pub use crate::node::RenderCtx;
     pub use crate::node::{event_children, paint_children, DirtyRegion, EventCx, Measure, Node};
-    pub use crate::render::{Canvas, Font, FramebufferCanvas};
+    pub use crate::render::{Canvas, FramebufferCanvas, Radii};
     pub use crate::signal::SubscriptionHandle;
+    pub use crate::text::{FontId, Fonts, TextRun};
 }

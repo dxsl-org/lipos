@@ -1,0 +1,43 @@
+# Canvas v2 on a GPU
+
+`lipos::render::Canvas` is the contract every renderer implements. The CPU
+renderer (`FramebufferCanvas`) is the default and the `no_std` path; this note
+shows that a GPU backend (a future `lipos-wgpu` crate, desktop, `std`) can
+implement every call on the GPU, with no call falling back to the CPU. It is a
+design review, not an implementation.
+
+## Frame model
+
+- A backend renders the whole frame each time (`Renderer::render(damage, …)`
+  may ignore `damage`), or scissors to the damage rectangle when it keeps the
+  previous frame.
+- Draw calls are recorded into one vertex/instance stream per frame and flushed
+  in order; state changes (clip, opacity) split the stream into batches.
+
+## Per call
+
+| Call | GPU mapping |
+|---|---|
+| `fill_rect(rect, color)` | One instanced quad, solid color. |
+| `fill_round_rect(rect, radii, paint)` | One instanced quad; the fragment shader evaluates a rounded-box signed distance per corner (four radii as instance data) and discards outside it. `Paint::Solid` is an instance color; `Paint::Linear` passes the angle and up to N stops (instance data or a small stop texture) and the shader computes `t` exactly as the CPU does (line through the center, length `|w·sin a| + |h·cos a|`). |
+| `stroke_round_rect(rect, radii, width, paint)` | The same quad and distance; the shader keeps `-width < d ≤ 0` (a band along the inside), so a stroke never grows the box. |
+| `draw_line(a, b, color)` | A quad one pixel wide along the segment (or a line primitive). |
+| `draw_text_run(origin, run, color, fonts)` | One instanced quad per glyph from a glyph atlas texture keyed by `(FontId, glyph, px)`. Missing atlas entries are rasterized from `fonts` (outline data; `Fonts` is shared, read-only from the canvas's point of view) and uploaded once; the color is instance data, coverage is the atlas alpha. Positions come from the run (`x`, `y`, `ascent`), so shaping happens once, outside the backend. |
+| `draw_bitmap(dest, bitmap)` | A textured quad. Textures are keyed by `Bitmap::id()`: a bitmap is uploaded the first time it is drawn and evicted when no frame used it for a while. Sampling is nearest, as on the CPU. |
+| `push_clip(rect, radii)` / `pop_clip()` | Square clips: a scissor rectangle (intersected with the parent's). Rounded clips: the stencil buffer (draw the rounded box into the stencil with the clip depth as reference, test equal while drawing, decrement on pop), or, with no stencil, the clip box and radii passed to every shader that discards outside it. |
+| `clip_rect()` | The backend's own clip stack, kept on the CPU side. |
+| `push_opacity(alpha)` / `pop_opacity()` | An offscreen render target the size of the current clip (from a pool); drawing goes there until the pop, which composites it with `alpha` as one textured quad. Same result as the CPU's snapshot-and-blend for src-over painting. `alpha ≥ 1` pushes nothing. |
+| `width()` / `height()` | The surface size. |
+
+## What stays on the CPU
+
+- Layout, shaping (`Fonts::shape`), signals and the widget tree: these produce
+  the calls above and are backend-independent.
+- Glyph rasterization for the atlas (or an SDF/MSDF atlas generated from the
+  same outlines).
+
+## Differences to expect
+
+- The CPU raster puts shape edges on whole pixels without anti-aliasing; a GPU
+  backend may anti-alias edges. Frame tests compare CPU frames only.
+- Radii are `f32` in the contract; the CPU rounds them to whole pixels.

@@ -37,9 +37,12 @@ mod todo {
     include!("../../lipos-compiler/tests/snapshots/todo.rs");
 }
 
+mod visuals {
+    include!("../../lipos-compiler/tests/snapshots/visuals.rs");
+}
+
 mod widgets {
     use lipos::prelude::widget::*;
-    use std::sync::Arc;
 
     // The Rust functions `widgets.lps` names.
     pub(crate) fn draw(_: &mut RenderCtx<'_>, _: Rect) {}
@@ -58,8 +61,16 @@ mod widgets {
     pub(crate) fn heights() -> Signal<Vec<f32>> {
         Signal::new(vec![20.0, 30.0, 20.0])
     }
-    pub(crate) fn pixels() -> Signal<Option<Arc<[u8]>>> {
-        Signal::new(None)
+    pub(crate) fn pixels() -> Signal<Option<Bitmap>> {
+        // 4 × 2 checks, scaled to 16 × 8.
+        let bytes = (0..8).flat_map(|i| {
+            if i % 3 == 0 {
+                [40, 80, 200, 255]
+            } else {
+                [220, 220, 220, 255]
+            }
+        });
+        Signal::new(Bitmap::from_bgra(4, 2, bytes.collect()))
     }
 
     include!("../../lipos-compiler/tests/snapshots/widgets.rs");

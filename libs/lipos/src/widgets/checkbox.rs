@@ -2,6 +2,7 @@
 //! Checkbox — toggleable boolean widget with optional text label.
 
 extern crate alloc;
+use crate::canvas::{Paint, Radii};
 use alloc::{boxed::Box, string::String, vec::Vec};
 use core::cell::Cell;
 
@@ -85,10 +86,17 @@ impl Node for Checkbox {
             h: BOX_SIZE,
         };
 
-        cx.canvas
-            .fill_round_rect(box_rect, CONTROL_RADIUS, cx.theme.input_bg());
-        cx.canvas
-            .stroke_round_rect(box_rect, CONTROL_RADIUS, cx.theme.border());
+        cx.canvas.fill_round_rect(
+            box_rect,
+            Radii::all(CONTROL_RADIUS as f32),
+            &Paint::from(cx.theme.input_bg()),
+        );
+        cx.canvas.stroke_round_rect(
+            box_rect,
+            Radii::all(CONTROL_RADIUS as f32),
+            1.0,
+            &Paint::from(cx.theme.border()),
+        );
 
         // Checkmark: two-segment ✓ path when checked
         if *self.checked.get() {

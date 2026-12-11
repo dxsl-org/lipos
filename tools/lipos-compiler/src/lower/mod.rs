@@ -9,6 +9,7 @@
 //! `::lipos::__lps` items and checks `ABI_V1`.
 
 mod assign;
+mod brush;
 mod calls;
 mod component;
 mod component_use;
@@ -45,7 +46,8 @@ use types::Types;
 /// What the generated modules import; every generated name comes from here.
 const IMPORTS: &str = "use super::*;\nuse ::lipos::__lps::{\n    \
     format, ui, vec, AlignContent, AlignItems, Box, Callback, Color, FlexItem, FlexWrap,\n    \
-    IntoNode, Justify, Length, ModelRc, Node, Rc, Signal, String, TextSpan, ToString, TreeSlot, Vec,\n};\n\
+    IntoNode, Justify, Length, ModelRc, Node, Paint, Rc, Signal, String, TextSpan, ToString,\n    \
+    TreeSlot, Vec,\n};\n\
     const _: () = ::lipos::__lps::ABI_V1;\n";
 
 /// Lint allowances for generated code: it is complete, not tidy.
