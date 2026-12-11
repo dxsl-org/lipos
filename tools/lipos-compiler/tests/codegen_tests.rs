@@ -138,3 +138,35 @@ fn fixtures_match_their_snapshots() {
         );
     }
 }
+
+/// The two-file project of `tests/fixtures/project`, compiled together; the
+/// snapshots are compiled and run in lipos-eject-tests.
+#[test]
+fn a_project_compiles_with_its_imports() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let root = dir.join("fixtures/project");
+    let out = lipos_compiler::compile_files(&root, &[root.join("app.lps")])
+        .unwrap_or_else(|d| panic!("{d:#?}"));
+    let names: Vec<&str> = out.iter().map(|c| c.relative.as_str()).collect();
+    assert_eq!(
+        names,
+        ["app.lps", "rows.lps"],
+        "the imported file is compiled too"
+    );
+    for c in &out {
+        let snap = dir.join(format!(
+            "snapshots/project_{}",
+            c.relative.replace(".lps", ".rs")
+        ));
+        if std::env::var_os("UPDATE_SNAPSHOTS").is_some() {
+            std::fs::write(&snap, &c.rust).unwrap();
+        }
+        let expected = std::fs::read_to_string(&snap).unwrap_or_default();
+        assert!(
+            c.rust == expected,
+            "{} output changed; rerun with UPDATE_SNAPSHOTS=1:\n{}",
+            c.relative,
+            c.rust
+        );
+    }
+}

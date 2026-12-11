@@ -27,9 +27,11 @@
 
 mod diagnostic;
 mod lower;
+mod project;
 mod syntax;
 
 pub use diagnostic::Diagnostic;
+pub use project::{compile_files, Compiled};
 
 /// How to compile.
 #[derive(Debug, Clone, Default)]
@@ -69,6 +71,17 @@ pub fn compile(src: &str, options: &Options) -> Result<Output, Vec<Diagnostic>> 
         diags
     };
     let file = syntax::parse(src).map_err(|d| named(vec![d]))?;
-    let rust = lower::generate(src, &file).map_err(named)?;
+    if let Some(import) = file.imports.first() {
+        let d = Diagnostic::new(
+            src,
+            import.path_span.clone(),
+            "`import` needs the file this source is in: compile .lps files with lipos-build \
+             (or `compile_files`)",
+        );
+        return Err(named(vec![d]));
+    }
+    let rust = lower::generate(src, &file, lower::Imported::default())
+        .0
+        .map_err(named)?;
     Ok(Output { rust })
 }

@@ -3,7 +3,7 @@
 //! collide with what it imports.
 
 use super::{widgets, Lower};
-use crate::syntax::ast::{Component, Name, Property};
+use crate::syntax::ast::{Component, Name, Property, TypeDecl, TypeKind};
 
 const RUST_KEYWORDS: &[&str] = &[
     "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern",
@@ -79,6 +79,35 @@ pub(super) fn check_component(lower: &mut Lower, comp: &Component, earlier: &[Co
                 name.text
             ),
         );
+    } else if lower.types.visible.contains(&name.text) {
+        lower.error(
+            name.span.clone(),
+            format!("`{}` is a type; give the component another name", name.text),
+        );
+    }
+}
+
+/// A struct, enum or extern type name and its variants.
+pub(super) fn check_type(lower: &mut Lower, t: &TypeDecl) {
+    check_rust_name(lower, &t.name);
+    if widgets::find(&t.name.text).is_some() || IMPORTED.contains(&t.name.text.as_str()) {
+        lower.error(
+            t.name.span.clone(),
+            format!(
+                "`{}` is a widget or a name the generated code uses; give the type another name",
+                t.name.text
+            ),
+        );
+    }
+    if let TypeKind::Enum(variants) = &t.kind {
+        for v in variants {
+            check_rust_name(lower, v);
+        }
+    }
+    if let TypeKind::Struct(fields) = &t.kind {
+        for f in fields {
+            check_rust_name(lower, &f.name);
+        }
     }
 }
 

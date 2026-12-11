@@ -36,6 +36,7 @@ pub(crate) fn hidden_names(body: &[Node]) -> Vec<String> {
                         walk(o, true, out);
                     }
                 }
+                Node::Slot(_) => {}
             }
         }
     }

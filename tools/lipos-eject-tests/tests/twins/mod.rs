@@ -4,12 +4,13 @@
 //! draw the same pixels and hold the same state after each step.
 
 mod components_twin;
+mod project_twin;
 mod widgets_twin;
 
 use lipos::prelude::widget::*;
 use lipos::testing::Harness;
 
-use super::{components, counter, widgets};
+use super::{components, counter, project, widgets};
 
 /// One input step, delivered to both trees.
 enum Step {
@@ -18,13 +19,17 @@ enum Step {
     Press(KeyCode),
 }
 
-/// Clicks down two columns of the window, then types into whatever took focus.
+/// Clicks a grid over the window, row by row, then types into whatever took
+/// focus.
 fn sweep(width: f32, height: f32) -> Vec<Step> {
     let mut steps = Vec::new();
     let mut y = 4.0;
     while y < height {
-        steps.push(Step::Click(20.0, y));
-        steps.push(Step::Click(width / 2.0, y));
+        let mut x = 20.0;
+        while x < width {
+            steps.push(Step::Click(x, y));
+            x += 50.0;
+        }
         y += 9.0;
     }
     steps.push(Step::Type("ok"));
@@ -165,4 +170,26 @@ fn a_search_reports_through_its_callback() {
         ui.frame() == expected.frame(),
         "both show `1 searches, last: found`"
     );
+}
+
+#[test]
+fn a_two_file_project_matches_its_rust_twin() {
+    let ejected = project::App::new();
+    let e = (ejected.chosen.clone(), ejected.at.clone());
+    let (twin, t) = project_twin::app();
+    let state = |(chosen, at): &(Signal<project::Contact>, Signal<project::Point>)| {
+        (chosen.value(), at.value().x)
+    };
+    assert_twins(
+        (320, 480),
+        (ejected.into_node(), || state(&e)),
+        (twin.into_node(), || state(&t)),
+        &sweep(320.0, 480.0),
+    );
+    // The sweep picked Ann, then marked her away.
+    let expected = project::Contact {
+        name: String::from("Ann"),
+        status: project::Status::Away,
+    };
+    assert_eq!(t.0.value(), expected);
 }

@@ -14,7 +14,34 @@ pub(crate) struct Name {
 
 #[derive(Debug)]
 pub(crate) struct File {
+    pub imports: Vec<Import>,
     pub components: Vec<Component>,
+    pub types: Vec<TypeDecl>,
+}
+
+/// `import { A, B } from "path.lps";`
+#[derive(Debug)]
+pub(crate) struct Import {
+    pub names: Vec<Name>,
+    /// The path as written, and the span of its string literal.
+    pub path: String,
+    pub path_span: Span,
+}
+
+/// `[extern] struct`, `[extern] enum` or `extern type`.
+#[derive(Debug)]
+pub(crate) struct TypeDecl {
+    pub name: Name,
+    /// Defined in Rust; the compiler emits nothing for it.
+    pub external: bool,
+    pub kind: TypeKind,
+}
+
+#[derive(Debug)]
+pub(crate) enum TypeKind {
+    Struct(Vec<Param>),
+    Enum(Vec<Name>),
+    Opaque,
 }
 
 #[derive(Debug)]
@@ -70,6 +97,8 @@ pub(crate) enum Node {
     Element(Element),
     If(If),
     For(For),
+    /// `slot;`: where a component places its user's children.
+    Slot(Span),
 }
 
 impl Node {
@@ -78,6 +107,7 @@ impl Node {
             Node::Element(e) => e.span.clone(),
             Node::If(i) => i.span.clone(),
             Node::For(f) => f.span.clone(),
+            Node::Slot(span) => span.clone(),
         }
     }
 }
@@ -129,8 +159,8 @@ pub(crate) enum Stmt {
 /// of a named element (`input.text`).
 #[derive(Debug)]
 pub(crate) struct Target {
-    pub object: Option<Name>,
-    pub name: Name,
+    /// `count`, `input.text`, `me.pos.x`: a name, then members or fields.
+    pub path: Vec<Name>,
     pub span: Span,
 }
 
@@ -186,6 +216,10 @@ pub(crate) enum ExprKind {
     Member(Name, Name),
     /// `name.f(args)`: a function of a named component element.
     MethodCall(Name, Name, Vec<Expr>),
+    /// `value.field`, after a first `name.member`.
+    Field(Box<Expr>, Name),
+    /// `Type { field: value, .. }`
+    StructLit(Name, Vec<(Name, Expr)>),
     Unary(UnaryOp, Box<Expr>),
     Binary(Box<Expr>, BinOp, Box<Expr>),
     Ternary(Box<Expr>, Box<Expr>, Box<Expr>),

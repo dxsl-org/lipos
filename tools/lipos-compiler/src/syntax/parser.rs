@@ -11,14 +11,11 @@ pub(crate) type PResult<T> = Result<T, Diagnostic>;
 /// Words with no meaning yet; using one is an error, so giving them one later
 /// breaks nothing.
 const RESERVED: &[&str] = &[
-    "import",
     "export",
     "animate",
     "states",
     "transitions",
     "global",
-    "struct",
-    "enum",
     "let",
     "match",
     "while",
@@ -27,22 +24,48 @@ const RESERVED: &[&str] = &[
 
 pub(crate) fn parse(src: &str) -> PResult<File> {
     let mut p = Parser::new(src, lex(src, 0..src.len())?);
-    let mut components = Vec::new();
+    let mut file = File {
+        imports: Vec::new(),
+        components: Vec::new(),
+        types: Vec::new(),
+    };
     while !p.at_eof() {
-        components.push(p.component()?);
+        if p.at_word("import") {
+            if !file.components.is_empty() || !file.types.is_empty() {
+                return p.error(p.peek().span.clone(), "imports come first in a file");
+            }
+            file.imports.push(p.import()?);
+        } else if p.at_word("export") {
+            return p.error(
+                p.peek().span.clone(),
+                "everything at file level can be imported; drop `export`",
+            );
+        } else if p.at_word("struct") || p.at_word("enum") || p.at_word("extern") {
+            file.types.push(p.type_decl()?);
+        } else {
+            file.components.push(p.component()?);
+        }
     }
-    Ok(File { components })
+    Ok(file)
 }
 
 pub(crate) struct Parser<'a> {
     pub src: &'a str,
     toks: Vec<Token>,
     pos: usize,
+    /// Inside an `if` condition or `for` list, where `Name {` opens the body,
+    /// not a struct value.
+    pub no_struct: bool,
 }
 
 impl<'a> Parser<'a> {
     pub fn new(src: &'a str, toks: Vec<Token>) -> Self {
-        Self { src, toks, pos: 0 }
+        Self {
+            src,
+            toks,
+            pos: 0,
+            no_struct: false,
+        }
     }
 
     pub fn peek(&self) -> &Token {
@@ -234,6 +257,15 @@ impl<'a> Parser<'a> {
         }
         if self.at_word("for") {
             return Ok(Node::For(self.for_node()?));
+        }
+        if self.at_word("slot") && self.peek_at(1).kind == Tok::Punct(";") {
+            let span = self.bump().span;
+            self.bump();
+            return Ok(Node::Slot(span));
+        }
+        if self.at_punct("@") && self.peek_word_at(1) == Some("children") {
+            let span = self.peek().span.start..self.peek_at(1).span.end;
+            return self.error(span, "mark where children go with `slot;`");
         }
         if self.peek().kind == Tok::Ident {
             let named =

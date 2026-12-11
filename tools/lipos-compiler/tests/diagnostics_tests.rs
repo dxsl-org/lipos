@@ -71,7 +71,7 @@ fn malformed_expressions_are_syntax_errors() {
 #[test]
 fn reserved_and_removed_syntax_is_rejected_by_name() {
     let one = |src: &str| errors(src).remove(0).message;
-    assert!(one("import \"x.lps\";").contains("expected `component`"));
+    assert!(one("export component T { Text { } }").contains("drop `export`"));
     assert!(one("component T { states x { } }").contains("`states` is a reserved word"));
     assert!(one("component T { animate x { } }").contains("`animate` is a reserved word"));
     assert!(one("component T { in-out property <int> n; }")
@@ -104,7 +104,7 @@ fn widgets_properties_and_handlers_are_checked_against_the_table() {
     assert_error("Button { clicked => { s += 1; } }", "take numbers", "s");
     assert_error(
         "Button { clicked => { x = 1; } }",
-        "only properties and members of named elements can be assigned",
+        "only properties, members of named elements and their fields can be assigned",
         "x",
     );
 }

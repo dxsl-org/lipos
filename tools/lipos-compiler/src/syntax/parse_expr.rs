@@ -122,11 +122,17 @@ impl Parser<'_> {
             }
             Tok::Punct("(") => {
                 self.bump();
-                let inner = self.expr()?;
+                let outer = std::mem::replace(&mut self.no_struct, false);
+                let inner = self.expr();
+                self.no_struct = outer;
+                let inner = inner?;
                 self.expect_punct(")")?;
                 return Ok(inner);
             }
             Tok::Punct("[") => return self.list(),
+            Tok::Punct("{") => {
+                return self.error(t.span, "a struct value names its type: `Point { x: 1 }`")
+            }
             Tok::Ident => return self.word(),
             _ => return self.unexpected("an expression"),
         };
@@ -161,6 +167,8 @@ impl Parser<'_> {
                 } else if self.eat_punct("(") {
                     let args = self.items(")")?;
                     ExprKind::Call(name, args)
+                } else if self.at_struct_value() {
+                    ExprKind::StructLit(name, self.struct_fields()?)
                 } else if self.at_punct(".") && self.peek_at(1).kind == Tok::Ident {
                     self.bump();
                     let member = self.name("a member name")?;
@@ -174,8 +182,52 @@ impl Parser<'_> {
                 }
             }
         };
-        let span = start..self.toks_end();
-        Ok(Expr { kind, span })
+        let mut expr = Expr {
+            kind,
+            span: start..self.toks_end(),
+        };
+        while self.at_punct(".") && self.peek_at(1).kind == Tok::Ident {
+            self.bump();
+            let field = self.name("a field name")?;
+            expr = Expr {
+                kind: ExprKind::Field(Box::new(expr), field),
+                span: start..self.toks_end(),
+            };
+        }
+        Ok(expr)
+    }
+
+    /// `{` starting a struct value after a type name: `{ }` or `{ name:`, and
+    /// not where `{` opens an `if` or `for` body.
+    fn at_struct_value(&self) -> bool {
+        !self.no_struct
+            && self.at_punct("{")
+            && (self.peek_at(1).kind == Tok::Punct("}")
+                || (self.peek_at(1).kind == Tok::Ident && self.peek_at(2).kind == Tok::Punct(":")))
+    }
+
+    /// `{ name: value, .. }` (the `{` is next).
+    fn struct_fields(&mut self) -> PResult<Vec<(Name, Expr)>> {
+        self.bump();
+        let mut fields = Vec::new();
+        while !self.eat_punct("}") {
+            let name = self.name("a field name")?;
+            self.expect_punct(":")?;
+            fields.push((name, self.expr()?));
+            if !self.at_punct("}") {
+                self.expect_punct(",")?;
+            }
+        }
+        Ok(fields)
+    }
+
+    /// An expression before a `{ .. }` body (`if`, `for`): `Name {` there
+    /// opens the body, so a struct value must be in parentheses.
+    pub(super) fn header_expr(&mut self) -> PResult<Expr> {
+        self.no_struct = true;
+        let expr = self.expr();
+        self.no_struct = false;
+        expr
     }
 
     fn list(&mut self) -> PResult<Expr> {
@@ -190,6 +242,14 @@ impl Parser<'_> {
     /// Comma-separated expressions up to `close` (consumed); a trailing comma
     /// is allowed.
     fn items(&mut self, close: &str) -> PResult<Vec<Expr>> {
+        // Inside brackets `Name {` is a struct value again.
+        let outer = std::mem::replace(&mut self.no_struct, false);
+        let items = self.items_until(close);
+        self.no_struct = outer;
+        items
+    }
+
+    fn items_until(&mut self, close: &str) -> PResult<Vec<Expr>> {
         let mut items = Vec::new();
         while !self.eat_punct(close) {
             items.push(self.expr()?);

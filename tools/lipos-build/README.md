@@ -9,7 +9,8 @@ fn main() {
 }
 ```
 
-Each `ui/<name>.lps` becomes `$OUT_DIR/<name>.rs`; include it with
-`include!(concat!(env!("OUT_DIR"), "/<name>.rs"))`.
+Each `ui/<name>.lps` becomes `$OUT_DIR/<name>.rs`, and files they import are
+compiled too. `$OUT_DIR/lps.rs` includes them all; include it in one module:
+`include!(concat!(env!("OUT_DIR"), "/lps.rs"));`.
 
 License: MIT OR Apache-2.0.

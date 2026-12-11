@@ -16,6 +16,12 @@ pub(crate) enum Ty {
     Rust,
     /// What a callback or action returns when it returns nothing.
     Unit,
+    /// A struct declared in `.lps` or `extern`, by name.
+    Struct(String),
+    /// An enum declared in `.lps` or `extern`, by name.
+    Enum(String),
+    /// An `extern type`, by name: carried, never looked into.
+    Opaque(String),
 }
 
 impl Ty {
@@ -42,6 +48,7 @@ impl Ty {
             Ty::List(item) => format!("Vec<{}>", item.rust()),
             Ty::Rust => "_".into(),
             Ty::Unit => "()".into(),
+            Ty::Struct(n) | Ty::Enum(n) | Ty::Opaque(n) => n.clone(),
         }
     }
 
@@ -53,13 +60,18 @@ impl Ty {
             Ty::Str => "String::new()",
             Ty::Bool => "false",
             Ty::Color => "Color::TRANSPARENT",
-            Ty::List(_) | Ty::Rust | Ty::Unit => "Default::default()",
+            Ty::List(_) | Ty::Rust | Ty::Unit | Ty::Struct(_) | Ty::Enum(_) | Ty::Opaque(_) => {
+                "Default::default()"
+            }
         }
     }
 
     /// Whether reading it out of a `&T` is a plain copy.
     pub fn is_copy(&self) -> bool {
-        matches!(self, Ty::Int | Ty::Float | Ty::Bool | Ty::Color)
+        matches!(
+            self,
+            Ty::Int | Ty::Float | Ty::Bool | Ty::Color | Ty::Enum(_)
+        )
     }
 
     pub fn is_numeric(&self) -> bool {
@@ -83,6 +95,7 @@ impl fmt::Display for Ty {
             Ty::List(item) => write!(f, "a list of {item}"),
             Ty::Rust => f.write_str("a `rust` value"),
             Ty::Unit => f.write_str("nothing"),
+            Ty::Struct(n) | Ty::Enum(n) | Ty::Opaque(n) => f.write_str(n),
         }
     }
 }

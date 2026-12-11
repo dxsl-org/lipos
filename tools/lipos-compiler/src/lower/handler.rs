@@ -7,8 +7,8 @@ use super::emit::{block, call};
 use super::expr::Mode;
 use super::ty::Ty;
 use super::widgets::{Args, Widget};
-use super::{Conv, Lower, Named};
-use crate::syntax::ast::{AssignOp, Element, Handler, Span, Stmt, Target};
+use super::{Lower, Named};
+use crate::syntax::ast::{Element, Handler, Span, Stmt};
 
 impl Lower<'_> {
     /// The `.on_x(closure)` calls for a widget element's handlers.
@@ -160,78 +160,6 @@ impl Lower<'_> {
             }
         }
         format!("{{ {text} }}")
-    }
-
-    fn assign(
-        &mut self,
-        target: &Target,
-        op: AssignOp,
-        value: &crate::syntax::ast::Expr,
-        captures: &mut Vec<String>,
-    ) -> Option<String> {
-        let key = match &target.object {
-            None => target.name.text.clone(),
-            Some(o) => format!("{}.{}", o.text, target.name.text),
-        };
-        let found = self
-            .prop(&key)
-            .filter(|_| target.object.is_some() || self.local(&key).is_none())
-            .map(|p| (p.var.clone(), p.ty.clone(), p.conv));
-        let Some((var, ty, conv)) = found else {
-            let message = match &target.object {
-                Some(o) => self.member_error(o, &target.name.text),
-                None => format!(
-                    "`{key}` is not a property; only properties and members of named \
-                     elements can be assigned"
-                ),
-            };
-            self.error(target.span.clone(), message);
-            return None;
-        };
-        if op != AssignOp::Set && (!ty.is_numeric() || conv == Conv::Index) {
-            self.error(
-                target.span.clone(),
-                format!("`{key}` is {ty}; `+=` and `-=` take numbers"),
-            );
-            return None;
-        }
-        let l = self.expr(value, Mode::Handler)?;
-        if l.rust && !l.props.is_empty() {
-            self.error(
-                value.span.clone(),
-                "a `rust { .. }` value cannot also read properties",
-            );
-            return None;
-        }
-        let mut code = self.coerce(&l, &ty, &value.span)?;
-        if ty == Ty::Str && !l.owned {
-            code = format!("String::from({code})");
-        }
-        if conv == Conv::Index {
-            code = format!("usize::try_from({code}).ok()");
-        }
-        if !captures.contains(&var) {
-            captures.push(var.clone());
-        }
-        add_captures(captures, &l);
-        // A value read from a signal is computed before the write borrows it.
-        let reads = !l.props.is_empty();
-        Some(match op {
-            AssignOp::Set if reads => {
-                format!("{{\n    let value = {code};\n    {var}.set(value);\n}}")
-            }
-            AssignOp::Set => format!("{var}.set({code});"),
-            AssignOp::Add | AssignOp::Sub => {
-                let sym = if op == AssignOp::Add { "+=" } else { "-=" };
-                if reads {
-                    format!(
-                        "{{\n    let delta = {code};\n    {var}.update(|n| *n {sym} delta);\n}}"
-                    )
-                } else {
-                    format!("{var}.update(|n| *n {sym} {code});")
-                }
-            }
-        })
     }
 }
 

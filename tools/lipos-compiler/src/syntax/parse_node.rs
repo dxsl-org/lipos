@@ -116,15 +116,12 @@ impl Parser<'_> {
             self.expect_punct(";")?;
             return Ok(Stmt::Call(expr));
         }
-        let first = self.name("a property name")?;
-        let (object, name) = if self.eat_punct(".") {
-            (Some(first), self.name("a member name")?)
-        } else {
-            (None, first)
-        };
+        let mut path = vec![self.name("a property name")?];
+        while self.eat_punct(".") {
+            path.push(self.name("a member or field name")?);
+        }
         let target = Target {
-            object,
-            name,
+            path,
             span: start..self.toks_end(),
         };
         let op = match self.peek().kind {
@@ -140,7 +137,7 @@ impl Parser<'_> {
     }
     pub(super) fn if_node(&mut self) -> PResult<If> {
         let start = self.bump().span.start;
-        let cond = self.expr()?;
+        let cond = self.header_expr()?;
         let then = self.block()?;
         let otherwise = if self.at_word("else") {
             self.bump();
@@ -167,7 +164,7 @@ impl Parser<'_> {
             return self.unexpected("`in`");
         }
         self.bump();
-        let iter = self.expr()?;
+        let iter = self.header_expr()?;
         let body = self.block()?;
         let span = start..self.toks_end();
         Ok(For {

@@ -24,7 +24,6 @@ impl Lower<'_> {
     /// One node for a list of them: several are stacked in a column.
     pub fn single(&mut self, nodes: &[Node]) -> String {
         match nodes {
-            [Node::For(f)] => self.collected(f, COLUMN),
             [only] => self.node(only, false).code,
             many => self.stack("ui::column![", COLUMN, many),
         }
@@ -34,7 +33,10 @@ impl Lower<'_> {
         let code = match node {
             Node::Element(el) => return self.element(el, in_flex),
             Node::If(i) => self.if_node(i),
-            Node::For(f) => self.collected(f, COLUMN),
+            Node::For(_) | Node::Slot(_) => {
+                let items = self.spread(node).unwrap_or_default();
+                with_children(COLUMN, items)
+            }
         };
         Item {
             code,
@@ -42,31 +44,49 @@ impl Lower<'_> {
         }
     }
 
-    /// `macro![children]`; with a `for` among them, `hug.with_children(vec)`
-    /// built in steps.
+    /// The children a `for` or `slot;` stands for, as an iterator of nodes;
+    /// `None` for a node that is one child.
+    pub(super) fn spread(&mut self, node: &Node) -> Option<String> {
+        match node {
+            Node::For(f) => Some(self.for_iter(f)),
+            Node::Slot(span) => {
+                if !self.slotted {
+                    self.error(span.clone(), "`slot;` belongs in a component's own tree");
+                }
+                Some("__lps_slot".into())
+            }
+            _ => None,
+        }
+    }
+
+    /// `macro![children]`; with a `for` or `slot;` among them,
+    /// `hug.with_children(vec)` built in steps.
     fn stack(&mut self, open: &str, hug: &str, nodes: &[Node]) -> String {
-        if !nodes.iter().any(|n| matches!(n, Node::For(_))) {
+        if !nodes
+            .iter()
+            .any(|n| matches!(n, Node::For(_) | Node::Slot(_)))
+        {
             let items: Vec<String> = nodes.iter().map(|n| self.node(n, false).code).collect();
             return stack(open, &items);
         }
+        with_children(hug, self.children_vec(nodes))
+    }
+
+    /// A block building `Vec<Box<dyn Node>>` of `nodes`, `for` and `slot;`
+    /// spread in place.
+    pub(super) fn children_vec(&mut self, nodes: &[Node]) -> String {
         let mut lines = vec!["let mut children: Vec<Box<dyn Node>> = Vec::new();".to_string()];
         for node in nodes {
-            match node {
-                Node::For(f) => lines.push(format!("children.extend({});", self.for_iter(f))),
-                other => lines.push(format!(
+            match self.spread(node) {
+                Some(items) => lines.push(format!("children.extend({items});")),
+                None => lines.push(format!(
                     "children.push({}.into_node());",
-                    self.node(other, false).code
+                    self.node(node, false).code
                 )),
             }
         }
         lines.push("children".into());
-        with_children(hug, block(&lines))
-    }
-
-    /// `hug.with_children(iter)` for a `for` that stands alone.
-    fn collected(&mut self, f: &For, hug: &str) -> String {
-        let iter = self.for_iter(f);
-        with_children(hug, iter)
+        block(&lines)
     }
 
     /// An iterator of the loop's nodes: `[..].into_iter().map(|v| node)`.
@@ -182,7 +202,10 @@ impl Lower<'_> {
                 let mut children = Vec::new();
                 for node in &el.children {
                     children.push(match node {
-                        Node::For(f) => call(".with_children", &[self.for_iter(f)]),
+                        Node::For(_) | Node::Slot(_) => {
+                            let items = self.spread(node).unwrap_or_default();
+                            call(".with_children", &[items])
+                        }
                         other => flex_child(self.node(other, true)),
                     });
                 }

@@ -29,17 +29,22 @@ Source anchors:
 - **Colours.** `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`, in hex. A missing alpha means opaque.
 - **Strings.** A string is `"…"` on one line. Escapes are `\"`, `\\`, `\n`, `\t` and `\{expr}` (interpolation); any other escape is an error. The braces of an interpolation may contain strings and braces of their own.
 - **Rust blocks.** `rust { … }` holds Rust source, read the way rustc reads it, so braces inside strings, chars and comments do not count. The text is copied into the output byte for byte.
-- **Keywords.** `component`, `property`, `pub`, `callback`, `fn`, `return`, `as`, `if`, `else`, `for`, `in`, `self`, `true`, `false`, `rust`.
+- **Keywords.** `component`, `property`, `pub`, `callback`, `fn`, `return`, `as`, `struct`, `enum`, `extern`, `type`, `import`, `from`, `slot`, `if`, `else`, `for`, `in`, `self`, `true`, `false`, `rust`.
 - **Reserved words.** These have no meaning yet, and using one is an error:
-  - `import`, `export`, `animate`, `states`, `transitions`, `global`;
-  - `struct`, `enum`, `let`, `match`, `while`, `loop`.
+  - `export` (everything at file level can be imported), `animate`, `states`, `transitions`, `global`;
+  - `let`, `match`, `while`, `loop`.
 
   The operators `@` and `#=` are errors too: `#=` was removed, and `:` already follows the properties it reads.
 
 ## 2. Grammar
 
 ```ebnf
-file      = { component } ;
+file      = { import } { component | struct | enum | extern } ;
+import    = "import" "{" NAME { "," NAME } [ "," ] "}" "from" STRING ";" ;
+struct    = "struct" NAME "{" [ field { "," field } [ "," ] ] "}" ;
+enum      = "enum" NAME "{" NAME { "," NAME } [ "," ] "}" ;
+extern    = "extern" ( struct | enum | "type" NAME ";" ) ;
+field     = NAME ":" type ;
 component = "component" NAME "{" { property | callback | function | node } "}" ;
 property  = [ "pub" ] "property" "<" type ">" NAME [ ":" expr ] ";" ;
 callback  = "callback" NAME "(" [ param { "," param } ] ")" [ "->" type ] ";" ;
@@ -47,8 +52,8 @@ function  = [ "pub" ] "fn" NAME "(" [ param { "," param } ] ")"
             ( "->" type "{" expr "}"            (* pure function *)
             | "{" { stmt } "}" ) ;               (* action function *)
 param     = NAME ":" type ;
-type      = "int" | "float" | "length" | "string" | "bool" | "color" ;
-node      = element | if | for ;
+type      = "int" | "float" | "length" | "string" | "bool" | "color" | NAME ;  (* NAME: struct, enum, extern type *)
+node      = element | if | for | "slot" ";" ;
 element   = NAME [ "as" NAME ] "{" { binding | handler | node } "}" ;
 binding   = NAME ( ":" | "@=" ) expr ";" ;
 handler   = NAME [ "(" [ NAME { "," NAME } ] ")" ] "=>" "{" { stmt } "}" ;
@@ -56,7 +61,7 @@ stmt      = target ( "=" | "+=" | "-=" ) expr ";"
           | call ";"
           | "return" expr ";"
           | RUST [ ";" ] ;
-target    = [ "self" "." ] NAME | NAME "." NAME ;
+target    = [ "self" "." ] NAME { "." NAME } ;
 call      = [ NAME "." ] NAME "(" [ expr { "," expr } [ "," ] ] ")" ;
 if        = "if" expr "{" { node } "}" [ "else" ( if | "{" { node } "}" ) ] ;
 for       = "for" NAME "in" expr "{" { node } "}" ;
@@ -70,6 +75,8 @@ mul       = unary { ( "*" | "/" | "%" ) unary } ;
 unary     = ( "!" | "-" ) unary | primary ;
 primary   = INT | FLOAT | LENGTH | COLOR | STRING | "true" | "false"
           | NAME | "self" "." NAME | NAME "." NAME | NAME { "::" NAME } | call
+          | NAME "{" [ NAME ":" expr { "," NAME ":" expr } [ "," ] ] "}"   (* struct value *)
+          | primary "." NAME                                               (* field *)
           | "(" expr ")" | "[" [ expr { "," expr } [","] ] "]" | RUST ;
 ```
 
@@ -124,7 +131,7 @@ An element may name another component of the same file. It then accepts:
 - handlers for its callbacks: `submitted(q) => { … }`;
 - `as name`, for `name.count` and `name.reset()` (its `pub fn`s).
 
-It takes no children, and a component cannot contain itself.
+With a `slot;` it also takes children (§3.6); otherwise children are an error. A component cannot contain itself.
 
 ### 3.3 Callbacks
 
@@ -141,11 +148,38 @@ It takes no children, and a component cannot contain itself.
 - `pub fn` also makes it a method of the struct, callable by the app and, from `.lps`, by a parent through `name.f(args)`: pure ones in handlers, action ones as statements.
 - `min`, `max`, `abs` and `clamp` are built-in and cannot be redefined.
 
+### 3.5 Struct and enum types
+
+- `struct Name { field: type, … }` declares a record; `enum Name { A, B, … }` a choice. Field types are the scalar types, structs, enums and extern types; a struct cannot contain itself, directly or through others. Variants are written as Rust variants (`Online`); the first is the default.
+- `extern struct Point { x: float }`, `extern enum Align { Start, End }` and `extern type Avatar;` name Rust types in the including scope. The declaration lists the fields and variants `.lps` uses; rustc checks them. An extern struct or enum must be `Clone + PartialEq + Default` (`Copy` for an enum); an `extern type` must be `Clone + Default` and can only be carried: `.lps` cannot read into it, build it or compare it. Nothing is emitted for an extern declaration.
+- Types, components and widgets share the file's namespace.
+- Struct and enum types are valid for properties, callback and function parameters and results, and list items.
+
+  | `.lps` | Rust | Default |
+  |---|---|---|
+  | `struct Contact { name: string, online: bool }` | `#[derive(Clone, Debug, Default, PartialEq)] pub struct Contact { pub name: String, pub online: bool }` | every field's default |
+  | `enum Status { Online, Away }` | `#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)] pub enum Status { #[default] Online, Away }` | the first variant |
+
+### 3.6 Child slots
+
+- `slot;` in a component's tree marks where the children its user writes go; a component has at most one, and not inside a `for` body.
+- The children are built in the user's scope (they read the user's properties and names). Inside `Column`, `Row`, `FlexRow` or `FlexColumn` they are placed in place; elsewhere they are stacked in a column. With no children the slot takes no space.
+- In Rust the component has `C::new()` (no children), `C::with_children(children)` and `c.set_children(children)`; its tree is built when it is placed (`TreeSlot::deferred`).
+
+### 3.7 Imports
+
+- `import { A, B } from "path.lps";` (at the top of a file) makes components and types of another file usable. Everything declared at file level can be imported.
+- The path is relative to the importing file, uses `/`, ends in `.lps` and stays inside the crate. Cycles are errors, as are names the file does not declare and imported names the importing file declares too.
+- Files compiled together share one namespace: generated code finds imported items through the scope that includes it, so all of a project's files go in one Rust module. `lipos-build` compiles imported files too and writes `$OUT_DIR/lps.rs` including them all; `lipos_compiler::compile_files` does the same for other tools.
+- `lps!` has no file to resolve paths against: `import` there is an error.
+
 ## 4. Expressions
 
 ### 4.1 Types and operators
 
-Expression types are int, float, string, bool, color, list and `rust`, the opaque value of a `rust { }` block that rustc checks.
+Expression types are int, float, string, bool, color, list, the declared struct, enum and extern types, and `rust`, the opaque value of a `rust { }` block that rustc checks.
+
+**Records.** `Contact { name: "Ann" }` builds a struct; fields left out take their default. `me.name` reads a field, also through nested structs (`me.pos.x`), and follows the property like any read. `Status.Online` is a variant.
 
 **Arithmetic.**
 - `+ - * / %` take numbers. Two ints give an int, with integer division; otherwise both sides are floats.
@@ -154,12 +188,12 @@ Expression types are int, float, string, bool, color, list and `rust`, the opaqu
 
 **Comparison and logic.**
 - `< <= > >=` compare numbers.
-- `== !=` compare numbers, or two values of the same type among string, bool and color.
+- `== !=` compare numbers, or two values of the same type among string, bool, color, struct and enum.
 - `&& || !` take bools.
 
 **Conditional.** `c ? a : b` takes a bool condition and two branches of one type; ints and floats meet as float.
 
-**Text.** `"…\{e}…"` formats each interpolated value, which may be a number, string, bool or `rust` value.
+**Text.** `"…\{e}…"` formats each interpolated value, which may be a number, string, bool or `rust` value; a struct or enum is written out with a conditional or a function.
 
 **Lists.** `[a, b]` is a list whose items share one type. Lists feed `for` and list-valued properties.
 
@@ -185,6 +219,7 @@ A binding may hold a `rust { }` block or read properties, but not both. Inside a
 
 - **`if`.** `if c { A } else { B }` shows `A` while `c` holds and `B` otherwise. It is `When::new(c, A).otherwise(B)`, and the condition follows its properties. A false `if` without `else` takes no slot in its container: no size, and no gap. `else if` chains.
 - **`for`.** `for x in list { … }` builds its body once per item, when the component is built. The list is a list literal or `rust { }`, and the body may read properties reactively. Inside `Column`, `Row`, `FlexRow` and `FlexColumn`, the items become children in place; elsewhere they are stacked in a column.
+- In an `if` condition or a `for` list, `Name {` opens the body; write a struct value there in parentheses.
 
 ## 6. Widgets
 
@@ -272,7 +307,8 @@ A test in the compiler checks the widget table against these rules.
   | `pub fn total(a: int) -> int { … }` | `pub fn total(&self, a: i32) -> i32` |
   | `pub fn reset(name: string) { … }` | `pub fn reset(&self, name: &str)` |
 
-- **Inside `new()`.** Each member of a named widget is a `Signal` named `<name>_<member>` that the widget is built on; a named component is a handle `let name = C::new();`. A pure function is a module item taking its parameters (text as `&str`) and then each signal it reads as `&T`. An action function is a `Rc<dyn Fn(..)>` handlers hold a clone of.
+- **Inside `new()`.** Each member of a named widget is a `Signal` named `<name>_<member>` that the widget is built on; a named component is a handle `let name = C::new();`. A pure function is a module item taking its parameters (text as `&str`, structs as `&T`) and then each signal it reads as `&T`. An action function is a `Rc<dyn Fn(..)>` handlers hold a clone of. A field write `me.name = e;` is `me.update(|v| v.name = e);`.
+- **Types.** Each struct and enum is a module `__lps_<Name>` with the type re-exported, like components.
 - **Lipos paths.** Generated code names `lipos` only through `::lipos::__lps::…`, and starts with `const _: () = ::lipos::__lps::ABI_V1;`. A `lipos` that no longer provides `ABI_V1` rejects the output at compile time instead of misbehaving.
 - **The including scope.** Generated code imports `super::*`, so Rust functions named in `.lps` resolve in the including module. The names it imports from `__lps` win over the including module's.
 - **Lints.** The modules allow `non_snake_case`, `unused_*`, `dead_code` and `clippy::all`.
@@ -293,7 +329,7 @@ A test in the compiler checks the widget table against these rules.
   - `lps!` reports each error at its string literal, with the line and column inside it.
   - `lipos-build` prints them with the file path and fails the build script. `try_compile` returns them.
 - **Errors in Rust.** Errors inside `rust { }` blocks are rustc's, reported in the generated file.
-- **Familiar spellings.** Spellings from other UI languages name the `.lps` form: `name := Element` (write `Element as name`), unnamed callback parameters (`callback f(value: int)`), `pure function` / `public function` (`fn` / `pub fn`), `root.x` (`self.x`), `<=>` (`@=`).
+- **Familiar spellings.** Spellings from other UI languages name the `.lps` form: `name := Element` (write `Element as name`), unnamed callback parameters (`callback f(value: int)`), `pure function` / `public function` (`fn` / `pub fn`), `root.x` (`self.x`), `<=>` (`@=`), `export` (not needed), `@children` (`slot;`), an anonymous `{ x: 1 }` (`Point { x: 1 }`), a lower-case variant (`Status.Online`).
 
 ## See also
 

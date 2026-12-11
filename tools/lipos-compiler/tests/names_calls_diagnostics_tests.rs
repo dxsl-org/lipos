@@ -66,12 +66,7 @@ fn element_names_and_members_are_checked() {
         "only visible there",
         "e.text",
     );
-    assert_error(
-        "",
-        "Text { text: n.text; }",
-        "`n` is a value, not a named element",
-        "n.text",
-    );
+    assert_error("", "Text { text: n.text; }", "int has no fields", "text");
     assert_error("", "Text { text: root.n; }", "write `self.n`", "root.n");
 }
 

@@ -7,7 +7,9 @@
 //! items taking the signals they read as trailing `&T` parameters.
 
 use super::emit::{block, indent, list};
+use super::handler::capturing;
 use super::iface::{self, CallbackSig};
+use super::methods::{callback_ty, on_method, SLOT_METHODS};
 use super::names;
 use super::ty::Ty;
 use super::{Conv, Func, Lower};
@@ -17,6 +19,7 @@ use crate::syntax::ast::{Component, FnBody, Property};
 pub(crate) fn param_ty(ty: &Ty) -> String {
     match ty {
         Ty::Str => "&str".into(),
+        Ty::Struct(n) | Ty::Opaque(n) => format!("&{n}"),
         other => other.rust(),
     }
 }
@@ -33,6 +36,10 @@ impl<'a> Lower<'a> {
         self.action_lines.clear();
         self.current = comp.name.text.clone();
         self.hidden = super::scope::hidden_names(&comp.body);
+        self.slotted = super::slots::has_slot(&comp.body);
+        for (span, message) in super::slots::slot_errors(&comp.body) {
+            self.error(span, message);
+        }
         let name = comp.name.text.clone();
 
         let mut fields = Vec::new();
@@ -130,8 +137,21 @@ impl<'a> Lower<'a> {
             self.single(&comp.body)
         };
         self.public_fns(&mut fields, &mut init, &mut methods);
-        body.push(format!("let __lps_root = {tree};"));
-        init.push("__lps_root: TreeSlot::new(__lps_root)".into());
+        if self.slotted {
+            // The tree is built when the component is placed, around the
+            // children its user gave; the builder holds its own handles.
+            let build = format!(
+                "move |__lps_slot: Vec<Box<dyn Node>>| {}",
+                block(&[format!("{tree}.into_node()")])
+            );
+            let held = capturing(&self.root_handles(), build);
+            body.push(format!("let __lps_root = TreeSlot::deferred({held});"));
+            init.push("__lps_root".into());
+            methods.push(SLOT_METHODS.into());
+        } else {
+            body.push(format!("let __lps_root = {tree};"));
+            init.push("__lps_root: TreeSlot::new(__lps_root)".into());
+        }
         body.push(list("Self {", &init, "}"));
         fields.push("__lps_root: TreeSlot".into());
 
@@ -152,68 +172,6 @@ impl<'a> Lower<'a> {
         )
     }
 
-    /// Methods (and the fields they use) for `pub fn`s.
-    fn public_fns(
-        &mut self,
-        fields: &mut Vec<String>,
-        init: &mut Vec<String>,
-        methods: &mut Vec<String>,
-    ) {
-        for i in 0..self.funcs.len() {
-            let f = &self.funcs[i];
-            if !f.public {
-                continue;
-            }
-            let params: Vec<String> = f
-                .params
-                .iter()
-                .map(|(n, t)| format!("{n}: {}", param_ty(t)))
-                .collect();
-            let signature = format!(
-                "/// Generated from `pub fn {}`.\npub fn {}(&self{})",
-                f.name,
-                f.name,
-                prefixed(&params)
-            );
-            let mut args: Vec<String> = f.params.iter().map(|(n, _)| n.clone()).collect();
-            let (name, ret) = (f.name.clone(), f.ret.clone());
-            match ret {
-                Some(ret) => {
-                    for var in f.reads.clone().unwrap_or_default() {
-                        args.push(format!("&self.{var}.get()"));
-                        // `pub` properties are fields already; other signals become private ones.
-                        if !init.contains(&var) {
-                            fields.push(format!("{var}: Signal<{}>", self.var_ty(&var)));
-                            init.push(var.clone());
-                        }
-                    }
-                    methods.push(format!(
-                        "{signature} -> {} {{\n    {name}({})\n}}",
-                        ret.rust(),
-                        args.join(", ")
-                    ));
-                }
-                None => {
-                    let ty = action_ty(&self.funcs[i].params);
-                    fields.push(format!("{name}: {ty}"));
-                    init.push(name.clone());
-                    let owned: Vec<String> = self.funcs[i]
-                        .params
-                        .iter()
-                        .map(|(n, t)| match t {
-                            Ty::Str => format!("String::from({n})"),
-                            _ => n.clone(),
-                        })
-                        .collect();
-                    methods.push(format!(
-                        "{signature} {{\n    (self.{name})({})\n}}",
-                        owned.join(", ")
-                    ));
-                }
-            }
-        }
-    }
-
     /// The Rust type of the value the signal in variable `var` holds.
     pub(super) fn var_ty(&self, var: &str) -> String {
         match self.props.iter().find(|p| p.var == var) {
@@ -225,15 +183,9 @@ impl<'a> Lower<'a> {
 
     /// The type a declaration names, or an error.
     fn decl_ty(&mut self, name: &crate::syntax::ast::Name) -> Option<Ty> {
-        let ty = Ty::from_decl(&name.text);
+        let ty = self.types.resolve(&name.text);
         if ty.is_none() {
-            self.error(
-                name.span.clone(),
-                format!(
-                    "unknown type `{}`; use int, float, length, string, bool or color",
-                    name.text
-                ),
-            );
+            self.error(name.span.clone(), super::types::unknown_type(&name.text));
         }
         ty
     }
@@ -251,7 +203,7 @@ impl<'a> Lower<'a> {
             ok &= self.decl_ty(&p.ty).is_some();
         }
         if ok {
-            iface::params(params)
+            iface::params(params, &self.types)
         } else {
             None
         }
@@ -260,13 +212,10 @@ impl<'a> Lower<'a> {
     /// The type and initial value of a property declaration.
     fn property(&mut self, prop: &Property) -> Option<(Ty, String)> {
         names::check_property(self, prop);
-        let Some(ty) = Ty::from_decl(&prop.ty.text) else {
+        let Some(ty) = self.types.resolve(&prop.ty.text) else {
             self.error(
                 prop.ty.span.clone(),
-                format!(
-                    "unknown type `{}`; a property is int, float, length, string, bool or color",
-                    prop.ty.text
-                ),
+                super::types::unknown_type(&prop.ty.text),
             );
             return None;
         };
@@ -283,58 +232,4 @@ impl<'a> Lower<'a> {
         };
         Some((ty, value))
     }
-}
-
-/// `, a, b` for a parameter list after `&self`.
-fn prefixed(items: &[String]) -> String {
-    items.iter().map(|i| format!(", {i}")).collect()
-}
-
-/// `Callback<(String, i32), bool>`
-pub(crate) fn callback_ty(sig: &CallbackSig) -> String {
-    let args = arg_tuple(&sig.params);
-    match &sig.ret {
-        Some(ret) => format!("Callback<{args}, {}>", ret.rust()),
-        None => format!("Callback<{args}>"),
-    }
-}
-
-/// `(String, i32)`, `(String,)` or `()`.
-fn arg_tuple(params: &[(String, Ty)]) -> String {
-    let tys: Vec<String> = params.iter().map(|(_, t)| t.rust()).collect();
-    match tys.as_slice() {
-        [one] => format!("({one},)"),
-        _ => format!("({})", tys.join(", ")),
-    }
-}
-
-/// `Rc<dyn Fn(String, i32)>`: an action function's closure.
-pub(crate) fn action_ty(params: &[(String, Ty)]) -> String {
-    let tys: Vec<String> = params.iter().map(|(_, t)| t.rust()).collect();
-    format!("Rc<dyn Fn({})>", tys.join(", "))
-}
-
-/// `pub fn on_name(&self, f: impl Fn(A, B) -> R + 'static)`
-fn on_method(sig: &CallbackSig) -> String {
-    let tys: Vec<String> = sig.params.iter().map(|(_, t)| t.rust()).collect();
-    let ret = sig
-        .ret
-        .as_ref()
-        .map_or(String::new(), |r| format!(" -> {}", r.rust()));
-    let names: Vec<String> = (0..sig.params.len()).map(|i| format!("a{i}")).collect();
-    let pattern = match names.as_slice() {
-        [one] => format!("({one},)"),
-        _ => format!("({})", names.join(", ")),
-    };
-    let body = block(&[format!(
-        "self.{}.set(move |{pattern}| f({}));",
-        sig.name,
-        names.join(", ")
-    )]);
-    format!(
-        "/// What runs when the component raises `{name}`; replaces the handler set before.\n\
-         pub fn on_{name}(&self, f: impl Fn({}){ret} + 'static) {body}",
-        tys.join(", "),
-        name = sig.name,
-    )
 }

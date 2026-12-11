@@ -5,7 +5,7 @@
 //! keep one clone to talk to the component, place another in the tree.
 
 extern crate alloc;
-use alloc::{boxed::Box, rc::Rc};
+use alloc::{boxed::Box, rc::Rc, vec::Vec};
 use core::cell::RefCell;
 
 use crate::node::{IntoNode, Node};
@@ -74,25 +74,77 @@ impl<A, R> Callback<A, R> {
 /// Clones share the slot; [`IntoNode`] takes the tree out, so a component is
 /// placed once. Placing it twice is a mistake: debug builds panic, release
 /// builds place an empty node the second time.
+///
+/// A component that wraps children its user supplies builds its tree late:
+/// [`TreeSlot::deferred`] keeps the builder, [`TreeSlot::set_children`] the
+/// children, and placing the component builds the tree around them.
+///
+/// ```rust
+/// use lipos::prelude::*;
+///
+/// let title = Signal::new(String::from("Inbox"));
+/// let page = TreeSlot::deferred(move |children| {
+///     let mut items = vec![Text::new(&title).into_node()];
+///     items.extend(children);
+///     FlexBox::column().hug().with_children(items).into_node()
+/// });
+/// page.set_children(vec![Button::new("Refresh").into_node()]);
+/// let _tree = page.into_node();
+/// ```
 #[derive(Clone)]
 pub struct TreeSlot {
-    tree: Rc<RefCell<Option<Box<dyn Node>>>>,
+    tree: Rc<RefCell<Tree>>,
+}
+
+/// A builder taking the user's children.
+type Build = Box<dyn FnOnce(Vec<Box<dyn Node>>) -> Box<dyn Node>>;
+
+enum Tree {
+    Built(Box<dyn Node>),
+    Deferred(Build, Vec<Box<dyn Node>>),
+    Placed,
 }
 
 impl TreeSlot {
     /// A slot holding `tree`.
     pub fn new(tree: impl IntoNode) -> Self {
+        Self::holding(Tree::Built(tree.into_node()))
+    }
+
+    /// A slot building its tree with `build` when it is placed, around the
+    /// children given to [`set_children`](Self::set_children) (none by default).
+    pub fn deferred(build: impl FnOnce(Vec<Box<dyn Node>>) -> Box<dyn Node> + 'static) -> Self {
+        Self::holding(Tree::Deferred(Box::new(build), Vec::new()))
+    }
+
+    /// The children a deferred tree is built around, replacing any given
+    /// before. A tree that is already built or placed ignores them (debug
+    /// builds panic).
+    pub fn set_children(&self, children: impl IntoIterator<Item = Box<dyn Node>>) {
+        match &mut *self.tree.borrow_mut() {
+            Tree::Deferred(_, slot) => *slot = children.into_iter().collect(),
+            _ => debug_assert!(false, "only a deferred tree takes children"),
+        }
+    }
+
+    fn holding(tree: Tree) -> Self {
         Self {
-            tree: Rc::new(RefCell::new(Some(tree.into_node()))),
+            tree: Rc::new(RefCell::new(tree)),
         }
     }
 }
 
 impl IntoNode for TreeSlot {
     fn into_node(self) -> Box<dyn Node> {
-        let tree = self.tree.borrow_mut().take();
-        debug_assert!(tree.is_some(), "a component's tree is placed only once");
-        tree.unwrap_or_else(|| Box::new(Space::new(0.0, 0.0)))
+        let tree = core::mem::replace(&mut *self.tree.borrow_mut(), Tree::Placed);
+        match tree {
+            Tree::Built(node) => node,
+            Tree::Deferred(build, children) => build(children),
+            Tree::Placed => {
+                debug_assert!(false, "a component's tree is placed only once");
+                Box::new(Space::new(0.0, 0.0))
+            }
+        }
     }
 }
 

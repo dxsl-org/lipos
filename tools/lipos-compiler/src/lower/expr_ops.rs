@@ -96,7 +96,12 @@ impl Lower<'_> {
                 if x.ty.is_numeric() && y.ty.is_numeric() {
                     let (l, r, _) = self.unify_numbers(&x, &y, &e.span)?;
                     (format!("{l} {} {r}", op.rust()), Ty::Bool)
-                } else if x.ty == y.ty && !ordered && matches!(x.ty, Ty::Str | Ty::Bool | Ty::Color)
+                } else if x.ty == y.ty
+                    && !ordered
+                    && matches!(
+                        x.ty,
+                        Ty::Str | Ty::Bool | Ty::Color | Ty::Struct(_) | Ty::Enum(_)
+                    )
                 {
                     (
                         format!("{} {} {}", x.operand(), op.rust(), y.operand()),

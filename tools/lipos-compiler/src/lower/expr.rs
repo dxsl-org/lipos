@@ -11,8 +11,8 @@
 
 use super::emit::{f32_lit, rust_str};
 use super::ty::Ty;
-use super::{Conv, Lower, Named};
-use crate::syntax::ast::{Expr, ExprKind, Name, Span, StrPart};
+use super::{Conv, Lower};
+use crate::syntax::ast::{Expr, ExprKind, Span, StrPart};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Mode {
@@ -44,6 +44,10 @@ pub(crate) struct Lowered {
     pub rust: bool,
     /// A string that is already a `String` (not a `&str`).
     pub owned: bool,
+    /// For a struct borrowed in place (a `map` closure's `&T`, a function's
+    /// `&T` parameter): that place, so a field is read without cloning the
+    /// whole value (`code` is the clone).
+    pub place: Option<String>,
 }
 
 impl Lowered {
@@ -60,6 +64,7 @@ impl Lowered {
             prop_ref: None,
             rust: false,
             owned: false,
+            place: None,
         }
     }
 
@@ -144,6 +149,11 @@ impl Lower<'_> {
             ExprKind::Name(name) | ExprKind::SelfProp(name) => self.name(e, name, mode),
             ExprKind::Member(obj, member) => self.member(e, obj, member, mode),
             ExprKind::MethodCall(obj, f, args) => self.method_call(e, obj, f, args, mode),
+            ExprKind::Field(base, field) => {
+                let base = self.expr(base, mode)?;
+                self.field(base, field)
+            }
+            ExprKind::StructLit(name, fields) => self.struct_value(name, fields, mode),
             ExprKind::Path(_) => {
                 self.error(
                     e.span.clone(),
@@ -169,8 +179,18 @@ impl Lower<'_> {
     fn name(&mut self, e: &Expr, name: &str, mode: Mode) -> Option<Lowered> {
         let self_prop = matches!(e.kind, ExprKind::SelfProp(_));
         if let Some(local) = self.local(name).filter(|_| !self_prop) {
-            let mut l = Lowered::leaf(name.to_string(), local.ty.clone());
-            l.inline = Some(name.to_string());
+            let held = matches!(local.ty, Ty::Struct(_) | Ty::Opaque(_));
+            let code = if held {
+                format!("{name}.clone()")
+            } else {
+                name.to_string()
+            };
+            let mut l = Lowered::leaf(code, local.ty.clone());
+            if held {
+                l.place = Some(name.to_string());
+            } else {
+                l.inline = Some(name.to_string());
+            }
             if local.is_loop {
                 l.loops.push(name.to_string());
             }
@@ -198,54 +218,8 @@ impl Lower<'_> {
         None
     }
 
-    /// `obj.member`: a member of a named element.
-    fn member(&mut self, e: &Expr, obj: &Name, member: &Name, mode: Mode) -> Option<Lowered> {
-        let key = format!("{}.{}", obj.text, member.text);
-        if self.prop(&key).is_some() {
-            return self.read_signal(e, &key, mode);
-        }
-        let message = self.member_error(obj, &member.text);
-        self.error(e.span.clone(), message);
-        None
-    }
-
-    /// Why `obj.member` names nothing.
-    pub(super) fn member_error(&self, obj: &Name, member: &str) -> String {
-        let o = obj.text.as_str();
-        match self.named(o) {
-            Some(Named::Widget(w)) => {
-                let members: Vec<&str> = w
-                    .props
-                    .iter()
-                    .filter(|p| super::slot::exposed(p.slot).is_some())
-                    .map(|p| p.name)
-                    .collect();
-                if members.is_empty() {
-                    format!("{} has no members to read or set", w.name)
-                } else {
-                    format!(
-                        "{} has no member `{member}`; it has {}",
-                        w.name,
-                        members.join(", ")
-                    )
-                }
-            }
-            Some(Named::Component(c)) => {
-                format!("`{member}` is not a `pub property` of component `{c}`")
-            }
-            None if self.hidden.iter().any(|h| h == o) => format!(
-                "`{o}` is declared inside a `for` body or an `if` branch and is only visible there"
-            ),
-            None if self.prop(o).is_some() || self.local(o).is_some() => {
-                format!("`{o}` is a value, not a named element; it has no members")
-            }
-            None if o == "root" => format!("the component itself is `self`: write `self.{member}`"),
-            None => format!("unknown element name `{o}`; name an element with `Element as {o}`"),
-        }
-    }
-
     /// The signal `.lps` calls `key` (`count`, `input.text`), read in `mode`.
-    fn read_signal(&mut self, e: &Expr, key: &str, mode: Mode) -> Option<Lowered> {
+    pub(super) fn read_signal(&mut self, e: &Expr, key: &str, mode: Mode) -> Option<Lowered> {
         let prop = self.prop(key)?;
         let (var, ty, conv) = (prop.var.clone(), prop.ty.clone(), prop.conv);
         let code = match (mode, conv, ty.is_copy()) {
@@ -267,11 +241,15 @@ impl Lower<'_> {
             (Mode::Reactive, Conv::Index, _) => format!("{var}.map_or(-1, |i| i as i32)"),
             (Mode::Handler, Conv::Index, _) => format!("{var}.value().map_or(-1, |i| i as i32)"),
             (Mode::Reactive, _, true) => format!("*{var}"),
-            (Mode::Reactive, _, false) => format!("{var}.as_str()"),
+            (Mode::Reactive, _, false) if ty == Ty::Str => format!("{var}.as_str()"),
+            (Mode::Reactive, _, false) => format!("{var}.clone()"),
             (Mode::Handler, ..) => format!("{var}.value()"),
         };
+        let place = (mode == Mode::Reactive && matches!(ty, Ty::Struct(_) | Ty::Opaque(_)))
+            .then(|| var.clone());
         let mut l = Lowered::leaf(code, ty);
         l.owned = mode == Mode::Handler && l.ty == Ty::Str;
+        l.place = place;
         l.props.push(var.clone());
         if conv == Conv::Plain {
             l.prop_ref = Some(var.clone());

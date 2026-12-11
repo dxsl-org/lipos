@@ -37,12 +37,14 @@ impl Lower<'_> {
             self.error(el.name.span.clone(), message);
             return "ui::column![]".into();
         }
-        if let Some(child) = el.children.first() {
+        let slotted = self.ifaces[&name].slotted;
+        if let (Some(child), false) = (el.children.first(), slotted) {
             self.error(
                 Node::span(child),
-                format!("component `{name}` takes no children"),
+                format!("component `{name}` takes no children: it has no `slot;`"),
             );
         }
+        let children = (slotted && !el.children.is_empty()).then(|| self.children(&el.children));
         let named = el
             .id
             .as_ref()
@@ -103,15 +105,22 @@ impl Lower<'_> {
                 lines.push(format!("{handle}.on_{cb_name}({closure});"));
             }
         }
+        let built = match &children {
+            Some(c) => format!("{name}::with_children({c})"),
+            None => format!("{name}::new()"),
+        };
+        if let (Some(id), Some(c)) = (&named, &children) {
+            lines.insert(0, format!("{id}.set_children({c});"));
+        }
         match (named, lines.is_empty()) {
             (Some(id), true) => format!("{id}.clone()"),
-            (None, true) => format!("{name}::new()"),
+            (None, true) => built,
             (Some(id), false) => {
                 lines.push(format!("{id}.clone()"));
                 block(&lines)
             }
             (None, false) => {
-                lines.insert(0, format!("let __lps_c = {name}::new();"));
+                lines.insert(0, format!("let __lps_c = {built};"));
                 lines.push("__lps_c".into());
                 block(&lines)
             }
@@ -133,5 +142,26 @@ impl Lower<'_> {
             return None;
         }
         Some(p)
+    }
+}
+
+impl Lower<'_> {
+    /// The user's children of a slotted component: `vec![..]`, or a block
+    /// building it when a `for` or `slot;` spreads among them.
+    fn children(&mut self, nodes: &[Node]) -> String {
+        if nodes
+            .iter()
+            .any(|n| matches!(n, Node::For(_) | Node::Slot(_)))
+        {
+            return self.children_vec(nodes);
+        }
+        let items: Vec<String> = nodes
+            .iter()
+            .map(|n| {
+                let code = self.single(std::slice::from_ref(n));
+                format!("{code}.into_node()")
+            })
+            .collect();
+        super::emit::list("vec![", &items, "]")
     }
 }

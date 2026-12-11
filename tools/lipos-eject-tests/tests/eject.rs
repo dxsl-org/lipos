@@ -17,6 +17,18 @@ mod counter {
     include!("../../lipos-compiler/tests/snapshots/counter.rs");
 }
 
+mod project {
+    /// The Rust type `rows.lps` declares `extern`.
+    #[derive(Clone, Debug, Default, PartialEq)]
+    pub struct Point {
+        pub x: f32,
+        pub y: f32,
+    }
+
+    include!("../../lipos-compiler/tests/snapshots/project_rows.rs");
+    include!("../../lipos-compiler/tests/snapshots/project_app.rs");
+}
+
 mod components {
     include!("../../lipos-compiler/tests/snapshots/components.rs");
 }
