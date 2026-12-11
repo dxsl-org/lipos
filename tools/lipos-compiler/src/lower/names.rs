@@ -23,6 +23,8 @@ const IMPORTED: &[&str] = &[
     "Color",
     "FlexItem",
     "FlexWrap",
+    "FontWeight",
+    "HorizontalAlignment",
     "IntoNode",
     "Justify",
     "Length",
@@ -32,10 +34,13 @@ const IMPORTED: &[&str] = &[
     "Rc",
     "Signal",
     "String",
+    "TextOverflow",
     "TextSpan",
+    "TextWrap",
     "ToString",
     "TreeSlot",
     "Vec",
+    "VerticalAlignment",
     "ui",
 ];
 

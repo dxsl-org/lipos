@@ -261,8 +261,8 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 |---|---|---|
 | `Column`, `Row` | `padding`, `gap` (fixed), `width`, `height` (length) | — |
 | `FlexRow`, `FlexColumn` | `padding`, `gap`, `width`, `height`; `justify` (start, end, center, space_between, space_around, space_evenly), `align_items` (start, end, center, stretch), `align_content` (start, end, center, stretch, space_between, space_around), `wrap` (no_wrap, wrap, wrap_reverse) | — |
-| `Text` | `text` (value string), `color` (fixed) | — |
-| `Button` | `text` (fixed string) | `clicked` |
+| `Text` | `text` (value string), `color` (fixed), `font_size`, `letter_spacing` (fixed lengths), `font_weight` (normal, semibold, bold), `font_italic` (fixed bool), `font_family` (fixed string: `"ui"`, `"mono"` or a registered font), `horizontal_alignment` (left, center, right), `vertical_alignment` (top, center, bottom), `wrap` (no_wrap, word_wrap), `overflow` (clip, elide), `width`, `height` | — |
+| `Button` | `text` (fixed string), `font_size`, `font_weight` | `clicked` |
 | `ProgressBar` | `value` (value float), `color`, `track` (fixed), `vertical`, `show_label` (flag) | — |
 | `Slider` | `value` (bound float), `width` | `changed(value)` |
 | `Checkbox` | `checked` (bound bool), `label` (value string) | `toggled(checked)` |
@@ -276,6 +276,8 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 | `Drawing` | `paint` (function, required), `width`, `height`, `redraw` (a property or a list of properties), `event` (function) | — |
 | `RichText` | `spans` (Rust value, required), `line_spacing`, `color` | `link(url)` |
 | `Markdown` | `text` (value string), `font_scale` | `link(url)` |
+
+**Text.** A `Text` shows its text in lines: `\n` always starts a line, `wrap: word_wrap` breaks lines at spaces to fit the width (a word wider than the line breaks between characters), and `overflow: elide` shortens a line that does not fit and ends it with `…`. Its box is the text's own size unless `width`/`height` are set or the parent stretches it; the alignments place the lines in the box. `font_weight: bold` draws the nearest bundled face (Inter SemiBold; JetBrains Mono Bold for `"mono"`). A registered font family `name` uses fonts registered as `name-bold`, `name-italic` and `name-bold-italic` for the other faces (`App::register_font`); a character no font has is drawn from the fallback fonts (`App::add_fallback_font`) — Lipos bundles no CJK font.
 
 **Box properties.** Every element, widgets and components alike, also takes `background` (value brush), `border_radius`, `border_width` (value lengths), `border_color` (value color), `opacity` (value float, 0 to 1) and `clip` (value bool). An element using any of them is wrapped in `Decoration::new(element)` with those methods; the box is the element's own size. The background is drawn behind the element, the border along the inside of its edge over it, `clip` clips the element to the rounded box, and `opacity` applies to all of it as one group. A property the widget or component defines itself (`Card.background`) is the widget's.
 

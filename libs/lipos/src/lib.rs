@@ -93,6 +93,9 @@ pub mod __lps {
     pub use crate::layout::Length;
     pub use crate::model::ModelRc;
     pub use crate::render::{Color, Paint};
+    pub use crate::text::{
+        FontWeight, HorizontalAlignment, TextOverflow, TextWrap, VerticalAlignment,
+    };
     pub use crate::widgets::{AlignContent, AlignItems, FlexItem, FlexWrap, Justify, TextSpan};
     pub use crate::{Callback, IntoNode, Node, Signal, TreeSlot};
     pub use alloc::{boxed::Box, format, rc::Rc, string::String, string::ToString, vec, vec::Vec};

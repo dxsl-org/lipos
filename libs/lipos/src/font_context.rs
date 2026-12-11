@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The fonts layout and paint share, with the default face and size.
 
-use crate::text::{FontId, Fonts, TextRun};
+use crate::text::{FontId, Fonts, LayoutOptions, TextRun, TextStyle};
 
 /// The app's [`Fonts`] with the default font and text size. Layout measures
 /// with it and paint draws the same shaped runs, so widths agree exactly.
@@ -25,16 +25,23 @@ impl FontContext {
     /// Use a custom default font (registered as `"app"`) for layout and paint;
     /// `None` if the font cannot be used or `size_px` is outside (0, 128].
     pub fn with_font(font_bytes: &[u8], size_px: f32) -> Option<Self> {
+        let mut ctx = Self::default();
+        ctx.set_default_font(font_bytes, size_px).then_some(ctx)
+    }
+
+    /// Make `font_bytes` (registered as `"app"`) at `size_px` the default;
+    /// `false`, changing nothing, if either cannot be used.
+    pub fn set_default_font(&mut self, font_bytes: &[u8], size_px: f32) -> bool {
         if !lipos_text::font_atlas::supported_size(size_px) {
-            return None;
+            return false;
         }
-        let mut fonts = Fonts::new();
-        let font = fonts.register("app", font_bytes)?;
-        Some(Self {
-            fonts,
-            font,
-            size_px,
-        })
+        match self.fonts.register("app", font_bytes) {
+            Some(font) => {
+                (self.font, self.size_px) = (font, size_px);
+                true
+            }
+            None => false,
+        }
     }
 
     /// The default text size in pixels.
@@ -55,6 +62,14 @@ impl FontContext {
     /// The font registry, to register fonts and fallbacks.
     pub fn fonts_mut(&mut self) -> &mut Fonts {
         &mut self.fonts
+    }
+
+    /// Line layout options for text in `style` (no width limit yet).
+    pub fn options(&self, style: &TextStyle) -> LayoutOptions {
+        LayoutOptions {
+            letter_spacing: style.letter_spacing,
+            ..LayoutOptions::new(style.font(&self.fonts), style.size.unwrap_or(self.size_px))
+        }
     }
 
     /// `text` shaped in the default font at the default size.

@@ -6,8 +6,9 @@ mod __lps_Counter {
     use super::*;
     use ::lipos::__lps::{
         format, ui, vec, AlignContent, AlignItems, Box, Callback, Color, FlexItem, FlexWrap,
-        IntoNode, Justify, Length, ModelRc, Node, Paint, Rc, Signal, String, TextSpan, ToString,
-        TreeSlot, Vec,
+        FontWeight, HorizontalAlignment, IntoNode, Justify, Length, ModelRc, Node, Paint, Rc,
+        Signal, String, TextOverflow, TextSpan, TextWrap, ToString, TreeSlot, Vec,
+        VerticalAlignment,
     };
     const _: () = ::lipos::__lps::ABI_V1;
 

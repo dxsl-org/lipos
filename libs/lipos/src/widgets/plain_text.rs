@@ -1,68 +1,122 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `Text`: one line of text from a constant, a `Signal<String>` or a `Computed`.
+//! `Text`: text from a constant, a `Signal<String>` or a `Computed`, in a
+//! [`TextStyle`], aligned in its box, wrapped or elided to fit.
 
-use crate::canvas::Color;
-use crate::canvas::Radii;
+use crate::canvas::{Color, Radii};
 use crate::dirty::{DirtyRegion, Measure};
 use crate::event::{Event, EventCx};
 use crate::font_context::FontContext;
-use crate::layout::{Constraints, Rect, Size};
+use crate::layout::{Constraints, Length, Point, Rect, Size};
 use crate::node::Node;
 use crate::render_ctx::RenderCtx;
 use crate::signal::{SubscriptionHandle, WeakSignal};
+use crate::text::{
+    FontFamily, FontWeight, HorizontalAlignment, LayoutOptions, TextLayout, TextOverflow,
+    TextStyle, TextWrap, VerticalAlignment,
+};
 use crate::value::Value;
 
 extern crate alloc;
 use alloc::{rc::Rc, string::String, vec::Vec};
 use core::cell::Cell;
 
+/// How a `Text` lays its lines out; shared with its re-measure probe.
+#[derive(Default)]
+struct Shape {
+    style: TextStyle,
+    halign: HorizontalAlignment,
+    valign: VerticalAlignment,
+    wrap: TextWrap,
+    overflow: TextOverflow,
+    width: Option<Length>,
+    height: Option<Length>,
+}
+
+impl Shape {
+    fn options(&self, font: &FontContext, max_width: f32) -> LayoutOptions {
+        LayoutOptions {
+            max_width,
+            wrap: self.wrap == TextWrap::WordWrap,
+            elide: self.overflow == TextOverflow::Elide,
+            ..font.options(&self.style)
+        }
+    }
+
+    /// The lines of `text` and the box they ask for within `max`.
+    fn measure(&self, text: &str, font: &FontContext, max: Size) -> (TextLayout, Size) {
+        let width_limit = match self.width {
+            Some(w) => w.resolve(max.w, max.w),
+            None => max.w,
+        };
+        let layout = font.fonts().layout(text, &self.options(font, width_limit));
+        let w = self
+            .width
+            .map_or(layout.width, |w| w.resolve(max.w, layout.width));
+        let h = self
+            .height
+            .map_or(layout.height, |h| h.resolve(max.h, layout.height));
+        (layout, Size::new(w, h))
+    }
+}
+
 /// Re-measures a text signal after it changed; reports a layout only when the
 /// text asks for a different size than the last layout gave it.
 struct TextMeasure {
     // Weak: the probe lives in this signal's subscriptions.
     text: WeakSignal<String>,
-    laid_out: Rc<Cell<Size>>,
-}
-
-impl TextMeasure {
-    fn desired(text: &str, font: &mut FontContext) -> Size {
-        Size {
-            w: font.measure(text),
-            h: font.line_height(),
-        }
-    }
+    shape: Rc<Shape>,
+    /// The size the text asked for at the last layout and the room it had.
+    laid_out: Rc<Cell<(Size, Size)>>,
 }
 
 impl Measure for TextMeasure {
     fn changed(&self, font: &mut FontContext) -> bool {
+        let (size, room) = self.laid_out.get();
         self.text
             .upgrade()
-            .is_some_and(|text| Self::desired(&text.get(), font) != self.laid_out.get())
+            .is_some_and(|text| self.shape.measure(&text.get(), font, room).1 != size)
     }
 }
 
 /// Text display widget.
 ///
 /// `text` is a constant, a shared `Signal<String>` or a `Computed<String>`;
-/// setting the signal from anywhere repaints the label on the next tick.
+/// setting the signal from anywhere repaints the text on the next tick.
+///
+/// ```
+/// use lipos::prelude::*;
+///
+/// let title = Text::new("Settings")
+///     .font_size(24.0)
+///     .font_weight(FontWeight::SemiBold)
+///     .horizontal_alignment(HorizontalAlignment::Center)
+///     .overflow(TextOverflow::Elide);
+/// # let _ = title;
+/// ```
 pub struct Text {
     pub(crate) text: Value<String>,
     /// Text colour; `None` uses the theme's `text_primary`.
     pub(crate) color: Option<Color>,
+    shape: Rc<Shape>,
     bounds: Rect,
-    /// Size the text asked for at the last layout.
-    laid_out: Rc<Cell<Size>>,
+    laid_out: Rc<Cell<(Size, Size)>>,
 }
 
 impl Text {
-    /// A label showing `text` in the theme's `text_primary`.
+    /// Text in the app's font and size and the theme's `text_primary`.
     pub fn new(text: impl Into<Value<String>>) -> Self {
         Self {
             text: text.into(),
             color: None,
+            shape: Rc::new(Shape::default()),
             bounds: Rect::ZERO,
-            laid_out: Rc::new(Cell::new(Size::ZERO)),
+            laid_out: Rc::new(Cell::new((Size::ZERO, Size::ZERO))),
         }
+    }
+
+    fn shape(mut self, f: impl FnOnce(&mut Shape)) -> Self {
+        f(Rc::get_mut(&mut self.shape).expect("styled while building"));
+        self
     }
 
     /// Text colour, replacing the theme's `text_primary`.
@@ -70,15 +124,87 @@ impl Text {
         self.color = Some(color);
         self
     }
+
+    /// Every style setting at once.
+    pub fn style(self, style: TextStyle) -> Self {
+        self.shape(|s| s.style = style)
+    }
+
+    /// Size in pixels.
+    pub fn font_size(self, px: f32) -> Self {
+        self.shape(|s| s.style.size = Some(px))
+    }
+
+    /// Weight (the nearest face).
+    pub fn font_weight(self, weight: FontWeight) -> Self {
+        self.shape(|s| s.style.weight = weight)
+    }
+
+    /// Slanted.
+    pub fn font_italic(self, italic: bool) -> Self {
+        self.shape(|s| s.style.italic = italic)
+    }
+
+    /// Family: `"ui"`, `"mono"` or a registered font name.
+    pub fn font_family(self, family: impl Into<FontFamily>) -> Self {
+        let family = family.into();
+        self.shape(|s| s.style.family = family)
+    }
+
+    /// Pixels added after every character.
+    pub fn letter_spacing(self, px: f32) -> Self {
+        self.shape(|s| s.style.letter_spacing = px)
+    }
+
+    /// Where lines sit across the box.
+    pub fn horizontal_alignment(self, align: HorizontalAlignment) -> Self {
+        self.shape(|s| s.halign = align)
+    }
+
+    /// Where the lines sit down the box.
+    pub fn vertical_alignment(self, align: VerticalAlignment) -> Self {
+        self.shape(|s| s.valign = align)
+    }
+
+    /// Break lines to fit the width.
+    pub fn wrap(self, wrap: TextWrap) -> Self {
+        self.shape(|s| s.wrap = wrap)
+    }
+
+    /// Shorten lines that do not fit with `…`.
+    pub fn overflow(self, overflow: TextOverflow) -> Self {
+        self.shape(|s| s.overflow = overflow)
+    }
+
+    /// Width of the box (default: the text's own width).
+    pub fn width(self, width: impl Into<Length>) -> Self {
+        let width = width.into();
+        self.shape(|s| s.width = Some(width))
+    }
+
+    /// Height of the box (default: the text's own height).
+    pub fn height(self, height: impl Into<Length>) -> Self {
+        let height = height.into();
+        self.shape(|s| s.height = Some(height))
+    }
 }
 
 impl Node for Text {
     fn layout(&mut self, constraints: Constraints, cx: &mut crate::layout::LayoutCx<'_>) -> Size {
-        let desired = TextMeasure::desired(&self.text.get(), cx.font);
-        self.laid_out.set(desired);
+        let (_, desired) = self
+            .shape
+            .measure(&self.text.get(), cx.font, constraints.max);
+        self.laid_out.set((desired, constraints.max));
         let size = constraints.constrain(desired);
         self.bounds = Rect::from_origin_size(constraints.origin, size);
         size
+    }
+
+    fn measure(&mut self, constraints: Constraints, cx: &mut crate::layout::LayoutCx<'_>) -> Size {
+        let (_, desired) = self
+            .shape
+            .measure(&self.text.get(), cx.font, constraints.max);
+        constraints.constrain(desired)
     }
 
     fn bounds(&self) -> Rect {
@@ -86,12 +212,32 @@ impl Node for Text {
     }
 
     fn paint(&self, cx: &mut RenderCtx<'_>) {
-        let pos = crate::layout::Point::new(self.bounds.x, self.bounds.y);
+        let b = self.bounds;
         let color = self.color.unwrap_or_else(|| cx.theme.text_primary());
+        let layout = cx
+            .font
+            .fonts()
+            .layout(&self.text.get(), &self.shape.options(cx.font, b.w));
+        let free = |room: f32, used: f32, at: f32| (room - used).max(0.0) * at;
+        let down = match self.shape.valign {
+            VerticalAlignment::Top => 0.0,
+            VerticalAlignment::Center => 0.5,
+            VerticalAlignment::Bottom => 1.0,
+        };
+        let across = match self.shape.halign {
+            HorizontalAlignment::Left => 0.0,
+            HorizontalAlignment::Center => 0.5,
+            HorizontalAlignment::Right => 1.0,
+        };
+        let mut y = b.y + free(b.h, layout.height, down);
         // Text wider than the laid-out bounds stays inside them: a repaint of
         // just these bounds must be able to erase everything this drew.
-        cx.canvas.push_clip(self.bounds, Radii::ZERO);
-        cx.draw_text(pos, &self.text.get(), color);
+        cx.canvas.push_clip(b, Radii::ZERO);
+        for line in &layout.lines {
+            let x = b.x + free(b.w, line.run.width, across);
+            cx.draw_run(Point::new(x, y), &line.run, color);
+            y += layout.line_height;
+        }
         cx.canvas.pop_clip();
     }
 
@@ -103,6 +249,7 @@ impl Node for Text {
         let rect = self.bounds;
         let probe: Rc<dyn Measure> = Rc::new(TextMeasure {
             text: self.text.downgrade(),
+            shape: self.shape.clone(),
             laid_out: self.laid_out.clone(),
         });
         let h = self.text.subscribe(move || {
@@ -174,3 +321,7 @@ mod tests {
         assert!(weak.upgrade().is_none(), "probe kept the signal alive");
     }
 }
+
+#[cfg(test)]
+#[path = "plain_text_style_tests.rs"]
+mod style_tests;

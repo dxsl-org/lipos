@@ -13,6 +13,7 @@ use crate::canvas::Color;
 use crate::font_context::FontContext;
 use crate::layout::{Point, Rect, Size};
 use crate::render_ctx::RenderCtx;
+use crate::text::FontId;
 use lipos_text::font_atlas::MAX_FONT_PX;
 
 /// One placed word: `spans[span].text[start..end]` at `rect`.
@@ -23,6 +24,7 @@ pub(crate) struct Word {
     pub end: u32,
     pub rect: Rect,
     pub size_px: f32,
+    pub font: FontId,
 }
 
 /// Wrapped text: its words and the size they cover.
@@ -55,11 +57,13 @@ pub(crate) fn wrap(
     let base_px = font_px(base_px, font.size_px());
     let mut words = Vec::new();
     let (mut x, mut y, mut widest) = (0.0f32, 0.0f32, 0.0f32);
-    let mut row_h = font.line_height_at(base_px);
+    let fonts = font.fonts();
+    let mut row_h = fonts.line_height(FontId::UI, base_px);
     for (index, span) in spans.iter().enumerate() {
         let size_px = font_px(span.size_px.unwrap_or(base_px), base_px);
-        let line_h = font.line_height_at(size_px);
-        let space_w = font.measure_at(" ", size_px);
+        let face = span.font();
+        let line_h = fonts.line_height(face, size_px);
+        let space_w = fonts.measure(" ", face, size_px);
         let bytes = span.text.as_bytes();
         let mut i = 0;
         while i < bytes.len() {
@@ -77,7 +81,7 @@ pub(crate) fn wrap(
                     while i < bytes.len() && !matches!(bytes[i], b' ' | b'\n') {
                         i += 1;
                     }
-                    let w = font.measure_at(&span.text[start..i], size_px);
+                    let w = fonts.measure(&span.text[start..i], face, size_px);
                     if x > 0.0 && x + w > max_w {
                         (x, y, row_h) = (0.0, y + row_h + line_spacing, line_h);
                     }
@@ -89,6 +93,7 @@ pub(crate) fn wrap(
                         end: i as u32,
                         rect: Rect::new(x, y, w, line_h),
                         size_px,
+                        font: face,
                     });
                     x += w;
                     widest = widest.max(x);
@@ -138,7 +143,8 @@ pub(crate) fn paint_words(
         if let Some(bg) = bg {
             cx.canvas.fill_rect(chip, bg);
         }
-        cx.draw_text_at_size(rect.origin(), text, color, word.size_px);
+        let run = cx.font.fonts().shape(text, word.font, word.size_px);
+        cx.draw_run(rect.origin(), &run, color);
         if span.link.is_some() {
             let y = rect.y + rect.h - 1.0;
             cx.canvas

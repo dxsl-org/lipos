@@ -125,7 +125,14 @@ fn fixture(name: &str) -> std::path::PathBuf {
 #[test]
 fn fixtures_match_their_snapshots() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    for name in ["counter", "widgets", "components", "todo", "visuals"] {
+    for name in [
+        "counter",
+        "widgets",
+        "components",
+        "todo",
+        "visuals",
+        "typography",
+    ] {
         let rust = gen(&std::fs::read_to_string(fixture(name)).unwrap());
         let snap = dir.join(format!("snapshots/{name}.rs"));
         if std::env::var_os("UPDATE_SNAPSHOTS").is_some() {

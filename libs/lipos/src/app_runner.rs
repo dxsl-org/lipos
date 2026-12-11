@@ -209,10 +209,26 @@ impl App {
     /// Replace the default font (e.g. after a DPI change); the next tick lays
     /// out and repaints everything. Invalid bytes keep the current font.
     pub fn set_font(&mut self, font_bytes: &[u8], size_px: f32) {
-        if let Some(ctx) = FontContext::with_font(font_bytes, size_px) {
-            self.font_ctx = ctx;
+        if self.font_ctx.set_default_font(font_bytes, size_px) {
             self.layout_dirty = true;
         }
+    }
+
+    /// Make a font usable by name (`font_family: "name"` in `.lps`,
+    /// [`FontFamily::Named`](crate::text::FontFamily) in Rust); `None` if the
+    /// bytes are not a usable TrueType/OpenType font. Register `name-bold`,
+    /// `name-italic` and `name-bold-italic` for its other faces.
+    pub fn register_font(&mut self, name: &str, font_bytes: &[u8]) -> Option<crate::text::FontId> {
+        let id = self.font_ctx.fonts_mut().register(name, font_bytes)?;
+        self.layout_dirty = true;
+        Some(id)
+    }
+
+    /// Draw characters the requested font lacks from `font` (for example a
+    /// registered CJK font), after the fallbacks added before it.
+    pub fn add_fallback_font(&mut self, font: crate::text::FontId) {
+        self.font_ctx.fonts_mut().add_fallback(font);
+        self.layout_dirty = true;
     }
 
     /// Draw with `theme` instead of the system theme. The next frame will

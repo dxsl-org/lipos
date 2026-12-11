@@ -176,6 +176,6 @@ impl Fonts {
     /// Advance width of `text` in `font` at `px` pixels: the width of
     /// [`shape`](Self::shape)'s run, without building it.
     pub fn measure(&self, text: &str, font: FontId, px: f32) -> f32 {
-        self.each_glyph(text, font, px, |_| {})
+        self.each_glyph(text, font, px, 0.0, |_| {})
     }
 }

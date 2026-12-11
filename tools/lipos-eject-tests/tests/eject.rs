@@ -41,6 +41,10 @@ mod visuals {
     include!("../../lipos-compiler/tests/snapshots/visuals.rs");
 }
 
+mod typography {
+    include!("../../lipos-compiler/tests/snapshots/typography.rs");
+}
+
 mod widgets {
     use lipos::prelude::widget::*;
 

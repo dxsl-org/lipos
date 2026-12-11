@@ -69,8 +69,14 @@ impl TextRun {
 impl Fonts {
     /// Shape one line of `text` in `font` at `px` pixels.
     pub fn shape(&self, text: &str, font: FontId, px: f32) -> TextRun {
+        self.shape_spaced(text, font, px, 0.0)
+    }
+
+    /// [`shape`](Self::shape) with `letter_spacing` pixels added after every
+    /// glyph.
+    pub fn shape_spaced(&self, text: &str, font: FontId, px: f32, letter_spacing: f32) -> TextRun {
         let mut glyphs = Vec::with_capacity(text.len());
-        let width = self.each_glyph(text, font, px, |g| glyphs.push(g));
+        let width = self.each_glyph(text, font, px, letter_spacing, |g| glyphs.push(g));
         TextRun {
             glyphs,
             px,
@@ -87,6 +93,7 @@ impl Fonts {
         text: &str,
         font: FontId,
         px: f32,
+        spacing: f32,
         mut f: impl FnMut(ShapedGlyph),
     ) -> f32 {
         let mut pen = 0.0;
@@ -110,7 +117,7 @@ impl Fonts {
                     y: 0.0,
                     cluster: start as u32,
                 });
-                pen += self.with(gf, |a| a.glyph_advance(glyph, px));
+                pen += self.with(gf, |a| a.glyph_advance(glyph, px)) + spacing;
                 previous = Some((gf, glyph));
             }
             start = end;

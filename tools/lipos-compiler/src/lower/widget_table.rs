@@ -42,6 +42,22 @@ const LINK: HandlerSpec = on("link", "on_link", &[Kind::Str], Args::Direct);
 
 const STACK: &[PropSpec] = &[PADDING, GAP, WIDTH, HEIGHT];
 
+const FONT_SIZE: PropSpec = method("font_size", Slot::Fixed(Kind::Float), "font_size");
+const WEIGHTS: &[(&str, &str)] = &[
+    ("normal", "Normal"),
+    ("semibold", "SemiBold"),
+    ("bold", "Bold"),
+];
+const FONT_WEIGHT: PropSpec = method(
+    "font_weight",
+    Slot::Enum("FontWeight", WEIGHTS),
+    "font_weight",
+);
+const H_ALIGN: &[(&str, &str)] = &[("left", "Left"), ("center", "Center"), ("right", "Right")];
+const V_ALIGN: &[(&str, &str)] = &[("top", "Top"), ("center", "Center"), ("bottom", "Bottom")];
+const TEXT_WRAP: &[(&str, &str)] = &[("no_wrap", "NoWrap"), ("word_wrap", "WordWrap")];
+const OVERFLOW: &[(&str, &str)] = &[("clip", "Clip"), ("elide", "Elide")];
+
 const JUSTIFY: &[(&str, &str)] = &[
     ("start", "Start"),
     ("end", "End"),
@@ -118,14 +134,40 @@ pub(crate) const WIDGETS: &[Widget] = &[
     widget(
         "Text",
         "ui::Text::new",
-        &[arg("text", Slot::Value(Kind::Str), Some("\"\"")), COLOR],
+        &[
+            arg("text", Slot::Value(Kind::Str), Some("\"\"")),
+            COLOR,
+            FONT_SIZE,
+            FONT_WEIGHT,
+            method("font_italic", Slot::Fixed(Kind::Bool), "font_italic"),
+            method("font_family", Slot::Fixed(Kind::Str), "font_family"),
+            method("letter_spacing", Slot::Fixed(Kind::Float), "letter_spacing"),
+            method(
+                "horizontal_alignment",
+                Slot::Enum("HorizontalAlignment", H_ALIGN),
+                "horizontal_alignment",
+            ),
+            method(
+                "vertical_alignment",
+                Slot::Enum("VerticalAlignment", V_ALIGN),
+                "vertical_alignment",
+            ),
+            method("wrap", Slot::Enum("TextWrap", TEXT_WRAP), "wrap"),
+            method("overflow", Slot::Enum("TextOverflow", OVERFLOW), "overflow"),
+            WIDTH,
+            HEIGHT,
+        ],
         &[],
         Children::None,
     ),
     widget(
         "Button",
         "ui::Button::new",
-        &[arg("text", Slot::Fixed(Kind::Str), Some("\"\""))],
+        &[
+            arg("text", Slot::Fixed(Kind::Str), Some("\"\"")),
+            FONT_SIZE,
+            FONT_WEIGHT,
+        ],
         &[on("clicked", "on_clicked", &[], Args::Direct)],
         Children::None,
     ),
@@ -345,11 +387,16 @@ mod tests {
         }
     }
 
-    /// The fixture Lipos compiles and renders uses every widget, property and
+    /// The fixtures Lipos compiles and renders use every widget, property and
     /// handler of the table, so each one is known to produce working Rust.
     #[test]
-    fn the_widgets_fixture_covers_the_whole_table() {
-        let fixture = include_str!("../../tests/fixtures/widgets.lps");
+    fn the_fixtures_cover_the_whole_table() {
+        let fixture = [
+            include_str!("../../tests/fixtures/widgets.lps"),
+            include_str!("../../tests/fixtures/typography.lps"),
+            include_str!("../../tests/fixtures/visuals.lps"),
+        ]
+        .concat();
         let has = |needle: String| fixture.contains(&needle);
         for w in WIDGETS {
             assert!(

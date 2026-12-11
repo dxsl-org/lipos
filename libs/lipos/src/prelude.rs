@@ -12,6 +12,10 @@ pub use crate::model::{Model, ModelEvent, ModelNotify, ModelRc, VecModel};
 pub use crate::node::IntoNode;
 pub use crate::render::{Bitmap, Color, Paint};
 pub use crate::signal::{Computed, Signal};
+pub use crate::text::{
+    FontFamily, FontWeight, HorizontalAlignment, TextOverflow, TextStyle, TextWrap,
+    VerticalAlignment,
+};
 pub use crate::theme::{
     DarkTheme, KioskTheme, LightTheme, PaperTheme, RobotTheme, SystemPalette, Theme, DARK_THEME,
     LIGHT_THEME, PAPER_THEME,

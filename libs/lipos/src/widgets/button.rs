@@ -9,6 +9,7 @@ use crate::event::{Event, EventCx, MouseButton};
 use crate::layout::{Constraints, Point, Rect, Size};
 use crate::node::Node;
 use crate::render_ctx::RenderCtx;
+use crate::text::{FontWeight, TextStyle};
 use lipos_raster::CONTROL_RADIUS;
 
 const PAD: f32 = 6.0;
@@ -20,6 +21,7 @@ const PAD: f32 = 6.0;
 pub struct Button {
     pub(crate) label: String,
     pub(crate) on_click: Box<dyn Fn()>,
+    style: TextStyle,
     hovered: bool,
     pressed: bool,
     bounds: Rect,
@@ -32,6 +34,7 @@ impl Button {
         Self {
             label: label.into(),
             on_click: Box::new(|| {}),
+            style: TextStyle::default(),
             hovered: false,
             pressed: false,
             bounds: Rect::ZERO,
@@ -43,13 +46,30 @@ impl Button {
         self.on_click = Box::new(f);
         self
     }
+
+    /// Label size in pixels.
+    pub fn font_size(mut self, px: f32) -> Self {
+        self.style.size = Some(px);
+        self
+    }
+
+    /// Label weight (the nearest face).
+    pub fn font_weight(mut self, weight: FontWeight) -> Self {
+        self.style.weight = weight;
+        self
+    }
 }
 
 impl Node for Button {
     fn layout(&mut self, constraints: Constraints, cx: &mut crate::layout::LayoutCx<'_>) -> Size {
+        let o = cx.font.options(&self.style);
+        let fonts = cx.font.fonts();
         let desired = Size {
-            w: cx.font.measure(&self.label) + PAD * 2.0,
-            h: cx.font.line_height() + PAD * 2.0,
+            w: fonts
+                .shape_spaced(&self.label, o.font, o.px, o.letter_spacing)
+                .width
+                + PAD * 2.0,
+            h: fonts.line_height(o.font, o.px) + PAD * 2.0,
         };
         let size = constraints.constrain(desired);
         self.bounds = Rect::from_origin_size(constraints.origin, size);
@@ -78,10 +98,15 @@ impl Node for Button {
             &Paint::from(cx.theme.border()),
         );
 
-        let x = b.x + (b.w - cx.measure(&self.label)) * 0.5;
-        let y = b.y + (b.h - cx.line_height()) * 0.5;
+        let o = cx.font.options(&self.style);
+        let run = cx
+            .font
+            .fonts()
+            .shape_spaced(&self.label, o.font, o.px, o.letter_spacing);
+        let x = b.x + (b.w - run.width) * 0.5;
+        let y = b.y + (b.h - run.line_height) * 0.5;
         let text = cx.theme.text_primary();
-        cx.draw_text(Point::new(x, y), &self.label, text);
+        cx.draw_run(Point::new(x, y), &run, text);
     }
 
     fn is_focusable(&self) -> bool {

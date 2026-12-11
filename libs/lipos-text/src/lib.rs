@@ -13,5 +13,6 @@ extern crate alloc;
 
 pub mod font_atlas;
 pub mod fonts;
+pub mod layout;
 pub mod run;
 pub mod typography;
