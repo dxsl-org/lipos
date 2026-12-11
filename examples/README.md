@@ -15,6 +15,7 @@ UPDATE_FRAMES=1 cargo test -p lipos-examples  # re-record frames after a visible
 | Visual and input features | `lps/{styled_text,boxes,text_fields,keys,focus,timer,animation,flex,drawing,rich_text}.lps` | `cargo run -p lipos-examples --bin feature -- <name>` |
 | 7GUIs | `lps/gui7_*.lps` | `cargo run -p lipos-examples --bin gui7_<task>` |
 | Demo apps | `lps/app_*.lps`: image generator (background thread), settings (pages, theme switch), dashboard (timers, charts), notes (long list, clipboard, CJK fallback) | `cargo run -p lipos-examples --bin app_<name>` |
+| Port of Cellos' robot dashboard | `lps/robot_dashboard.lps`: the original simulation in `.lps`, tested against it | `cargo run -p lipos-examples --bin robot_dashboard` |
 
 The Rust each group's `.lps` names (paint functions, models, workers) is in
 `src/{features,features2,gui7,apps}.rs`. All `.lps` files of the crate share one

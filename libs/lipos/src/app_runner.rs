@@ -244,6 +244,20 @@ impl App {
         }
     }
 
+    /// The default text size in pixels.
+    pub fn font_size(&self) -> f32 {
+        self.font_ctx.size_px()
+    }
+
+    /// Draw the default font at `size_px` (e.g. after a DPI change); the next
+    /// tick lays out and repaints everything. A size outside (0, 128] is
+    /// ignored.
+    pub fn set_font_size(&mut self, size_px: f32) {
+        if self.font_ctx.set_size_px(size_px) {
+            self.layout_dirty = true;
+        }
+    }
+
     /// Make a font usable by name (`font_family: "name"` in `.lps`,
     /// [`FontFamily::Named`](crate::text::FontFamily) in Rust); `None` if the
     /// bytes are not a usable TrueType/OpenType font. Register `name-bold`,

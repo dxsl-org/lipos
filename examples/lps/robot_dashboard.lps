@@ -1,0 +1,89 @@
+// Port of Cellos' robot-dashboard (gui/cells/apps/robot-dashboard): simulated
+// sensors every 500 ms, gauges that ease to each reading, speed/gain sliders,
+// START/STOP, and an event log of the latest 200 lines. The simulation is the
+// original's arithmetic (sim.rs), written in .lps.
+component RobotDashboard {
+    pub property <int> t;
+    pub property <float> battery: 1.0;
+    pub property <float> cpu: 0.2;
+    pub property <float> motor: 0.2;
+    pub property <float> speed: 0.5;
+    pub property <float> gain: 0.3;
+    pub property <bool> running: true;
+    pub property <[string]> log;
+
+    // A triangle wave 0.1–0.9 over 20 ticks.
+    fn cpu_at(n: int) -> float {
+        (n % 20) < 10 ? 0.1 + (n % 20) / 20.0 * 1.6 : 0.9 - ((n % 20) / 20.0 - 0.5) * 1.6
+    }
+    fn percent(v: float) -> int { round(v * 100.0) }
+
+    fn note(line: string) {
+        log.push(line);
+        if log.length > 200 { log.remove(0); }
+    }
+
+    fn tick() {
+        t += 1;
+        battery = clamp(1.0 - t * 0.001, 0.7, 1.0);
+        cpu = cpu_at(t);
+        motor = clamp(0.2 + t * 0.003, 0.2, 0.8);
+        if t % 10 == 0 { note("t=\{t / 2}s  Battery \{percent(battery)}%"); }
+        if t % 7 == 0 { note("t=\{t / 2}s  CPU \{percent(cpu)}%"); }
+        if t % 15 == 0 { note("t=\{t / 2}s  Motor \{round(20.0 + motor * 80.0)}C"); }
+    }
+
+    Timer { interval: 500ms; triggered => { tick(); } }
+
+    Column {
+        gap: 8px;
+        FlexRow {
+            gap: 16px;
+            padding: 8px;
+            Column {
+                grow: 1;
+                gap: 6px;
+                padding: 8px;
+                Text { text: "SENSORS"; }
+                Text { text: "Battery \{percent(battery)}%"; }
+                ProgressBar { value: battery; show_label: true; animate value { duration: 300ms; } }
+                Text { text: "CPU \{percent(cpu)}%"; }
+                ProgressBar { value: cpu; show_label: true; animate value { duration: 300ms; } }
+                Text { text: "Motor \{round(20.0 + motor * 80.0)}C"; }
+                ProgressBar { value: motor; show_label: true; animate value { duration: 300ms; } }
+            }
+            Column {
+                grow: 1;
+                gap: 10px;
+                padding: 8px;
+                Text { text: "CONTROLS"; }
+                FlexRow {
+                    gap: 8px;
+                    align_items: center;
+                    Text { text: "Speed"; }
+                    Slider { value @= speed; grow: 1; }
+                    Text { text: "\{round(speed * 100.0) / 100.0}"; }
+                }
+                FlexRow {
+                    gap: 8px;
+                    align_items: center;
+                    Text { text: "Gain"; }
+                    Slider { value @= gain; grow: 1; }
+                    Text { text: "\{round(gain * 100.0) / 100.0}"; }
+                }
+                Row {
+                    gap: 12px;
+                    Button { text: "STOP"; clicked => { running = false; } }
+                    Button { text: "START"; clicked => { running = true; } }
+                }
+                Text { text: running ? "RUNNING" : "STOPPED"; }
+            }
+        }
+        Column {
+            gap: 4px;
+            padding: 8px;
+            Text { text: "EVENT LOG"; }
+            ListView { item_height: 22px; for line in log { Text { text: line; } } }
+        }
+    }
+}

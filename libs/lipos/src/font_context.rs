@@ -44,6 +44,16 @@ impl FontContext {
         }
     }
 
+    /// Keep the default font, draw it at `size_px`; `false`, changing
+    /// nothing, if the size is outside (0, 128].
+    pub fn set_size_px(&mut self, size_px: f32) -> bool {
+        let ok = lipos_text::font_atlas::supported_size(size_px);
+        if ok {
+            self.size_px = size_px;
+        }
+        ok
+    }
+
     /// The default text size in pixels.
     pub fn size_px(&self) -> f32 {
         self.size_px

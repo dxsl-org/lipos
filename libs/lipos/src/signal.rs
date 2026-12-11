@@ -166,8 +166,13 @@ impl<T: 'static> Signal<T> {
 
     /// Take `source`'s value now and each time it changes, for as long as this
     /// signal lives. `source` is anything a widget property takes: a
-    /// `Signal`, a `Computed` or a constant. Setting this signal directly still
-    /// works; the next change of `source` overwrites it.
+    /// `Signal`, a `Computed` or a constant.
+    ///
+    /// Each call *adds* a source; it does not replace earlier ones. A signal
+    /// may follow several (a component property bound by its parent and
+    /// shared `@=` with a child's widget follows both), and the latest change
+    /// of any of them wins, as does a direct `set`. There is no unfollow: to
+    /// switch sources, follow one signal you set yourself.
     pub fn follow(&self, source: impl Into<crate::value::Value<T>>)
     where
         T: Clone + PartialEq,
@@ -523,5 +528,39 @@ mod tests {
         assert_eq!(r.x, 0.0);
         assert_eq!(r.w, 30.0);
         assert!(d.take().is_none());
+    }
+}
+
+#[cfg(test)]
+mod follow_tests {
+    use super::Signal;
+
+    #[test]
+    fn following_adds_a_source_and_the_latest_change_wins() {
+        // A component property: shared with a child's widget, then bound by
+        // the parent. Both directions must keep working.
+        let note = Signal::new(0);
+        let child_field = Signal::new(0);
+        child_field.bind(&note);
+        let parent_value = Signal::new(1);
+        note.follow(&parent_value);
+        assert_eq!((note.value(), child_field.value()), (1, 1));
+        parent_value.set(2);
+        assert_eq!((note.value(), child_field.value()), (2, 2));
+        child_field.set(3);
+        assert_eq!(
+            note.value(),
+            3,
+            "an edit in the child still reaches the property"
+        );
+
+        let a = Signal::new(10);
+        let b = Signal::new(20);
+        let dst = Signal::new(0);
+        dst.follow(&a);
+        dst.follow(&b);
+        assert_eq!(dst.value(), 20);
+        a.set(11);
+        assert_eq!(dst.value(), 11, "earlier sources stay followed");
     }
 }
