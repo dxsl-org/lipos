@@ -30,6 +30,15 @@ const fn on(
         method,
         params,
         args,
+        ret: None,
+    }
+}
+
+/// A handler returning `bool` (`true`: handled).
+const fn on_bool(name: &'static str, method: &'static str, params: &'static [Kind]) -> HandlerSpec {
+    HandlerSpec {
+        ret: Some(Kind::Bool),
+        ..on(name, method, params, Args::Direct)
     }
 }
 
@@ -207,9 +216,19 @@ pub(crate) const WIDGETS: &[Widget] = &[
         &[
             arg("text", Slot::Bound(Kind::Str), Some("\"\"")),
             method("placeholder", Slot::Value(Kind::Str), "placeholder"),
+            method("multiline", Slot::Fixed(Kind::Bool), "multiline"),
+            method("password", Slot::Fixed(Kind::Bool), "password"),
+            method("read_only", Slot::Fixed(Kind::Bool), "read_only"),
+            method("max_length", Slot::Fixed(Kind::Count), "max_length"),
+            FONT_SIZE,
+            method("font_family", Slot::Fixed(Kind::Str), "font_family"),
             WIDTH,
+            HEIGHT,
         ],
-        &[on("submitted", "on_submitted", &[Kind::Str], Args::Direct)],
+        &[
+            on("submitted", "on_submitted", &[Kind::Str], Args::Direct),
+            on("edited", "on_edited", &[Kind::Str], Args::Direct),
+        ],
         Children::None,
     ),
     widget(
@@ -246,6 +265,16 @@ pub(crate) const WIDGETS: &[Widget] = &[
         Children::None,
     ),
     widget("ScrollArea", "ui::ScrollArea::new", &[], &[], Children::One),
+    widget(
+        "KeyArea",
+        "ui::KeyArea::new",
+        &[],
+        &[
+            on_bool("key_pressed", "on_key_pressed", &[Kind::KeyEvent]),
+            on_bool("key_released", "on_key_released", &[Kind::KeyEvent]),
+        ],
+        Children::One,
+    ),
     widget(
         "TouchArea",
         "ui::TouchArea::new",
@@ -395,6 +424,7 @@ mod tests {
             include_str!("../../tests/fixtures/widgets.lps"),
             include_str!("../../tests/fixtures/typography.lps"),
             include_str!("../../tests/fixtures/visuals.lps"),
+            include_str!("../../tests/fixtures/input.lps"),
         ]
         .concat();
         let has = |needle: String| fixture.contains(&needle);

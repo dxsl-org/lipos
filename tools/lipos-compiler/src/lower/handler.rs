@@ -37,7 +37,17 @@ impl Lower<'_> {
                 continue;
             };
             let params: Vec<Ty> = spec.params.iter().map(|k| k.ty()).collect();
-            if let Some(closure) = self.closure(h, &params, spec.args, None) {
+            let ret = spec.ret.map(|k| k.ty());
+            // A handler that returns something returns `false` unless it says.
+            let defaulted;
+            let h = match &ret {
+                Some(_) if !h.body.iter().any(|s| matches!(s, Stmt::Return(_))) => {
+                    defaulted = returning_false(h);
+                    &defaulted
+                }
+                _ => h,
+            };
+            if let Some(closure) = self.closure(h, &params, spec.args, ret.as_ref()) {
                 calls.push(call(&format!(".{}", spec.method), &[closure]));
             }
         }
@@ -220,4 +230,15 @@ pub(super) fn closure_params(args: Args, params: &[Ty], names: &[String]) -> (St
         ),
         _ => (unnamed(), Vec::new()),
     }
+}
+
+/// `h` with `return false;` at its end.
+fn returning_false(h: &Handler) -> Handler {
+    use crate::syntax::ast::{Expr, ExprKind};
+    let mut h = h.clone();
+    h.body.push(Stmt::Return(Expr {
+        kind: ExprKind::Bool(false),
+        span: h.name.span.clone(),
+    }));
+    h
 }

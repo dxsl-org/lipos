@@ -121,6 +121,7 @@ impl Lower<'_> {
                 None => {
                     self.props.iter().any(|p| p.var == word)
                         || self.callback(word).is_some()
+                        || self.focus_vars.iter().any(|(_, v)| v == word)
                         || matches!(self.named(word), Some(Named::Component(_)))
                 }
             };

@@ -104,6 +104,13 @@ impl Lower<'_> {
             }
             if let Some(widget) = widgets::find(&el.name.text) {
                 self.named.push((id.text.clone(), Named::Widget(widget)));
+                if super::focus::FOCUSABLE.contains(&widget.name)
+                    && self.focus_targets.contains(&id.text)
+                {
+                    let var = self.member_var(el, "focus");
+                    lines.push(format!("let {var} = FocusHandle::new();"));
+                    self.focus_vars.push((id.text.clone(), var));
+                }
                 for spec in widget.props {
                     let Some((ty, conv)) = exposed(spec.slot) else {
                         continue;

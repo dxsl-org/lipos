@@ -18,6 +18,7 @@ mod element_checks;
 mod emit;
 mod expr;
 mod expr_ops;
+mod focus;
 mod functions;
 mod handler;
 mod iface;
@@ -46,8 +47,8 @@ use types::Types;
 /// What the generated modules import; every generated name comes from here.
 const IMPORTS: &str = "use super::*;\nuse ::lipos::__lps::{\n    \
     format, ui, vec, AlignContent, AlignItems, Box, Callback, Color, FlexItem, FlexWrap,\n    \
-    FontWeight, HorizontalAlignment, IntoNode, Justify, Length, ModelRc, Node, Paint, Rc,\n    \
-    Signal, String, TextOverflow, TextSpan, TextWrap, ToString, TreeSlot, Vec,\n    \
+    FocusHandle, FontWeight, HorizontalAlignment, IntoNode, Justify, KeyEvent, Length, ModelRc,\n    \
+    Node, Paint, Rc, Signal, String, TextOverflow, TextSpan, TextWrap, ToString, TreeSlot, Vec,\n    \
     VerticalAlignment,\n};\n\
     const _: () = ::lipos::__lps::ABI_V1;\n";
 
@@ -129,6 +130,9 @@ pub(crate) struct Lower<'a> {
     pub current: String,
     /// It has a `slot;`: its tree is built around its user's children.
     pub slotted: bool,
+    /// Element names `.focus()` is called on, and their handles once declared.
+    pub focus_targets: Vec<String>,
+    pub focus_vars: Vec<(String, String)>,
     pub props: Vec<Prop>,
     pub locals: Vec<Local>,
     /// Element names in scope.
@@ -252,6 +256,8 @@ pub(crate) fn generate<'a>(
         types,
         current: String::new(),
         slotted: false,
+        focus_targets: Vec::new(),
+        focus_vars: Vec::new(),
         props: Vec::new(),
         locals: Vec::new(),
         named: Vec::new(),

@@ -90,11 +90,14 @@ impl Harness {
 
     /// Presses and releases `key` with no modifiers.
     pub fn press(&mut self, key: KeyCode) {
+        self.press_with(key, Modifiers::default());
+    }
+
+    /// Presses and releases `key` with `modifiers` held (`Ctrl+C`:
+    /// `press_with(KeyCode::Char('c'), Modifiers::new(false, true, false, false))`).
+    pub fn press_with(&mut self, key: KeyCode, modifiers: Modifiers) {
         self.send(&[
-            Event::KeyPress {
-                key,
-                modifiers: Modifiers::default(),
-            },
+            Event::KeyPress { key, modifiers },
             Event::KeyRelease { key },
         ]);
     }

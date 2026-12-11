@@ -194,6 +194,9 @@ impl Lower<'_> {
             }
         }
         calls.extend(self.handlers(el, widget));
+        if let Some(var) = el.id.as_ref().and_then(|id| self.focus_var(&id.text)) {
+            calls.push(call(".focus_handle", &[format!("&{var}")]));
+        }
         let args: Vec<String> = args.into_iter().map(|a| a.unwrap_or_default()).collect();
         let base = match widget.children {
             Children::None if rows => self.list_rows(el),

@@ -21,6 +21,8 @@
 
 #[path = "app_focus.rs"]
 mod app_focus;
+#[path = "app_input.rs"]
+mod app_input;
 
 extern crate alloc;
 use crate::canvas::{Paint, Radii};
@@ -127,6 +129,12 @@ pub struct App {
     action_queue: ActionQueue,
     /// Active toast notifications, in chronological order.
     toast_entries: VecDeque<crate::widgets::toast::ToastEntry>,
+    /// Clipboard and input method.
+    platform: Rc<dyn crate::platform::Platform>,
+    /// Where text was last reported typed.
+    text_input: Option<crate::layout::Rect>,
+    /// The last left press, for double clicks.
+    clicks: app_input::Clicks,
 }
 
 impl App {
@@ -150,6 +158,9 @@ impl App {
             overlays: Vec::new(),
             action_queue: ActionQueue::default(),
             toast_entries: VecDeque::new(),
+            platform: Rc::new(crate::platform::LocalPlatform::default()),
+            text_input: None,
+            clicks: app_input::Clicks::default(),
         }
     }
 
@@ -273,6 +284,7 @@ impl App {
                 self.layout_dirty = true;
             }
         }
+        self.clicks.advance(dt_ms);
         // ── Advance animations ────────────────────────────────────────────────
         // Animations update Signal<f32> values which trigger dirty-region marks
         // via their subscriptions — no explicit dirty flag needed here.
@@ -289,6 +301,8 @@ impl App {
         // Text changed since the last frame refreshes its metrics before input
         // is hit-tested against them.
         self.remeasure();
+        // Focus asked for from code since the last tick takes this tick's keys.
+        self.serve_focus_requests();
 
         // ── Process input events ──────────────────────────────────────────────
         for ev in events {
@@ -304,7 +318,11 @@ impl App {
             }
             if matches!(
                 ev,
-                Event::KeyPress { .. } | Event::KeyRelease { .. } | Event::Char(_)
+                Event::KeyPress { .. }
+                    | Event::KeyRelease { .. }
+                    | Event::Char(_)
+                    | Event::ImePreedit { .. }
+                    | Event::ImeCommit(_)
             ) {
                 self.route_key(ev);
                 continue;
@@ -341,6 +359,7 @@ impl App {
 
             // Route event: topmost overlay wins, then falls through if non-blocking.
             self.dispatch(ev);
+            self.after_press(ev);
         }
 
         // ── Software key-repeat injection ─────────────────────────────────────
@@ -438,6 +457,9 @@ impl App {
             self.repaint_focus(ring);
             self.resubscribe();
         }
+
+        self.serve_focus_requests();
+        self.report_text_input();
 
         // ── Path B: render accumulated dirty region ───────────────────────────
         let damage = self.dirty_region.borrow_mut().take();
@@ -544,7 +566,8 @@ impl App {
     /// Route `ev`: the topmost overlay first; a non-blocking overlay passes
     /// on what it does not consume, a blocking one keeps everything.
     fn dispatch(&mut self, ev: &Event) {
-        let cx = EventCx::new(&self.dirty_region, &self.action_queue);
+        let platform = Rc::clone(&self.platform);
+        let cx = EventCx::new(&self.dirty_region, &self.action_queue).with_platform(&*platform);
         if let Some(top) = self.overlays.last_mut() {
             if top.widget.event(ev, &cx) || top.blocking {
                 return;

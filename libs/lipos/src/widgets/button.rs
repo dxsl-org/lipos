@@ -19,6 +19,7 @@ const PAD: f32 = 6.0;
 /// `on_clicked` is called synchronously inside `event()` when a confirmed
 /// left-click occurs (press + release on the button bounds).
 pub struct Button {
+    focus: Option<crate::FocusHandle>,
     pub(crate) label: String,
     pub(crate) on_click: Box<dyn Fn()>,
     style: TextStyle,
@@ -32,6 +33,7 @@ impl Button {
     /// click does.
     pub fn new(label: impl Into<String>) -> Self {
         Self {
+            focus: None,
             label: label.into(),
             on_click: Box::new(|| {}),
             style: TextStyle::default(),
@@ -56,6 +58,14 @@ impl Button {
     /// Label weight (the nearest face).
     pub fn font_weight(mut self, weight: FontWeight) -> Self {
         self.style.weight = weight;
+        self
+    }
+}
+
+impl Button {
+    /// Let `handle.focus()` give this widget the keyboard focus.
+    pub fn focus_handle(mut self, handle: &crate::FocusHandle) -> Self {
+        self.focus = Some(handle.clone());
         self
     }
 }
@@ -111,6 +121,19 @@ impl Node for Button {
 
     fn is_focusable(&self) -> bool {
         true
+    }
+
+    fn take_focus_request(&mut self) -> bool {
+        self.focus.as_ref().is_some_and(crate::FocusHandle::take)
+    }
+
+    fn collect_dirty_handles(
+        &mut self,
+        region: crate::dirty::DirtyRegion,
+    ) -> alloc::vec::Vec<crate::signal::SubscriptionHandle> {
+        self.focus
+            .as_ref()
+            .map_or_else(alloc::vec::Vec::new, |f| f.watch(&region))
     }
 
     fn activate(&mut self) -> bool {

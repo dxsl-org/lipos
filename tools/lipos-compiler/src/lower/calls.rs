@@ -172,6 +172,15 @@ impl Lower<'_> {
                 add_captures(captures, &l);
                 format!("{};", l.code)
             }
+            ExprKind::MethodCall(obj, f, args)
+                if f.text == "focus" && args.is_empty() && self.focus_var(&obj.text).is_some() =>
+            {
+                let var = self.focus_var(&obj.text).unwrap_or_default();
+                if !captures.contains(&var) {
+                    captures.push(var.clone());
+                }
+                format!("{var}.focus();")
+            }
             ExprKind::MethodCall(obj, f, args) if self.list_prop(obj).is_some() => {
                 self.list_edit(e, obj, f, args, captures)?
             }
@@ -213,8 +222,18 @@ impl Lower<'_> {
     fn component_fn(&mut self, obj: &Name, f: &Name) -> Option<Signature> {
         let Some(Named::Component(comp)) = self.named(&obj.text).cloned() else {
             let message = match self.named(&obj.text) {
+                Some(Named::Widget(w)) if f.text == "focus" => format!(
+                    "`{}` is a {}, which cannot take the focus; {} can",
+                    obj.text,
+                    w.name,
+                    super::focus::FOCUSABLE.join(", ")
+                ),
                 Some(Named::Widget(w)) => {
-                    format!("{} has no functions; only components do", w.name)
+                    format!(
+                        "{} has no functions; only components do (and `.focus()` on elements \
+                         that take the focus)",
+                        w.name
+                    )
                 }
                 _ => self.member_error(obj, &f.text),
             };

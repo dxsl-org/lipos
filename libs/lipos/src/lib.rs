@@ -23,6 +23,7 @@ mod canvas;
 mod component;
 mod dirty;
 pub mod event;
+mod focus;
 mod font_context;
 pub mod layout;
 mod layout_cx;
@@ -33,6 +34,7 @@ pub mod model;
 pub mod navigation;
 pub mod node;
 mod overlay;
+pub mod platform;
 pub mod prelude;
 mod render_ctx;
 mod renderer;
@@ -59,8 +61,10 @@ pub mod render {
 
 pub use app_runner::App;
 pub use component::{Callback, TreeSlot};
+pub use focus::FocusHandle;
 pub use node::IntoNode;
 pub use node::Node;
+pub use platform::{LocalPlatform, Platform};
 pub use renderer::TargetRenderer;
 pub use signal::{Computed, Signal};
 pub use target::{BufferTarget, PixelTarget};
@@ -96,8 +100,9 @@ pub mod __lps {
     pub use crate::text::{
         FontWeight, HorizontalAlignment, TextOverflow, TextWrap, VerticalAlignment,
     };
+    pub use crate::widgets::KeyEvent;
     pub use crate::widgets::{AlignContent, AlignItems, FlexItem, FlexWrap, Justify, TextSpan};
-    pub use crate::{Callback, IntoNode, Node, Signal, TreeSlot};
+    pub use crate::{Callback, FocusHandle, IntoNode, Node, Signal, TreeSlot};
     pub use alloc::{boxed::Box, format, rc::Rc, string::String, string::ToString, vec, vec::Vec};
 }
 

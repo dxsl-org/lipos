@@ -37,6 +37,8 @@ impl<'a> Lower<'a> {
         self.current = comp.name.text.clone();
         self.hidden = super::scope::hidden_names(&comp.body);
         self.slotted = super::slots::has_slot(&comp.body);
+        self.focus_targets = super::focus::focus_targets(comp);
+        self.focus_vars.clear();
         for (span, message) in super::slots::slot_errors(&comp.body) {
             self.error(span, message);
         }

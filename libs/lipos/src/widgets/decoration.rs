@@ -25,6 +25,8 @@ pub(crate) struct Look {
     pub opacity: Value<f32>,
     pub clip: Value<bool>,
     pub themed: bool,
+    pub enabled: Value<bool>,
+    pub focusable: Value<bool>,
 }
 
 impl Look {
@@ -37,6 +39,8 @@ impl Look {
             opacity: Value::constant(1.0),
             clip: Value::constant(false),
             themed: false,
+            enabled: Value::constant(true),
+            focusable: Value::constant(true),
         }
     }
 
@@ -48,7 +52,9 @@ impl Look {
         cx: &mut RenderCtx<'_>,
         content: impl FnOnce(&mut RenderCtx<'_>),
     ) {
-        let alpha = *self.opacity.get();
+        // A disabled box is drawn at half its opacity.
+        let dim = if *self.enabled.get() { 1.0 } else { 0.5 };
+        let alpha = *self.opacity.get() * dim;
         if alpha <= 0.0 {
             return;
         }
@@ -104,6 +110,11 @@ impl Look {
         }
         if let Some(c) = &self.border_color {
             handles.push(c.subscribe(mark()));
+        }
+        // Enabling and focusability change what takes focus: a layout rebuilds it.
+        for flag in [&self.enabled, &self.focusable] {
+            let region = region.clone();
+            handles.push(flag.subscribe(move || region.borrow_mut().request_layout()));
         }
         handles
     }
@@ -174,6 +185,19 @@ impl Decoration {
         self.look.clip = clip.into();
         self
     }
+
+    /// `false`: the child is drawn greyed (half opacity), gets no input and
+    /// cannot take the focus.
+    pub fn enabled(mut self, enabled: impl Into<Value<bool>>) -> Self {
+        self.look.enabled = enabled.into();
+        self
+    }
+
+    /// `false`: nothing inside can take the keyboard focus.
+    pub fn focusable(mut self, focusable: impl Into<Value<bool>>) -> Self {
+        self.look.focusable = focusable.into();
+        self
+    }
 }
 
 impl Node for Decoration {
@@ -199,7 +223,11 @@ impl Node for Decoration {
     }
 
     fn event(&mut self, event: &Event, cx: &EventCx<'_>) -> bool {
-        self.child.event(event, cx)
+        *self.look.enabled.get() && self.child.event(event, cx)
+    }
+
+    fn children_focusable(&self) -> bool {
+        *self.look.enabled.get() && *self.look.focusable.get()
     }
 
     fn collect_dirty_handles(&mut self, region: DirtyRegion) -> Vec<SubscriptionHandle> {

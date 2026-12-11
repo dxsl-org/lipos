@@ -16,6 +16,10 @@ pub(crate) enum Kind {
     Brush,
     /// A list of strings (`Vec<String>`).
     StrList,
+    /// A key, as `KeyArea` reports it (`KeyEvent`).
+    KeyEvent,
+    /// A count (`usize`) given as an int.
+    Count,
 }
 
 /// How a property's value reaches the builder.
@@ -84,6 +88,9 @@ pub(crate) struct HandlerSpec {
     pub method: &'static str,
     pub params: &'static [Kind],
     pub args: Args,
+    /// What the handler returns (`None`: nothing); without `return` it
+    /// returns `false`.
+    pub ret: Option<Kind>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -127,6 +127,8 @@ How the parser tells the forms apart:
 
 A member is read like a property (§4.2): it follows in values and `if` conditions, is read when the handler runs in handlers and action functions, and is an error in fixed properties and defaults. The property a widget's member comes from may still be bound: `text: e` makes the member follow `e`, `text @= p` makes the member the property `p` itself.
 
+`name.focus();` in a handler or action function gives a named `TextEdit`, `KeyArea`, `Button`, `Checkbox` or `Slider` the keyboard focus (it holds a `FocusHandle` in Rust).
+
 ### 3.2 Using another component
 
 An element may name another component of the same file. It then accepts:
@@ -266,7 +268,8 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 | `ProgressBar` | `value` (value float), `color`, `track` (fixed), `vertical`, `show_label` (flag) | — |
 | `Slider` | `value` (bound float), `width` | `changed(value)` |
 | `Checkbox` | `checked` (bound bool), `label` (value string) | `toggled(checked)` |
-| `TextEdit` | `text` (bound string), `placeholder` (value string), `width` | `submitted(text)` |
+| `TextEdit` | `text` (bound string), `placeholder` (value string), `multiline`, `password`, `read_only` (fixed bools), `max_length` (fixed int), `font_size`, `font_family`, `width`, `height` | `submitted(text)`, `edited(text)` |
+| `KeyArea` | one child | `key_pressed(event)`, `key_released(event)`: return `true` when handled |
 | `ListView` | `items` (value list of strings, or a Rust value), `item_height` (fixed), `item_heights`, `selected` (fixed int, `-1` for none), `width`, `height` | `selected(index)` |
 | `Dropdown` | `selected` (`@=` a string property, or a starting value), `items` (fixed list of strings, or a Rust value), `width` | — |
 | `ScrollArea`, `Card`, `TouchArea` | one child; `Card`: `padding`, `background` (value brush), `border` (value color) | `TouchArea`: `tapped`, `dragged(dx, dy)` |
@@ -279,7 +282,11 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 
 **Text.** A `Text` shows its text in lines: `\n` always starts a line, `wrap: word_wrap` breaks lines at spaces to fit the width (a word wider than the line breaks between characters), and `overflow: elide` shortens a line that does not fit and ends it with `…`. Its box is the text's own size unless `width`/`height` are set or the parent stretches it; the alignments place the lines in the box. `font_weight: bold` draws the nearest bundled face (Inter SemiBold; JetBrains Mono Bold for `"mono"`). A registered font family `name` uses fonts registered as `name-bold`, `name-italic` and `name-bold-italic` for the other faces (`App::register_font`); a character no font has is drawn from the fallback fonts (`App::add_fallback_font`) — Lipos bundles no CJK font.
 
-**Box properties.** Every element, widgets and components alike, also takes `background` (value brush), `border_radius`, `border_width` (value lengths), `border_color` (value color), `opacity` (value float, 0 to 1) and `clip` (value bool). An element using any of them is wrapped in `Decoration::new(element)` with those methods; the box is the element's own size. The background is drawn behind the element, the border along the inside of its edge over it, `clip` clips the element to the rounded box, and `opacity` applies to all of it as one group. A property the widget or component defines itself (`Card.background`) is the widget's.
+**Text fields.** A `TextEdit` edits with the usual keys: arrows (with `Ctrl`: by word), `Home`/`End` (with `Ctrl`: the ends of the text), `Up`/`Down` between lines, `Shift` with any of them to select; a drag selects and a double click selects a word. `Ctrl+A`, `Ctrl+C`, `Ctrl+X`, `Ctrl+V`, `Ctrl+Z` and `Ctrl+Shift+Z` (or `Ctrl+Y`) select all, copy, cut, paste, undo and redo; `Ctrl` is also the Command key. `Enter` raises `submitted`; in a `multiline` field it starts a line and `Ctrl+Enter` submits. `edited` runs after every change the user makes. A `password` field shows `•` and cannot be copied from. The system input method composes text in place (underlined) and the field reports its caret so the composition window sits next to it.
+
+**Keys.** A `KeyArea` takes the keyboard focus like a field (a click or Tab) and reports keys while it has it. A key handler returns `true` with `return` when it handled the key, so `Tab`, `Escape` and `Enter` keep their app-wide meaning otherwise; a handler without `return` returns `false`.
+
+**Box properties.** Every element, widgets and components alike, also takes `background` (value brush), `border_radius`, `border_width` (value lengths), `border_color` (value color), `opacity` (value float, 0 to 1), `clip`, `enabled` and `focusable` (value bools). An element using any of them is wrapped in `Decoration::new(element)` with those methods; the box is the element's own size. The background is drawn behind the element, the border along the inside of its edge over it, `clip` clips the element to the rounded box, and `opacity` applies to all of it as one group. `enabled: false` draws the element at half its opacity and takes its input and focus away; `focusable: false` keeps the focus out of it. A property the widget or component defines itself (`Card.background`) is the widget's.
 
 **Brushes.** A brush is a color or `linear_gradient(angle, c1, c2, …)`: colors evenly spaced along a line at `angle` degrees (0 runs from the bottom up, 90 from left to right, as in CSS). A color is accepted wherever a brush is expected.
 
@@ -297,6 +304,7 @@ A handler's parameters, when given, must match the table in number. They are loc
 | `checked` | bool |
 | `text`, `url` | string |
 | `index` | int |
+| `event` | `KeyEvent`: `text`, `key` (string), `shift`, `ctrl`, `alt`, `logo` (bool) |
 
 Statements run in order:
 

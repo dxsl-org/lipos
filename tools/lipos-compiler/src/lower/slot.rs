@@ -17,6 +17,8 @@ impl Kind {
             Kind::Bool => Ty::Bool,
             Kind::Color => Ty::Color,
             Kind::Brush => Ty::Brush,
+            Kind::KeyEvent => Ty::Struct(String::from(super::types::KEY_EVENT)),
+            Kind::Count => Ty::Int,
             Kind::StrList => Ty::List(Box::new(Ty::Str)),
         }
     }
@@ -151,7 +153,11 @@ impl Lower<'_> {
             }
         }
         let l = self.expr(e, Mode::Fixed)?;
-        self.coerce(&l, &kind.ty(), &e.span)
+        let code = self.coerce(&l, &kind.ty(), &e.span)?;
+        Some(match kind {
+            Kind::Count if !l.int_literal => format!("usize::try_from({code}).unwrap_or(0)"),
+            _ => code,
+        })
     }
 
     /// A value that follows the properties it reads: the shared signal for a

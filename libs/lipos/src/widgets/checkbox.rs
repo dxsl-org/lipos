@@ -27,6 +27,7 @@ const LABEL_GAP: f32 = 6.0;
 /// Clicking anywhere in the widget bounds inverts `checked`.
 /// `on_toggled` fires after the state change with the new value.
 pub struct Checkbox {
+    focus: Option<crate::FocusHandle>,
     /// Current checked state.
     pub(crate) checked: Value<bool>,
     /// Label shown to the right of the box. Empty string hides the label.
@@ -39,6 +40,7 @@ impl Checkbox {
     /// An unlabelled checkbox bound to `checked`, with no toggle callback.
     pub fn new(checked: impl Into<Value<bool>>) -> Self {
         Self {
+            focus: None,
             checked: checked.into(),
             label: Value::constant(String::new()),
             on_toggle: None,
@@ -55,6 +57,14 @@ impl Checkbox {
     /// Callback fired with the new `bool` value after every toggle.
     pub fn on_toggled(mut self, f: impl Fn(bool) + 'static) -> Self {
         self.on_toggle = Some(Box::new(f));
+        self
+    }
+}
+
+impl Checkbox {
+    /// Let `handle.focus()` give this widget the keyboard focus.
+    pub fn focus_handle(mut self, handle: &crate::FocusHandle) -> Self {
+        self.focus = Some(handle.clone());
         self
     }
 }
@@ -126,6 +136,10 @@ impl Node for Checkbox {
         true
     }
 
+    fn take_focus_request(&mut self) -> bool {
+        self.focus.as_ref().is_some_and(crate::FocusHandle::take)
+    }
+
     fn activate(&mut self) -> bool {
         let new_val = !*self.checked.get();
         self.checked.set(new_val);
@@ -159,6 +173,10 @@ impl Node for Checkbox {
     }
 
     fn collect_dirty_handles(&mut self, region: DirtyRegion) -> Vec<SubscriptionHandle> {
+        let mut handles = self
+            .focus
+            .as_ref()
+            .map_or_else(Vec::new, |f| f.watch(&region));
         let bounds = self.bounds_cache.get();
         let region2 = region.clone();
         let h1 = self.checked.subscribe(move || {
@@ -167,7 +185,8 @@ impl Node for Checkbox {
         let h2 = self.label.subscribe(move || {
             region2.borrow_mut().mark(bounds);
         });
-        alloc::vec![h1, h2]
+        handles.extend([h1, h2]);
+        handles
     }
 }
 

@@ -37,3 +37,13 @@ multiple-versions = "warn"
 wildcards = "deny"
 # lipos-macros tests against `lipos` (a path dev-dependency, stripped on publish).
 allow-wildcard-paths = true
+
+[[licenses.exceptions]]
+# The Windows clipboard behind arboard (lipos-winit): Boost Software License,
+# permissive and OSI approved.
+allow = ["BSL-1.0"]
+name = "clipboard-win"
+
+[[licenses.exceptions]]
+allow = ["BSL-1.0"]
+name = "error-code"

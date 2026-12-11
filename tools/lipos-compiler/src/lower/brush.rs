@@ -17,6 +17,8 @@ pub(crate) const DECORATION: &[PropSpec] = &[
     deco("border_color", Kind::Color),
     deco("opacity", Kind::Float),
     deco("clip", Kind::Bool),
+    deco("enabled", Kind::Bool),
+    deco("focusable", Kind::Bool),
 ];
 
 const fn deco(name: &'static str, kind: Kind) -> PropSpec {

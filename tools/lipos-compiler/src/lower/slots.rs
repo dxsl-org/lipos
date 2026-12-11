@@ -71,7 +71,8 @@ impl Lower<'_> {
                     .iter()
                     .filter(|f| f.ret.is_none())
                     .map(|f| f.name.clone()),
-            );
+            )
+            .chain(self.focus_vars.iter().map(|(_, v)| v.clone()));
         for name in names {
             if !out.contains(&name) {
                 out.push(name);

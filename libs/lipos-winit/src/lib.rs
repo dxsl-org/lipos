@@ -16,6 +16,7 @@
 mod app;
 mod error;
 mod input;
+mod platform;
 mod present;
 
 pub use error::Error;

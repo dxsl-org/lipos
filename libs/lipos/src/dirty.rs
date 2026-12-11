@@ -36,6 +36,7 @@ pub struct DirtyRect {
     region: Option<Rect>,
     layout_dirty: bool,
     layout_in_place: bool,
+    focus_request: bool,
     measures: Vec<Rc<dyn Measure>>,
 }
 
@@ -46,8 +47,18 @@ impl DirtyRect {
             region: None,
             layout_dirty: false,
             layout_in_place: false,
+            focus_request: false,
             measures: Vec::new(),
         }
+    }
+
+    /// A widget's [`FocusHandle`](crate::FocusHandle) asked for the focus.
+    pub(crate) fn request_focus(&mut self) {
+        self.focus_request = true;
+    }
+
+    pub(crate) fn take_focus_request(&mut self) -> bool {
+        core::mem::replace(&mut self.focus_request, false)
     }
 
     /// Union `rect` into the accumulated damage region.

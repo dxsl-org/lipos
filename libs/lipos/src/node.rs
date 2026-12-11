@@ -138,6 +138,24 @@ pub trait Node: 'static {
         false
     }
 
+    /// While focused: where text is typed (the caret rectangle), so the
+    /// system input method can place its window there. `None`: not a text field.
+    fn text_input_area(&self) -> Option<Rect> {
+        None
+    }
+
+    /// Whether this node's [`FocusHandle`](crate::FocusHandle) asked for the
+    /// focus since the last call (clears the request).
+    fn take_focus_request(&mut self) -> bool {
+        false
+    }
+
+    /// Whether focus may go to this node's children (`false` for a disabled
+    /// or non-focusable subtree).
+    fn children_focusable(&self) -> bool {
+        true
+    }
+
     /// Activate the focused widget: Enter that its `event` did not consume.
     ///
     /// Returns `true` if something happened (its bounds are repainted).

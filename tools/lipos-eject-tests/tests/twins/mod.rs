@@ -4,6 +4,7 @@
 //! draw the same pixels and hold the same state after each step.
 
 mod components_twin;
+mod input_twin;
 mod project_twin;
 mod todo_twin;
 mod typography_twin;

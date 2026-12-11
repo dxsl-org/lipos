@@ -20,11 +20,12 @@ use lipos::render::{Renderer, TargetRenderer};
 use lipos::theme::SystemPalette;
 use lipos::App;
 use winit::application::ApplicationHandler;
-use winit::event::WindowEvent;
+use winit::event::{Ime, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::window::{Theme, Window, WindowAttributes, WindowId};
 
 use crate::input;
+use crate::platform::WinitPlatform;
 use crate::present::Presenter;
 use crate::Error;
 
@@ -50,6 +51,8 @@ struct Running {
     pending: Vec<Event>,
     cursor: Point,
     mods: Modifiers,
+    /// An input method is composing for us: typed text arrives as its commits.
+    ime: bool,
     last_frame: Instant,
     theme_serial: u32,
     /// We asked for the next `RedrawRequested` (input, resize, timers).
@@ -92,10 +95,14 @@ impl Handler {
             pending: Vec::new(),
             cursor: Point::new(0.0, 0.0),
             mods: Modifiers::default(),
+            ime: false,
             last_frame: Instant::now(),
             theme_serial: 0,
             requested: false,
         };
+        running
+            .app
+            .set_platform(Box::new(WinitPlatform::new(running.window.clone())));
         running.set_theme(running.window.theme());
         running.redraw();
         self.running = Some(running);
@@ -191,10 +198,15 @@ impl ApplicationHandler for Handler {
                 run.pending.push(input::scroll(delta, run.cursor));
             }
             WindowEvent::KeyboardInput { event, .. } => {
-                let text = event.text.as_deref();
+                // With an input method on, text comes as `Ime::Commit`, not here.
+                let text = event.text.as_deref().filter(|_| !run.ime);
                 let mods = run.mods;
                 run.pending
                     .extend(input::key(&event.logical_key, event.state, text, mods));
+            }
+            WindowEvent::Ime(ime) => {
+                run.ime = !matches!(ime, Ime::Disabled);
+                run.pending.extend(input::ime(ime));
             }
             WindowEvent::RedrawRequested => {
                 if let Err(e) = run.frame() {

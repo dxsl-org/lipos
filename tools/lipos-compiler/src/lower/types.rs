@@ -49,6 +49,7 @@ impl Types {
     pub fn fields(&self, ty: &Ty) -> Option<&[(String, Ty)]> {
         match (ty, ty_name(ty).and_then(|n| self.defs.get(n))) {
             (Ty::Struct(_), Some(TypeDef::Struct(fields))) => Some(fields),
+            (Ty::Struct(n), None) if n == KEY_EVENT => Some(key_event_fields()),
             _ => None,
         }
     }
@@ -233,4 +234,26 @@ pub(crate) fn file_names(file: &File) -> Vec<&Name> {
         .map(|c| &c.name)
         .chain(file.types.iter().map(|t| &t.name))
         .collect()
+}
+
+/// The built-in struct `KeyArea` handlers receive.
+pub(crate) const KEY_EVENT: &str = "KeyEvent";
+
+/// Fields of [`KEY_EVENT`], as `lipos::widgets::KeyEvent` has them.
+fn key_event_fields() -> &'static [(String, Ty)] {
+    static FIELDS: std::sync::OnceLock<Vec<(String, Ty)>> = std::sync::OnceLock::new();
+    FIELDS.get_or_init(|| {
+        let (s, b) = (Ty::Str, Ty::Bool);
+        [
+            ("text", s.clone()),
+            ("key", s),
+            ("shift", b.clone()),
+            ("ctrl", b.clone()),
+            ("alt", b.clone()),
+            ("logo", b),
+        ]
+        .into_iter()
+        .map(|(n, t)| (String::from(n), t))
+        .collect()
+    })
 }
