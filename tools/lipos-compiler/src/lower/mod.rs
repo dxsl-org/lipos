@@ -53,6 +53,7 @@ use types::Types;
 /// What the generated modules import; every generated name comes from here.
 const IMPORTS: &str = "use super::*;\nuse ::lipos::__lipos::{\n    \
     easing, format, math, ui, vec, AlignContent, AlignItems, Animated, Box, Callback, Color, CursorIcon,\n    \
+    Date, DateLabels, Time,\n    \
     FlexItem, FlexWrap, FocusHandle, FontWeight, HorizontalAlignment, IntoNode, Justify, KeyEvent, Length,\n    \
     ModelRc, Node, Paint, PopupHandle, Rc, Signal, String, TextOverflow, TextSpan, TextWrap, ToString,\n    \
     TreeSlot, Vec, VerticalAlignment,\n};\n\

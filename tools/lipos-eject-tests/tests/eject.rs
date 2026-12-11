@@ -77,6 +77,10 @@ mod data {
     include!("../../lipos-compiler/tests/snapshots/data.rs");
 }
 
+mod pickers {
+    include!("../../lipos-compiler/tests/snapshots/pickers.rs");
+}
+
 mod widgets {
     use lipos::prelude::widget::*;
 

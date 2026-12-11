@@ -19,6 +19,8 @@ impl Kind {
             Kind::Brush => Ty::Brush,
             Kind::KeyEvent => Ty::Struct(String::from(super::types::KEY_EVENT)),
             Kind::Count => Ty::Int,
+            Kind::Date => Ty::Struct(String::from("Date")),
+            Kind::Time => Ty::Struct(String::from("Time")),
             Kind::StrList => Ty::List(Box::new(Ty::Str)),
         }
     }

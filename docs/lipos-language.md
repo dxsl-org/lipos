@@ -132,6 +132,8 @@ How the parser tells the forms apart:
 | `Dropdown` | `selected` | string |
 | `ComboBox` | `selected` | string |
 | `TableView` | `current_row` | int, `-1` for none |
+| `DatePicker` | `value` | Date |
+| `TimePicker` | `value` | Time |
 | `ListView` | `selected` | int, `-1` for none |
 | `TouchArea` | `has_hover` (read only: the area sets it) | bool |
 | another component | its `pub property`s | their types |
@@ -168,6 +170,7 @@ With a `slot;` it also takes children (§3.6); otherwise children are an error. 
 
 ### 3.5 Struct and enum types
 
+- `Date { year, month, day }` and `Time { hour, minute }` (all ints) are built-in structs, `lipos::date::{Date, Time}` in Rust: `property <Date> d: Date { year: 2025, month: 3, day: 14 };`. A file cannot declare its own `Date` or `Time`.
 - `struct Name { field: type, … }` declares a record; `enum Name { A, B, … }` a choice. Field types are the scalar types, structs, enums and extern types; a struct cannot contain itself, directly or through others. Variants are written as Rust variants (`Online`); the first is the default.
 - `extern struct Point { x: float }`, `extern enum Align { Start, End }` and `extern type Avatar;` name Rust types in the including scope. The declaration lists the fields and variants `.lipos` uses; rustc checks them. An extern struct or enum must be `Clone + PartialEq + Default` (`Copy` for an enum); an `extern type` must be `Clone + Default` and can only be carried: `.lipos` cannot read into it, build it or compare it. Nothing is emitted for an extern declaration.
 - Types, components and widgets share the file's namespace.
@@ -305,6 +308,8 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 | `ListView` | `items` (value list of strings, or a Rust value), `item_height` (fixed), `item_heights`, `selected` (fixed int, `-1` for none), `width`, `height` | `selected(index)` |
 | `Dropdown` | `selected` (`@=` a string property, or a starting value), `items` (fixed list of strings, or a Rust value), `width` | — |
 | `ComboBox` | `selected` (`@=` a string property, or a starting value), `items` (value list of strings), `allow_custom` (flag: Enter takes text that is no item), `width`. Typing filters the items (case- and accent-composition-insensitive) into a list under the field; Down/Up move in it, Enter takes one, Escape puts the text back | `selected(value)` |
+| `DatePicker` | `value` (`@=` a `Date` property, or a starting day), `today` (fixed Date: marked, and opened on when `value` is no real day), `minimum`, `maximum` (fixed Dates), `labels` (english, vietnamese: month and weekday names, date format). A button opening a month calendar: arrows by day and week, Page Up/Down by month, Enter picks, Escape closes | `accepted(date)` |
+| `TimePicker` | `value` (`@=` a `Time` property, or a starting time), `twelve_hour` (flag: 1–12 with AM/PM). Left/Right pick hour or minute, Up/Down and the wheel step it, two typed digits set it, `a`/`p` set AM/PM | — |
 | `TableView` | `rows` (a list property of struct rows, by name), `current_row` (bound int, `-1` for none), `width`, `height`; children: `TableColumn { title: "..."; field: name; width: 120px; }` elements, each showing one field (text, number or bool) of the row. Only the rows in view are drawn; columns are resized by dragging a header edge; the arrows, Page Up/Down and Home/End move the current row | `sort_requested(column, ascending)` (the app reorders the list), `row_activated(index)` (double click or Enter) |
 | `ScrollArea`, `Card`, `TouchArea` | one child; `ScrollArea`: `horizontal` (flag: scrolls sideways too); `Card`: `padding`, `background` (value brush), `border` (value color); `TouchArea`: `has_hover` (`@=` a bool property, or read `name.has_hover`: true while the mouse pointer is over it), `mouse_cursor` (default, pointer, text, resize_horizontal, resize_vertical, move, not_allowed) | `TouchArea`: `tapped`, `dragged(dx, dy)`, `secondary_tapped(x, y)` (a right click, at a point of the area), `double_tapped`, `scrolled(dx, dy)` (the wheel, in lines; the child then gets none) |
 | `Divider` | `color` | — |

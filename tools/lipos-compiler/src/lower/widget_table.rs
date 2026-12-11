@@ -94,6 +94,9 @@ const JUSTIFY: &[(&str, &str)] = &[
     ("space_around", "SpaceAround"),
     ("space_evenly", "SpaceEvenly"),
 ];
+/// `labels: vietnamese;` — the ready-made `DateLabels`.
+const DATE_LABELS: &[(&str, &str)] = &[("english", "english()"), ("vietnamese", "vietnamese()")];
+
 const ALIGN_CONTENT: &[(&str, &str)] = &[
     ("start", "Start"),
     ("end", "End"),
@@ -405,6 +408,37 @@ pub(crate) const WIDGETS: &[Widget] = &[
         Children::None,
     ),
     widget(
+        "DatePicker",
+        "ui::DatePicker::new",
+        &[
+            arg(
+                "value",
+                Slot::Signal(Kind::Date),
+                Some("Signal::new(Date::default())"),
+            ),
+            method("today", Slot::Fixed(Kind::Date), "today"),
+            method("labels", Slot::Enum("DateLabels", DATE_LABELS), "labels"),
+            method("minimum", Slot::Fixed(Kind::Date), "minimum"),
+            method("maximum", Slot::Fixed(Kind::Date), "maximum"),
+        ],
+        &[on("accepted", "on_accepted", &[Kind::Date], Args::Direct)],
+        Children::None,
+    ),
+    widget(
+        "TimePicker",
+        "ui::TimePicker::new",
+        &[
+            arg(
+                "value",
+                Slot::Signal(Kind::Time),
+                Some("Signal::new(Time::default())"),
+            ),
+            method("twelve_hour", Slot::Flag, "twelve_hour"),
+        ],
+        &[],
+        Children::None,
+    ),
+    widget(
         "TableView",
         "ui::TableView::new",
         &[
@@ -661,6 +695,7 @@ mod tests {
             include_str!("../../tests/fixtures/menus.lipos"),
             include_str!("../../tests/fixtures/layout.lipos"),
             include_str!("../../tests/fixtures/data.lipos"),
+            include_str!("../../tests/fixtures/pickers.lipos"),
         ]
         .concat();
         let has = |needle: String| fixture.contains(&needle);

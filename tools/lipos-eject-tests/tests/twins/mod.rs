@@ -10,6 +10,7 @@ mod input_twin;
 mod layout_twin;
 mod menus_twin;
 mod motion_twin;
+mod pickers_twin;
 mod pointer_twin;
 mod project_twin;
 mod tabs_twin;

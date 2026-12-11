@@ -41,6 +41,8 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
 - Menus and hints: `ContextMenuArea` and `MenuBar` with `Menu`, `MenuItem`, `MenuSeparator`;
   `tooltip` on every element.
 - Layouts: `Grid { Row { .. } }` with `colspan`/`rowspan`, `Stack`, `Align`, `GroupBox`, `Splitter`.
+- Pickers: `DatePicker` (`labels: vietnamese;`, `minimum`/`maximum`, `accepted(date)`) and `TimePicker`
+  (`twelve_hour`); built-in `Date` and `Time` structs.
 - Data views: `TableView { rows: xs; TableColumn { title: ..; field: ..; } }` (sort requests, row
   activation, `current_row`), `ComboBox` (filters as you type, `allow_custom`), `ScrollArea { horizontal: true; }`.
 - `TabWidget { Tab { title: ..; page } }` with a bound `current` tab.
@@ -70,6 +72,9 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
   `measure`, per-character `advance` and `kerning`. `Fonts::with_faces` and
   `App::with_fonts` link only the bundled faces a program draws (`Fonts::new` links all six).
 - Themes: light, dark and paper; `App::set_theme`, `App::follow_palette`.
+- `lipos::date`: `Date` (validation, weekday, adding days and months), `Time`, `DateLabels` (English,
+  Vietnamese). `DatePicker` (month calendar, keyboard, range, today) and `TimePicker` (24 or 12 hour;
+  keys, digits, wheel).
 - `TableView` and `TableColumn`: rows of a model under resizable column headers, only the rows in
   view drawn, a current row kept on its item as rows come and go, sorting on request. `ComboBox`:
   a text field that filters its items as you type. `ScrollArea::horizontal`.

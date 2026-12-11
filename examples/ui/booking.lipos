@@ -1,0 +1,26 @@
+// A booking form: a date picker in Vietnamese that cannot go before today,
+// a twelve-hour time picker, and the choice written out under them.
+component Booking {
+    pub property <Date> day: Date { year: 2025, month: 3, day: 14 };
+    pub property <Time> at: Time { hour: 19, minute: 30 };
+    pub property <string> booked: "chưa đặt";
+
+    Column {
+        padding: 10px;
+        gap: 8px;
+        Row {
+            gap: 8px;
+            Text { text: "Ngày"; }
+            DatePicker {
+                value @= day;
+                today: Date { year: 2025, month: 3, day: 10 };
+                minimum: Date { year: 2025, month: 3, day: 10 };
+                labels: vietnamese;
+                accepted(date) => { booked = "đã đặt \{date.day}/\{date.month}"; }
+            }
+            Text { text: "Giờ"; }
+            TimePicker { value @= at; twelve_hour: true; }
+        }
+        Text { text: "\{booked} lúc \{at.hour}:\{at.minute}"; }
+    }
+}

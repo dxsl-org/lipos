@@ -20,6 +20,10 @@ pub(crate) enum Kind {
     KeyEvent,
     /// A count (`usize`) given as an int.
     Count,
+    /// A day (`lipos::date::Date`).
+    Date,
+    /// A time of day (`lipos::date::Time`).
+    Time,
 }
 
 /// How a property's value reaches the builder.

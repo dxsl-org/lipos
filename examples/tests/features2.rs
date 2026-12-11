@@ -12,6 +12,7 @@ const EXAMPLES: &[Example] = &[
     ("animation", || tree(AnimationExample::new()), (240, 120)),
     ("boxes", || tree(Boxes::new()), (260, 230)),
     ("context_menu", || tree(ContextMenu::new()), (260, 160)),
+    ("booking", || tree(Booking::new()), (380, 330)),
     ("drawing", || tree(DrawingExample::new()), (280, 110)),
     ("flex", || tree(FlexExample::new()), (330, 300)),
     ("focus", || tree(Focus::new()), (280, 200)),
@@ -216,4 +217,30 @@ fn people_table_selects_opens_asks_to_sort_and_the_combo_filters() {
     ui.press(KeyCode::Down);
     ui.press(KeyCode::Enter);
     assert_eq!(*p.country.get(), "Phần Lan");
+}
+
+#[test]
+fn booking_picks_a_day_not_before_today_and_a_time() {
+    let b = Booking::new();
+    let mut ui = Harness::new(b.clone(), (380, 330));
+    ui.frame();
+    ui.click(100.0, 24.0);
+    ui.frame();
+    ui.press(KeyCode::PageUp);
+    ui.press(KeyCode::Enter);
+    assert_eq!(
+        *b.day.get(),
+        Date {
+            year: 2025,
+            month: 3,
+            day: 10
+        },
+        "held at today"
+    );
+    assert_eq!(*b.booked.get(), "đã đặt 10/3");
+    ui.click(215.0, 24.0);
+    ui.type_text("8");
+    ui.press(KeyCode::Right);
+    ui.type_text("05a");
+    assert_eq!(*b.at.get(), Time { hour: 8, minute: 5 });
 }

@@ -85,6 +85,8 @@ Written from Slint's public documentation; no Slint source is used.
 | `ComboBox` | `Dropdown` | Lipos's own `ComboBox` is the editable one: typing filters `items`; `allow_custom: true` is Slint's `editable`-style free text. |
 | `StandardTableView { columns: [..]; rows: [..]; }` | `TableView { rows: people; TableColumn { title: "Name"; field: name; } }` | Rows are a list of structs, one field per column; `sort-ascending`/`sort-descending` → `sort_requested(column, ascending)`; `current-row` → `current_row`; `row-pointer-event` → `row_activated(index)`. |
 | `StandardListView` | `ListView { items: [..]; }` | |
+| `DatePickerPopup` | `DatePicker { value @= day; labels: vietnamese; accepted(date) => { } }` | A button that opens the calendar; `Date` is a built-in struct. No typed date entry. |
+| `TimePickerPopup` | `TimePicker { value @= at; twelve_hour: true; }` | An inline field, not a popup; `Time { hour, minute }`. |
 | `TouchArea { clicked => { } }` | `TouchArea { tapped => { } }` | `dragged(dx, dy)`, `double_tapped`. |
 | `TouchArea { has-hover; mouse-cursor: pointer; }` | `TouchArea { has_hover @= hot; mouse_cursor: pointer; }` | Or name it and read `area.has_hover`. |
 | `TouchArea { pointer-event(e) => { if e.button == PointerEventButton.right … } }` | `TouchArea { secondary_tapped(x, y) => { … } }` | `scrolled(dx, dy)` for the wheel (`scroll-event`). |

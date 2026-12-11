@@ -25,6 +25,7 @@ mod canvas;
 mod channel;
 mod close;
 mod component;
+pub mod date;
 mod dirty;
 pub mod event;
 mod focus;
@@ -104,6 +105,7 @@ pub mod __lipos {
         pub use crate::{column, row};
     }
     pub use crate::animation::{easing, Animated};
+    pub use crate::date::{Date, DateLabels, Time};
     pub use crate::layout::Length;
     pub use crate::math;
     pub use crate::model::ModelRc;
