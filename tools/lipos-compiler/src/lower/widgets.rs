@@ -113,6 +113,12 @@ pub(crate) enum Children {
     ContextMenu,
     /// `Menu { title: ..; .. }` elements, left to right.
     Menus,
+    /// `Row { cells }` elements: a grid's rows.
+    Grid,
+    /// Any number, each a `.child(..)` call (a stack's layers).
+    Layers,
+    /// Exactly two, the builder's first arguments (a splitter's panes).
+    Two,
 }
 
 #[derive(Debug)]
@@ -146,6 +152,7 @@ pub(crate) fn rename_hint(name: &str) -> Option<&'static str> {
         "FocusScope" => "KeyArea",
         "Flickable" | "ListViewScroll" => "ScrollArea",
         "VerticalBox" => "Column",
+        "GridLayout" => "Grid",
         "HorizontalBox" => "Row",
         "StandardButton" => "Button",
         "Path" => "Drawing",
@@ -161,7 +168,6 @@ pub(crate) fn missing_hint(name: &str) -> Option<&'static str> {
             "every element takes `background`, `border_radius`, `border_width` and \
              `border_color`; an empty box is `Space { width: ..; height: ..; background: ..; }`"
         }
-        "GridLayout" => "grids are not in this version: nest `Row`s in a `Column`",
         "Tab" => "a `Tab` goes directly inside a `TabWidget`",
         "Window" => "the window is the app's (`lipos_winit::run`); start the tree with a layout",
         _ => return None,

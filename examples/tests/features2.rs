@@ -15,6 +15,7 @@ const EXAMPLES: &[Example] = &[
     ("drawing", || tree(DrawingExample::new()), (280, 110)),
     ("flex", || tree(FlexExample::new()), (330, 300)),
     ("focus", || tree(Focus::new()), (280, 200)),
+    ("form_grid", || tree(FormGrid::new()), (460, 220)),
     ("keys", || tree(Keys::new()), (320, 100)),
     ("menu_editor", || tree(MenuEditor::new()), (300, 200)),
     ("rich_text", || tree(RichTextExample::new()), (360, 260)),
@@ -169,4 +170,26 @@ fn menu_editor_bar_and_context_menus_act() {
     ui.press(KeyCode::Down);
     ui.press(KeyCode::Enter);
     assert_eq!(*m.text.get(), "", "Clear");
+}
+
+#[test]
+fn form_grid_fields_edit_and_the_splitter_moves() {
+    let f = FormGrid::new();
+    let mut ui = Harness::new(f.clone(), (460, 220));
+    ui.frame();
+    ui.click(200.0, 48.0);
+    ui.press(KeyCode::End);
+    ui.type_text(" Byron");
+    assert_eq!(*f.name.get(), "Ada Lovelace Byron");
+    let x = (460.0 - 6.0) * 0.65 + 3.0;
+    ui.send(&[
+        Event::MousePress {
+            pos: lipos::layout::Point::new(x, 100.0),
+            button: MouseButton::Left,
+        },
+        Event::MouseMove {
+            pos: lipos::layout::Point::new(x - 100.0, 100.0),
+        },
+    ]);
+    assert!(*f.split.get() < 0.5, "{}", *f.split.get());
 }

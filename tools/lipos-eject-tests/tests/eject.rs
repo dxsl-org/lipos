@@ -69,6 +69,10 @@ mod menus {
     include!("../../lipos-compiler/tests/snapshots/menus.rs");
 }
 
+mod layout {
+    include!("../../lipos-compiler/tests/snapshots/layout.rs");
+}
+
 mod widgets {
     use lipos::prelude::widget::*;
 

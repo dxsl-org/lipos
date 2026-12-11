@@ -291,6 +291,11 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 | `Menu` | `title` (fixed string; needed in a `MenuBar` and for a submenu); children: `MenuItem`, `MenuSeparator` and `Menu` (a submenu, opened with Right or by pointing at it) | — |
 | `MenuItem` | `title` (fixed string), `shortcut` (fixed string, shown only: bind the keys with a `KeyArea`), `enabled`, `checked` (value bools); the arrows skip disabled items and separators, Enter runs the item and closes the menu | `activated` |
 | `MenuSeparator` | — | — |
+| `Grid` | `gap` (fixed), `stretch_column` (fixed int: the column that takes the room left), `width`; children: `Row { cells }` elements, one per grid row. A cell takes the next free column; `colspan` and `rowspan` (whole numbers written out) on a cell make it cover more. Columns are as wide as their widest cell, rows as tall as their tallest; cells fill their width | — |
+| `Stack` | `width`, `height`; children drawn over each other, the last on top, each given the whole stack | — |
+| `Align` | `horizontal`, `vertical` (start, end, center, stretch; default center); one child, placed in all the room it gets | — |
+| `GroupBox` | `title` (value string); one child, framed under the title | — |
+| `Splitter` | `ratio` (bound float, the first child's share, default 0.5), `vertical` (flag: one above the other); two children, a handle between them to drag (or move with the arrow keys when it has the focus) | — |
 | `TabWidget` | `current` (bound int, default 0); children: `Tab { title: ..; page }` elements only, `title` a value string. Pages are kept while hidden; Left/Right/Home/End on the title row and Ctrl+Tab / Ctrl+Shift+Tab inside switch | `changed(index)` (user switches only) |
 | `Checkbox` | `checked` (bound bool), `label` (value string) | `toggled(checked)` |
 | `TextEdit` | `text` (bound string), `placeholder` (value string), `multiline`, `password`, `read_only` (fixed bools), `max_length` (fixed int), `font_size`, `font_family`, `width`, `height` | `submitted(text)`, `edited(text)` |

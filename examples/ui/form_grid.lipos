@@ -1,0 +1,42 @@
+// A form laid out with a Grid: labels and fields line up, the field column
+// takes the room left, a note spans two rows, and the buttons sit under it
+// all; next to it, a splitter shares the window with a list.
+component FormGrid {
+    pub property <string> name: "Ada Lovelace";
+    pub property <string> email: "ada@example.com";
+    pub property <float> split: 0.65;
+    pub property <int> saved;
+
+    Splitter {
+        ratio @= split;
+        Column {
+            padding: 10px;
+            gap: 10px;
+            GroupBox {
+                title: "Contact";
+                Grid {
+                    gap: 8px;
+                    stretch_column: 1;
+                    width: fill;
+                    Row { Text { text: "Name"; } TextEdit { text @= name; } }
+                    Row { Text { text: "Email"; } TextEdit { text @= email; } }
+                    Row { Text { text: "Notes"; } TextEdit { text: "Met in 1833"; } }
+                }
+            }
+            Row {
+                gap: 8px;
+                Button { text: "Save"; clicked => { saved += 1; } }
+                Stack {
+                    Button { text: "Saved"; }
+                    Align { horizontal: end; vertical: start; Text { text: "\{saved}"; font_size: 10px; } }
+                }
+            }
+        }
+        Column {
+            padding: 10px;
+            Text { text: "Contacts"; font_weight: bold; }
+            Text { text: "Ada"; }
+            Text { text: "Charles"; }
+        }
+    }
+}

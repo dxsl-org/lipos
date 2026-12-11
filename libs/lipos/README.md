@@ -55,7 +55,8 @@ set by the method of the same name.
 
 ## What is in it
 
-- Layout: `Column`, `Row`, `FlexRow`/`FlexColumn` (grow, wrap, justify, align), `ScrollArea`.
+- Layout: `Column`, `Row`, `FlexRow`/`FlexColumn` (grow, wrap, justify, align), `Grid` (spans),
+  `Stack` + `Align`, `GroupBox`, `Splitter`, `ScrollArea`.
 - Widgets: `Text` (weights, italics, wrap, elide, alignment, font fallback), `Button`, `TextEdit`
   (single and multi line, selection, undo, clipboard, IME), `Checkbox`, `Switch`, `RadioGroup`, `SpinBox`,
   `Slider` (range, step, vertical), `ProgressBar`, `Spinner`,

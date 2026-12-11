@@ -20,6 +20,7 @@ mod expr;
 mod expr_ops;
 mod focus;
 mod functions;
+mod grid;
 mod handler;
 mod iface;
 mod lists;

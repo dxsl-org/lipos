@@ -49,7 +49,9 @@ Written from Slint's public documentation; no Slint source is used.
 |---|---|---|
 | `VerticalLayout` / `VerticalBox` | `Column` | `padding`, `gap` (not `spacing`). |
 | `HorizontalLayout` / `HorizontalBox` | `Row` | |
-| `GridLayout` | nested `Row`s in a `Column` | Not supported. |
+| `GridLayout { Row { a b } }`, `colspan`, `rowspan` | `Grid { Row { a b } }`, `colspan`, `rowspan` | `spacing` → `gap`; one stretching column (`stretch_column`) instead of stretch factors; no `row`/`col` placement. |
+| `GroupBox { title: ..; }` | `GroupBox { title: ..; }` | |
+| children placed with `x`/`y` over each other | `Stack { a Align { horizontal: end; vertical: start; b } }` | |
 | `Rectangle { background: …; border-radius: …; }` | any element with `background`, `border_radius`, `border_width`, `border_color` | An empty box: `Space { width: ..; height: ..; background: ..; }`. |
 | `opacity`, `clip` | `opacity`, `clip` | On every element. |
 | `Text { font-size: 12px; }` | `Text { font_size: 12px; }` | Property names use `_`. |
@@ -120,6 +122,6 @@ Written from Slint's public documentation; no Slint source is used.
 
 ## Not supported (0.3)
 
-Hover on elements other than `TouchArea`, per-side padding, absolute `x`/`y` positions, sizes that follow properties, Accessibility, translations, radial gradients, drop shadows on arbitrary elements, `GridLayout`, image files and decoding (bring a `Bitmap` from Rust), globals, `transitions`,
+Hover on elements other than `TouchArea`, per-side padding, absolute `x`/`y` positions, sizes that follow properties, Accessibility, translations, radial gradients, drop shadows on arbitrary elements, image files and decoding (bring a `Bitmap` from Rust), globals, `transitions`,
 two-way bindings between arbitrary properties (only a property and a widget's own value), and a GPU
 renderer (the CPU renderer is used everywhere).

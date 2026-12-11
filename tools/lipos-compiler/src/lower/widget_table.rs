@@ -286,6 +286,51 @@ pub(crate) const WIDGETS: &[Widget] = &[
         Children::None,
     ),
     widget(
+        "Grid",
+        "ui::Grid::new",
+        &[
+            GAP,
+            method("stretch_column", Slot::Fixed(Kind::Count), "stretch_column"),
+            WIDTH,
+        ],
+        &[],
+        Children::Grid,
+    ),
+    widget(
+        "Stack",
+        "ui::Stack::new",
+        &[WIDTH, HEIGHT],
+        &[],
+        Children::Layers,
+    ),
+    widget(
+        "Align",
+        "ui::Align::new",
+        &[
+            method("horizontal", Slot::Enum("AlignItems", ALIGN), "horizontal"),
+            method("vertical", Slot::Enum("AlignItems", ALIGN), "vertical"),
+        ],
+        &[],
+        Children::One,
+    ),
+    widget(
+        "GroupBox",
+        "ui::GroupBox::new",
+        &[arg("title", Slot::Value(Kind::Str), None)],
+        &[],
+        Children::One,
+    ),
+    widget(
+        "Splitter",
+        "ui::Splitter::new",
+        &[
+            method("ratio", Slot::Bound(Kind::Float), "ratio"),
+            method("vertical", Slot::Flag, "vertical"),
+        ],
+        &[],
+        Children::Two,
+    ),
+    widget(
         "TextEdit",
         "ui::TextEdit::new",
         &[
@@ -563,6 +608,7 @@ mod tests {
             include_str!("../../tests/fixtures/pointer.lipos"),
             include_str!("../../tests/fixtures/controls.lipos"),
             include_str!("../../tests/fixtures/menus.lipos"),
+            include_str!("../../tests/fixtures/layout.lipos"),
         ]
         .concat();
         let has = |needle: String| fixture.contains(&needle);
