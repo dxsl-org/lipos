@@ -136,3 +136,36 @@ fn clipping_preserves_outside_pixels_and_stride_padding() {
         .zip(&before[6 * stride + 5 * 4..25 * stride])
         .any(|(a, b)| a != b));
 }
+
+#[test]
+fn advances_and_kerning_add_up_to_the_measured_width() {
+    let fonts = Fonts::new();
+    let text = "AVATAR Wave To";
+    let mut sum = 0.0;
+    let mut prev = None;
+    for c in text.chars() {
+        if let Some(p) = prev {
+            sum += fonts.kerning(FontId::UI, p, c, 20.0);
+        }
+        sum += fonts.advance(FontId::UI, c, 20.0);
+        prev = Some(c);
+    }
+    assert!(
+        (sum - fonts.measure(text, FontId::UI, 20.0)).abs() < 0.01,
+        "{sum}"
+    );
+}
+
+#[test]
+fn a_single_face_set_draws_and_measures_with_that_face() {
+    let one = Fonts::single("title", lipos_fonts::INTER_SEMIBOLD).unwrap();
+    let all = Fonts::new();
+    let w = one.measure("Files", FontId::UI, 13.0);
+    assert_eq!(w, all.measure("Files", FontId::UI_SEMIBOLD, 13.0));
+    assert_eq!(
+        one.measure("Files", FontId::MONO, 13.0),
+        w,
+        "other ids are that face"
+    );
+    assert_eq!(one.by_name("title"), Some(FontId::UI));
+}

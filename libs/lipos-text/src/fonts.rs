@@ -91,6 +91,19 @@ impl Fonts {
         }
     }
 
+    /// Only `bytes`, as [`FontId::UI`] (id 0), for programs that draw one
+    /// face and should not link the bundled ones; `None` if it cannot be
+    /// parsed. Ids other than 0 resolve to it too.
+    pub fn single(name: &str, bytes: &'static [u8]) -> Option<Self> {
+        let atlas = GlyphAtlas::from_static(bytes)?;
+        let mut fonts = Self {
+            entries: Vec::new(),
+            fallback: Vec::new(),
+        };
+        fonts.push(name, Some(bytes), atlas);
+        Some(fonts)
+    }
+
     /// Register a TrueType/OpenType font under `name` (a later font of the
     /// same name wins in [`by_name`](Self::by_name)); `None` if it cannot be
     /// parsed.
@@ -171,6 +184,25 @@ impl Fonts {
     /// Line box height at `px` pixels.
     pub fn line_height(&self, font: FontId, px: f32) -> f32 {
         self.with(font, |a| a.line_height(px))
+    }
+
+    /// Advance width of `c` in `font` at `px` pixels (from the fallback font
+    /// that draws it, if `font` lacks it): for layouts that place characters
+    /// one by one. Add [`kerning`](Self::kerning) between neighbours.
+    pub fn advance(&self, font: FontId, c: char, px: f32) -> f32 {
+        let (f, glyph) = self.resolve(c, font);
+        self.with(f, |a| a.glyph_advance(glyph, px))
+    }
+
+    /// Kerning between `left` and `right` in `font` at `px` pixels; zero when
+    /// they come from different fonts (one is a fallback), as
+    /// [`shape`](Self::shape) does.
+    pub fn kerning(&self, font: FontId, left: char, right: char, px: f32) -> f32 {
+        let ((lf, lg), (rf, rg)) = (self.resolve(left, font), self.resolve(right, font));
+        if lf != rf {
+            return 0.0;
+        }
+        self.with(lf, |a| a.glyph_kerning(lg, rg, px))
     }
 
     /// Advance width of `text` in `font` at `px` pixels: the width of
