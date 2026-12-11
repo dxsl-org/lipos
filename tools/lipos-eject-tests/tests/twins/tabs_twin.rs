@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `tabs.lps` written by hand with the Rust API: a `TabWidget` with a bound
+//! `tabs.lipos` written by hand with the Rust API: a `TabWidget` with a bound
 //! current tab, a change handler and a title that follows a signal.
 
 use lipos::prelude::widget::*;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `.lps` source → tokens. Tokens carry byte spans only; their text is sliced
+//! `.lipos` source → tokens. Tokens carry byte spans only; their text is sliced
 //! from the source when needed, so nothing is rebuilt from pieces.
 
 use super::rust_block::rust_block_end;

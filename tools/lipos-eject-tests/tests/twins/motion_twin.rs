@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `motion.lps` written by hand with the Rust API: `Timer`s, an `Animated`
+//! `motion.lipos` written by hand with the Rust API: `Timer`s, an `Animated`
 //! color driven by states, and an animated opacity.
 
 use lipos::animation::{easing, Animated};

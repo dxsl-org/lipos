@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The widgets `.lps` knows: one entry per widget, naming its builder call,
+//! The widgets `.lipos` knows: one entry per widget, naming its builder call,
 //! every property with the kind of value it takes, its handlers and what
 //! children it holds. Checking and code generation both read this table, so
 //! a widget cannot be accepted and then mis-emitted.
@@ -119,7 +119,7 @@ pub(crate) fn find(name: &str) -> Option<&'static Widget> {
     super::widget_table::WIDGETS.iter().find(|w| w.name == name)
 }
 
-/// What an old or familiar name is called in `.lps`.
+/// What an old or familiar name is called in `.lipos`.
 pub(crate) fn rename_hint(name: &str) -> Option<&'static str> {
     Some(match name {
         "VerticalLayout" | "VBox" => "Column",

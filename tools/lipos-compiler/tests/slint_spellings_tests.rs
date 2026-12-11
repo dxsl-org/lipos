@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Spellings from Slint are never accepted; each names the `.lps` form, so a
+//! Spellings from Slint are never accepted; each names the `.lipos` form, so a
 //! port (often by an AI agent) converges in one round trip.
 
 use lipos_compiler::{compile, Options};
@@ -40,7 +40,7 @@ const CASES: &[(&str, &str)] = &[
 #[test]
 fn slint_spellings_name_the_lipos_form() {
     for (src, hint) in CASES {
-        let diags = match compile(src, &Options::file("t.lps")) {
+        let diags = match compile(src, &Options::file("t.lipos")) {
             Ok(_) => panic!("`{src}` compiled"),
             Err(d) => d,
         };

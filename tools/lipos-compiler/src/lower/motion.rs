@@ -147,7 +147,7 @@ impl Lower<'_> {
                 }
                 None => "ease_in_out".into(),
             };
-            let var = format!("__lps_anim_{}", self.anim_count);
+            let var = format!("__lipos_anim_{}", self.anim_count);
             self.anim_count += 1;
             let shown = if kind == Kind::Brush {
                 format!("{var}.signal().map(|c| Paint::from(*c))")

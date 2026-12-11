@@ -162,19 +162,19 @@ impl<'a> Lower<'a> {
             // The tree is built when the component is placed, around the
             // children its user gave; the builder holds its own handles.
             let build = format!(
-                "move |__lps_slot: Vec<Box<dyn Node>>| {}",
+                "move |__lipos_slot: Vec<Box<dyn Node>>| {}",
                 block(&[format!("{tree}.into_node()")])
             );
             let held = capturing(&self.root_handles(), build);
-            body.push(format!("let __lps_root = TreeSlot::deferred({held});"));
-            init.push("__lps_root".into());
+            body.push(format!("let __lipos_root = TreeSlot::deferred({held});"));
+            init.push("__lipos_root".into());
             methods.push(SLOT_METHODS.into());
         } else {
-            body.push(format!("let __lps_root = {tree};"));
-            init.push("__lps_root: TreeSlot::new(__lps_root)".into());
+            body.push(format!("let __lipos_root = {tree};"));
+            init.push("__lipos_root: TreeSlot::new(__lipos_root)".into());
         }
         body.push(list("Self {", &init, "}"));
-        fields.push("__lps_root: TreeSlot".into());
+        fields.push("__lipos_root: TreeSlot".into());
 
         let methods: String = methods
             .iter()
@@ -187,7 +187,7 @@ impl<'a> Lower<'a> {
              pub fn new() -> Self {{\n{body}\n    }}{methods}\n}}\n\n\
              impl Default for {name} {{\n    fn default() -> Self {{\n        Self::new()\n    }}\n}}\n\n\
              impl IntoNode for {name} {{\n    fn into_node(self) -> Box<dyn Node> {{\n        \
-             self.__lps_root.into_node()\n    }}\n}}{items}",
+             self.__lipos_root.into_node()\n    }}\n}}{items}",
             struct_ = list(&format!("pub struct {name} {{"), &fields, "}"),
             body = indent(&indent(&body.join("\n"))),
         )

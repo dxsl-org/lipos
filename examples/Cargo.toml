@@ -5,7 +5,7 @@ edition = "2021"
 rust-version = "1.88"
 publish = false
 license = "MIT OR Apache-2.0"
-description = "Small .lps programs for every feature, and demo apps; built and frame-tested in CI"
+description = "Small .lipos programs for every feature, and demo apps; built and frame-tested in CI"
 
 [dependencies]
 lipos = { path = "../libs/lipos", features = ["std"] }

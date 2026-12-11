@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Every `.lps` fixture has a hand-written Rust twin built from the public
+//! Every `.lipos` fixture has a hand-written Rust twin built from the public
 //! widget API. Both are run side by side through the same input; they must
 //! draw the same pixels and hold the same state after each step.
 
@@ -133,7 +133,7 @@ fn widgets_match_their_rust_twin() {
     );
 }
 
-/// Where the `Search` at the top of `components.lps` has its input and its
+/// Where the `Search` at the top of `components.lipos` has its input and its
 /// *Go* button (the input is 120 px wide).
 const INPUT: (f32, f32) = (8.0, 8.0);
 const GO: (f32, f32) = (132.0, 8.0);

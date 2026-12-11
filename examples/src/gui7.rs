@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Rust functions the 7GUIs examples (`lps/gui7_*.lps`) name: what `.lps`
+//! Rust functions the 7GUIs examples (`ui/gui7_*.lipos`) name: what `.lipos`
 //! cannot say itself (parsing numbers and dates, deriving one list from
 //! another, painting and pointer input).
 

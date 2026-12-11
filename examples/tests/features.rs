@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The feature examples (`lps/*.lps`): first frames, and what they do.
+//! The feature examples (`ui/*.lipos`): first frames, and what they do.
 
 mod common;
 

@@ -129,7 +129,7 @@ pub(super) fn on_method(sig: &CallbackSig) -> String {
 
 /// The methods of a component with a `slot;`.
 pub(super) const SLOT_METHODS: &str =
-    "/// Builds the component around `children`, placed where its `.lps` says `slot;`.
+    "/// Builds the component around `children`, placed where its `.lipos` says `slot;`.
 pub fn with_children(children: impl IntoIterator<Item = Box<dyn Node>>) -> Self {
     let this = Self::new();
     this.set_children(children);
@@ -139,5 +139,5 @@ pub fn with_children(children: impl IntoIterator<Item = Box<dyn Node>>) -> Self 
 /// The children placed at `slot;`, replacing those given before; they are
 /// used when the component is placed.
 pub fn set_children(&self, children: impl IntoIterator<Item = Box<dyn Node>>) {
-    self.__lps_root.set_children(children);
+    self.__lipos_root.set_children(children);
 }";

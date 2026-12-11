@@ -93,7 +93,7 @@ pub(crate) fn call(name: &str, args: &[String]) -> String {
 }
 
 /// A Rust string literal for `s`; every character is escaped as needed, so
-/// `.lps` text can never close the literal or inject code.
+/// `.lipos` text can never close the literal or inject code.
 pub(crate) fn rust_str(s: &str) -> String {
     format!("{s:?}")
 }

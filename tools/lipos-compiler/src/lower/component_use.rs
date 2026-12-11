@@ -36,7 +36,7 @@ impl Lower<'_> {
                     )
                 }
                 None if widgets::rust_only(&name) => {
-                    format!("{name} is not available in .lps; build it in Rust (lipos::widgets)")
+                    format!("{name} is not available in .lipos; build it in Rust (lipos::widgets)")
                 }
                 None => format!("unknown widget `{name}`"),
             };
@@ -56,7 +56,7 @@ impl Lower<'_> {
             .as_ref()
             .filter(|id| matches!(self.named(&id.text), Some(Named::Component(_))))
             .map(|id| id.text.clone());
-        let handle = named.clone().unwrap_or_else(|| "__lps_c".into());
+        let handle = named.clone().unwrap_or_else(|| "__lipos_c".into());
         let mut lines = Vec::new();
         for (i, b) in el.bindings.iter().enumerate() {
             let prop = b.name.text.as_str();
@@ -128,8 +128,8 @@ impl Lower<'_> {
                 block(&lines)
             }
             (None, false) => {
-                lines.insert(0, format!("let __lps_c = {built};"));
-                lines.push("__lps_c".into());
+                lines.insert(0, format!("let __lipos_c = {built};"));
+                lines.push("__lipos_c".into());
                 block(&lines)
             }
         }

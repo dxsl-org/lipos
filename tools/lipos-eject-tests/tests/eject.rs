@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `.lps` output is plain Rust: lipos-compiler's snapshots compile here as
+//! `.lipos` output is plain Rust: lipos-compiler's snapshots compile here as
 //! ejected code, and each fixture renders and behaves exactly like its
 //! hand-written Rust twin (`twins`).
 
@@ -18,7 +18,7 @@ mod counter {
 }
 
 mod project {
-    /// The Rust type `rows.lps` declares `extern`.
+    /// The Rust type `rows.lipos` declares `extern`.
     #[derive(Clone, Debug, Default, PartialEq)]
     pub struct Point {
         pub x: f32,
@@ -60,7 +60,7 @@ mod tabs {
 mod widgets {
     use lipos::prelude::widget::*;
 
-    // The Rust functions `widgets.lps` names.
+    // The Rust functions `widgets.lipos` names.
     pub(crate) fn draw(_: &mut RenderCtx<'_>, _: Rect) {}
     pub(crate) fn on_input(_: &Event, _: Rect, _: &EventCx<'_>) -> bool {
         false

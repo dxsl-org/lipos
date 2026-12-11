@@ -1,4 +1,4 @@
-import { ContactRow, Contact, Page, Point, Status } from "rows.lps";
+import { ContactRow, Contact, Page, Point, Status } from "rows.lipos";
 
 component App {
     pub property <Contact> chosen;

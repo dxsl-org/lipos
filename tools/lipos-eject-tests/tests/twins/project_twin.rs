@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `fixtures/project` (`rows.lps` + `app.lps`) written by hand: the record
+//! `fixtures/project` (`rows.lipos` + `app.lipos`) written by hand: the record
 //! types are the generated ones, the components are Rust. `Page` builds its
 //! tree late, around the children its user gives (`TreeSlot::deferred`).
 

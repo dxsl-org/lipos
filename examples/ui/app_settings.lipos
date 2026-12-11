@@ -60,7 +60,7 @@ component AppSettings {
                     Text { text: "Settings app"; font_size: 20px; font_weight: semibold; }
                     Text { text: "version 0.3.0"; font_family: "mono"; }
                     Text {
-                        text: "Written in .lps: the pages are Tabs of one TabWidget.";
+                        text: "Written in .lipos: the pages are Tabs of one TabWidget.";
                         width: 300px;
                         wrap: word_wrap;
                     }

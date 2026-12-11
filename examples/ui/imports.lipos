@@ -1,5 +1,5 @@
-// `import { … } from "path.lps";` uses components and types of another file.
-import { ToneBadge, Tone } from "parts_a/badge.lps";
+// `import { … } from "path.lipos";` uses components and types of another file.
+import { ToneBadge, Tone } from "parts_a/badge.lipos";
 
 component Imports {
     Row {

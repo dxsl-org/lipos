@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `.lps` → Rust: what bindings, handlers and control flow compile to, and
+//! `.lipos` → Rust: what bindings, handlers and control flow compile to, and
 //! the fixture snapshots that Lipos compiles and renders.
 
 use lipos_compiler::{compile, Options};
@@ -99,14 +99,14 @@ fn handlers_read_current_values_before_writing() {
 }
 
 #[test]
-fn generated_code_names_only_the_lps_facade() {
+fn generated_code_names_only_the_lipos_facade() {
     let rust = gen(&std::fs::read_to_string(fixture("widgets")).unwrap());
-    assert_has(&rust, "const _: () = ::lipos::__lps::ABI_V1;");
+    assert_has(&rust, "const _: () = ::lipos::__lipos::ABI_V1;");
     for line in rust.lines() {
         if let Some(at) = line.find("lipos::") {
             assert!(
-                line[at..].starts_with("lipos::__lps::"),
-                "generated code names a lipos path outside __lps: {line}"
+                line[at..].starts_with("lipos::__lipos::"),
+                "generated code names a lipos path outside __lipos: {line}"
             );
         }
         assert!(
@@ -117,10 +117,10 @@ fn generated_code_names_only_the_lps_facade() {
 }
 
 fn fixture(name: &str) -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/fixtures/{name}.lps"))
+    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/fixtures/{name}.lipos"))
 }
 
-/// Lipos (`lps_eject_tests.rs`) compiles and renders these snapshots.
+/// Lipos (`lipos_eject_tests.rs`) compiles and renders these snapshots.
 /// `UPDATE_SNAPSHOTS=1` rewrites them.
 #[test]
 fn fixtures_match_their_snapshots() {
@@ -144,7 +144,7 @@ fn fixtures_match_their_snapshots() {
         let expected = std::fs::read_to_string(&snap).unwrap_or_default();
         assert!(
             rust == expected,
-            "{name}.lps output changed; rerun with UPDATE_SNAPSHOTS=1:\n{rust}"
+            "{name}.lipos output changed; rerun with UPDATE_SNAPSHOTS=1:\n{rust}"
         );
     }
 }
@@ -155,18 +155,18 @@ fn fixtures_match_their_snapshots() {
 fn a_project_compiles_with_its_imports() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let root = dir.join("fixtures/project");
-    let out = lipos_compiler::compile_files(&root, &[root.join("app.lps")])
+    let out = lipos_compiler::compile_files(&root, &[root.join("app.lipos")])
         .unwrap_or_else(|d| panic!("{d:#?}"));
     let names: Vec<&str> = out.iter().map(|c| c.relative.as_str()).collect();
     assert_eq!(
         names,
-        ["app.lps", "rows.lps"],
+        ["app.lipos", "rows.lipos"],
         "the imported file is compiled too"
     );
     for c in &out {
         let snap = dir.join(format!(
             "snapshots/project_{}",
-            c.relative.replace(".lps", ".rs")
+            c.relative.replace(".lipos", ".rs")
         ));
         if std::env::var_os("UPDATE_SNAPSHOTS").is_some() {
             std::fs::write(&snap, &c.rust).unwrap();

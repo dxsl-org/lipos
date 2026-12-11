@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `typography.lps` written by hand with the Rust API: text styling methods
+//! `typography.lipos` written by hand with the Rust API: text styling methods
 //! on `Text` and `Button`.
 
 use lipos::prelude::widget::*;

@@ -1,13 +1,13 @@
-# `.lps` in one page
+# `.lipos` in one page
 
 A compact reference: each construct with one example and the mistake people
-(and AI agents) make most. The full rules are in [lps-language.md](lps-language.md);
+(and AI agents) make most. The full rules are in [lipos-language.md](lipos-language.md);
 when they differ, that document wins. Porting from Slint: [slint-to-lipos.md](slint-to-lipos.md).
 
 ## File
 
-```lps
-import { Badge } from "parts/badge.lps";   // components and types of another file
+```lipos
+import { Badge } from "parts/badge.lipos";   // components and types of another file
 
 struct Contact { name: string, online: bool }
 enum Status { Online, Away }
@@ -19,7 +19,7 @@ Mistake: `export component` — everything is importable; drop `export`.
 
 ## Component, properties, types
 
-```lps
+```lipos
 component Profile {
     pub property <string> name: "Ann";       // readable and writable from Rust
     property <int> visits;                    // private
@@ -35,7 +35,7 @@ Mistake: `in property` / `in-out property` — write `pub property`.
 
 ## Elements and bindings
 
-```lps
+```lipos
 Column {
     padding: 8px; gap: 4px;
     Text { text: "Hello \{name}"; }          // `:` follows the properties it reads
@@ -48,7 +48,7 @@ Mistake: `name := Element { }` or `<=>` — write `Element as name { }` and `@=`
 
 ## Handlers and statements
 
-```lps
+```lipos
 Button {
     text: "Add";
     clicked => { count += 1; log.push("added"); }
@@ -61,7 +61,7 @@ Mistake: `count++;` — write `count += 1;`.
 
 ## Callbacks and functions
 
-```lps
+```lipos
 component Search {
     callback submitted(query: string) -> bool;
     fn valid(text: string) -> bool { text != "" }       // pure: computes a value
@@ -75,7 +75,7 @@ Mistake: `pure function` / `public function` — write `fn` / `pub fn`.
 
 ## `if` and `for`
 
-```lps
+```lipos
 if count > 0 { Text { text: "some"; } } else { Text { text: "none"; } }
 for c[i] in friends { Text { text: "\{i + 1}. \{c.name}"; } }
 for word in ["a", "b"] { Text { text: word; } }
@@ -84,7 +84,7 @@ Mistake: `for c in friends : Text { }` or `if c : Text { }` — a body is a bloc
 
 ## Lists (models)
 
-```lps
+```lipos
 property <[Task]> tasks;
 Button { clicked => { tasks.push(Task { title: "new" }); } }
 Text { text: "\{tasks.length} tasks"; }
@@ -96,7 +96,7 @@ Mistake: `model: tasks` on `ListView` — write a `for` body.
 
 ## Slots
 
-```lps
+```lipos
 component Panel { Column { padding: 8px; slot; } }
 Panel { Text { text: "inside"; } }
 ```
@@ -104,7 +104,7 @@ Mistake: `@children` — write `slot;`.
 
 ## Box properties (every element)
 
-```lps
+```lipos
 Text {
     text: "Badge";
     background: #ffeeaa; border_radius: 6px;
@@ -116,7 +116,7 @@ Mistake: `Rectangle { }` — any element takes these; an empty box is `Space { w
 
 ## Text
 
-```lps
+```lipos
 Text {
     text: note; width: 200px;
     font_size: 18px; font_weight: semibold; font_italic: true; font_family: "mono";
@@ -128,7 +128,7 @@ Mistake: `font-size` — names use `_`.
 
 ## Text fields and keys
 
-```lps
+```lipos
 TextEdit as field { text @= notes; multiline: true; height: 80px; password: false;
                     read_only: false; max_length: 200; edited(t) => { dirty = true; } }
 KeyArea { key_pressed(event) => { moves += 1; return event.key == "Left"; } Text { text: "keys"; } }
@@ -138,7 +138,7 @@ Mistake: `FocusScope` — write `KeyArea`; a key handler returns `true` when it 
 
 ## Tabs
 
-```lps
+```lipos
 TabWidget {
     current @= tab;                         // the page shown, an int
     changed(index) => { visits += 1; }       // the user switched
@@ -150,7 +150,7 @@ Mistake: `Tab` outside `TabWidget`, or other elements directly in `TabWidget` �
 
 ## Time
 
-```lps
+```lipos
 Timer { interval: 1s; running: ticking; triggered => { seconds += 1; } }
 Text {
     text: "status"; background: #dddddd; opacity: level;
@@ -164,4 +164,4 @@ Mistake: `states [ name when c : { } ]` — write `states { name when c { } }`.
 
 `Column`, `Row`, `FlexRow`, `FlexColumn`, `Text`, `Button`, `TextEdit`, `Checkbox`, `Slider`, `ProgressBar`,
 `Dropdown`, `ListView`, `ScrollArea`, `Card`, `TouchArea`, `KeyArea`, `Divider`, `Space`, `Image`, `Drawing`,
-`RichText`, `Markdown`, `Timer`, `TabWidget` (with `Tab` children). Their properties and handlers: [lps-language.md §6.2](lps-language.md#62-the-widgets).
+`RichText`, `Markdown`, `Timer`, `TabWidget` (with `Tab` children). Their properties and handlers: [lipos-language.md §6.2](lipos-language.md#62-the-widgets).

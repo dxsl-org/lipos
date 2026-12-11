@@ -268,7 +268,7 @@ impl App {
         }
     }
 
-    /// Make a font usable by name (`font_family: "name"` in `.lps`,
+    /// Make a font usable by name (`font_family: "name"` in `.lipos`,
     /// [`FontFamily::Named`](crate::text::FontFamily) in Rust); `None` if the
     /// bytes are not a usable TrueType/OpenType font. Register `name-bold`,
     /// `name-italic` and `name-bold-italic` for its other faces.

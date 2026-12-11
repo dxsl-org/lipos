@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Opens one feature example in a window: `cargo run -p lipos-examples --bin
-//! feature -- <name>`, where `<name>` is a file stem of `lps/` (hello, counter,
+//! feature -- <name>`, where `<name>` is a file stem of `ui/` (hello, counter,
 //! two_way, element_names, callbacks, structs_enums, slots, imports, lists,
 //! list_view, conditionals, styled_text, boxes, text_fields, keys, focus, timer,
 //! animation, flex, drawing, rich_text).

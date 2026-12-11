@@ -21,7 +21,7 @@ lipos-macros = { path = "../lipos-macros", version = "0.3.0", optional = true }
 
 [features]
 default = ["macros"]
-# The `lps!` macro (inline `.lps` components).
+# The `lipos!` macro (inline `.lipos` components).
 macros = ["dep:lipos-macros"]
 # `App::channel`: values from other threads (needs threads, so `std`).
 std = []

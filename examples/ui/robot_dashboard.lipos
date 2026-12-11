@@ -1,7 +1,7 @@
 // Port of Cellos' robot-dashboard (gui/cells/apps/robot-dashboard): simulated
 // sensors every 500 ms, gauges that ease to each reading, speed/gain sliders,
 // START/STOP, and an event log of the latest 200 lines. The simulation is the
-// original's arithmetic (sim.rs), written in .lps.
+// original's arithmetic (sim.rs), written in .lipos.
 component RobotDashboard {
     pub property <int> t;
     pub property <float> battery: 1.0;

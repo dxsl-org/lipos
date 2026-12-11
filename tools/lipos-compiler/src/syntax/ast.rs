@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The parsed `.lps` file. Every node keeps the byte span it came from, so
+//! The parsed `.lipos` file. Every node keeps the byte span it came from, so
 //! later passes report errors at the source text and slice it verbatim.
 
 use std::ops::Range;
@@ -19,7 +19,7 @@ pub(crate) struct File {
     pub types: Vec<TypeDecl>,
 }
 
-/// `import { A, B } from "path.lps";`
+/// `import { A, B } from "path.lipos";`
 #[derive(Debug, Clone)]
 pub(crate) struct Import {
     pub names: Vec<Name>,

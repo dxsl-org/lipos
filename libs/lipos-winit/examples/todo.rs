@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A list that changes while shown: `.lps` list properties are models, rows
+//! A list that changes while shown: `.lipos` list properties are models, rows
 //! follow edits, and a `ListView` builds only the rows in view.
 //! `cargo run --example todo`.
 
-use lipos::lps;
+use lipos::lipos;
 
-lps!(
+lipos!(
     r#"
 struct Task {
     title: string,

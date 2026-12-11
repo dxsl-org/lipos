@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Operators, conditionals, lists and the built-in functions of `.lps`
+//! Operators, conditionals, lists and the built-in functions of `.lipos`
 //! expressions (see `expr.rs` for names, strings and the modes).
 
 use super::expr::{Lowered, Mode};

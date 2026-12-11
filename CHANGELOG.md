@@ -16,13 +16,13 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
   the CPU renderer and the `PixelTarget` contract.
 - `lipos-raster`, `lipos-text`, `lipos-fonts`: the pixel primitives, text layout,
   and the bundled Inter and JetBrains Mono fonts.
-- `lipos-compiler`, `lipos-build`, `lipos-macros`: the `.lps` language, compiled
-  to Rust from `build.rs` or inline with `lps!`.
+- `lipos-compiler`, `lipos-build`, `lipos-macros`: the `.lipos` language, compiled
+  to Rust from `build.rs` or inline with `lipos!`.
 - `lipos-winit`: a desktop window (winit + softbuffer), with clipboard and IME,
   drawn at the window's DPI scale. `Window` sets a minimum or maximum
   size, resizability and centring; `App::close_handle` closes it from UI code.
 
-### The `.lps` language
+### The `.lipos` language
 
 - Components with properties, two-way bindings to widget values (`@=`), named
   elements (`as`), callbacks, pure and action functions, structs, enums, extern
@@ -42,11 +42,11 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
 - Built-in functions: `min`, `max`, `abs`, `clamp`, `round`, `floor`, `ceil`,
   `linear_gradient`.
 - Diagnostics recognise spellings from other UI languages (Slint among them) and
-  name the `.lps` form.
+  name the `.lipos` form.
 
 ### Rust API
 
-- One API for both ways of writing a UI: the `.lps` element `Button` is the
+- One API for both ways of writing a UI: the `.lipos` element `Button` is the
   type `Button`, its handler `clicked` is `on_clicked`.
 - `Canvas` drawing with rounded rectangles, gradients (`Paint`), bitmaps, text
   runs, clips and opacity groups; `docs/canvas-gpu-mapping.md` maps it to a GPU.
@@ -62,7 +62,7 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
 
 ### Documentation and examples
 
-- `docs/lps-syntax.md` (one page), `docs/lps-language.md` (reference),
+- `docs/lipos-syntax.md` (one page), `docs/lipos-language.md` (reference),
   `docs/slint-to-lipos.md` (porting table), `llms.txt` and `docs/ai/AGENTS.md`
   for AI agents.
 - `examples/`: 21 feature examples, the 7GUIs tasks and four demo apps, each

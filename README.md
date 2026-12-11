@@ -3,7 +3,7 @@
 A small retained UI toolkit for Rust: `no_std` + `alloc`, CPU rendering into a
 pixel buffer, signal-driven partial repaint. Widgets read `Signal`s; a changed
 signal repaints only the widgets that read it. One widget API, written in Rust
-or in `.lps` markup compiled to that Rust at build time (or inline with `lps!`).
+or in `.lipos` markup compiled to that Rust at build time (or inline with `lipos!`).
 
 | Crate | Role | License |
 |---|---|---|
@@ -11,9 +11,9 @@ or in `.lps` markup compiled to that Rust at build time (or inline with `lps!`).
 | [`lipos-raster`](libs/lipos-raster) | Pixel primitives: canvas, rounded rects, shadow, line icons, 8×8 bitmap font | MPL-2.0 |
 | [`lipos-text`](libs/lipos-text) | Glyph atlas and typography over `ab_glyph` | MPL-2.0 |
 | [`lipos-fonts`](libs/lipos-fonts) | Bundled Inter 4.1 and JetBrains Mono 2.304 | OFL-1.1 |
-| [`lipos-macros`](libs/lipos-macros) | `lps!`: `.lps` markup inline in Rust | MIT OR Apache-2.0 |
-| [`lipos-compiler`](tools/lipos-compiler) | The `.lps` compiler: source to Rust builder code | MIT OR Apache-2.0 |
-| [`lipos-build`](tools/lipos-build) | `build.rs` helper that compiles `*.lps` files | MIT OR Apache-2.0 |
+| [`lipos-macros`](libs/lipos-macros) | `lipos!`: `.lipos` markup inline in Rust | MIT OR Apache-2.0 |
+| [`lipos-compiler`](tools/lipos-compiler) | The `.lipos` compiler: source to Rust builder code | MIT OR Apache-2.0 |
+| [`lipos-build`](tools/lipos-build) | `build.rs` helper that compiles `*.lipos` files | MIT OR Apache-2.0 |
 | [`lipos-winit`](libs/lipos-winit) | Desktop adapter: winit window plus softbuffer presentation | MIT OR Apache-2.0 |
 
 `tools/lipos-eject-tests` is a workspace-only test crate (never published).
@@ -41,12 +41,12 @@ fn main() -> Result<(), lipos_winit::Error> {
 
 ```sh
 cargo run -p lipos-winit --example quick_start   # the app above
-cargo run -p lipos-winit --example counter       # the same kind of UI in .lps
+cargo run -p lipos-winit --example counter       # the same kind of UI in .lipos
 ```
 
-The `.lps` language: [one-page syntax](docs/lps-syntax.md), [full reference](docs/lps-language.md),
+The `.lipos` language: [one-page syntax](docs/lipos-syntax.md), [full reference](docs/lipos-language.md),
 [porting from Slint](docs/slint-to-lipos.md). Examples for every feature and demo apps (the 7GUIs
-tasks among them) are in [examples](examples/lps). AI agents: start at [llms.txt](llms.txt).
+tasks among them) are in [examples](examples/ui). AI agents: start at [llms.txt](llms.txt).
 
 ## Platforms
 

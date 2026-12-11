@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Rust functions the `.lps` files of this group name.
+//! Rust functions the `.lipos` files of this group name.
 
 use lipos::prelude::widget::*;
 
-/// Paint function for `drawing.lps`: a rounded gauge filled to `level` (0..1).
+/// Paint function for `drawing.lipos`: a rounded gauge filled to `level` (0..1).
 pub fn gauge_painter(level: Signal<f32>) -> impl Fn(&mut RenderCtx<'_>, Rect) + 'static {
     move |cx, r| {
         let track = Paint::from(Color::rgb(220, 224, 230));
@@ -17,7 +17,7 @@ pub fn gauge_painter(level: Signal<f32>) -> impl Fn(&mut RenderCtx<'_>, Rect) + 
     }
 }
 
-/// Spans for `rich_text.lps`.
+/// Spans for `rich_text.lipos`.
 pub fn intro_spans() -> Vec<TextSpan> {
     vec![
         TextSpan::bold("RichText"),

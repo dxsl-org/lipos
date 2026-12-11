@@ -220,12 +220,12 @@ pub(crate) fn emit(file: &File, types: &Types, allow: &str) -> String {
             }
             _ => continue,
         };
-        let module = format!("__lps_{name}");
+        let module = format!("__lipos_{name}");
         out.push_str(&format!(
             "\n{allow}\nmod {module} {{\n{}\n}}\npub use {module}::{name};\n",
             indent(&format!(
-                "use super::*;\nuse ::lipos::__lps::{{Color, String}};\n\
-                 const _: () = ::lipos::__lps::ABI_V1;\n\n{item}"
+                "use super::*;\nuse ::lipos::__lipos::{{Color, String}};\n\
+                 const _: () = ::lipos::__lipos::ABI_V1;\n\n{item}"
             ))
         ));
     }

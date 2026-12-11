@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Several `.lps` files compiled together: the given files and every file
+//! Several `.lipos` files compiled together: the given files and every file
 //! they import, each checked against what its imports declare.
 //!
 //! Generated files find imported items through the scope that includes them,
@@ -13,11 +13,11 @@ use crate::diagnostic::Diagnostic;
 use crate::lower::{self, Exports, Imported};
 use crate::syntax::{self, ast::File};
 
-/// One compiled `.lps` file.
+/// One compiled `.lipos` file.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct Compiled {
-    /// The `.lps` file.
+    /// The `.lipos` file.
     pub path: PathBuf,
     /// Its path relative to the project root, with `/` separators.
     pub relative: String,
@@ -34,7 +34,7 @@ struct Unit {
     deps: Vec<Option<usize>>,
 }
 
-/// Compile `files` and every `.lps` file they import, transitively. Import
+/// Compile `files` and every `.lipos` file they import, transitively. Import
 /// paths are relative to the importing file and must stay inside `root`.
 ///
 /// # Errors
@@ -223,8 +223,8 @@ fn topological(units: &[Unit], diags: &mut Vec<Diagnostic>) -> Vec<usize> {
 
 /// The file `path` (as written in an import of `from`) names, kept inside `root`.
 fn resolve(root: &Path, from: &Path, path: &str) -> Result<PathBuf, String> {
-    if !path.ends_with(".lps") {
-        return Err(format!("`{path}` is not a .lps file"));
+    if !path.ends_with(".lipos") {
+        return Err(format!("`{path}` is not a .lipos file"));
     }
     if path.starts_with('/') || path.contains('\\') || path.contains(':') {
         return Err(format!(

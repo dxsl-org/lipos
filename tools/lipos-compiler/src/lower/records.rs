@@ -77,7 +77,7 @@ impl Lower<'_> {
     pub(super) fn field(&mut self, base: Lowered, field: &Name) -> Option<Lowered> {
         let Some(fields) = self.types.fields(&base.ty).map(<[_]>::to_vec) else {
             let message = match &base.ty {
-                Ty::Opaque(n) => format!("`{n}` is an `extern type`; .lps cannot read into it"),
+                Ty::Opaque(n) => format!("`{n}` is an `extern type`; .lipos cannot read into it"),
                 other => format!("{other} has no fields"),
             };
             self.error(field.span.clone(), message);

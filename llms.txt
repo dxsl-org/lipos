@@ -1,27 +1,27 @@
 # Lipos
 
-> Lipos is a small retained UI toolkit for Rust (`no_std` + `alloc`, CPU rendering, signal-driven partial repaint) with its own markup language, `.lps`, compiled to the same Rust API at build time. Desktop apps run with `lipos-winit`.
+> Lipos is a small retained UI toolkit for Rust (`no_std` + `alloc`, CPU rendering, signal-driven partial repaint) with its own markup language, `.lipos`, compiled to the same Rust API at build time. Desktop apps run with `lipos-winit`.
 
-When writing `.lps`, read the one-page syntax first; port Slint code with the mapping table. The compiler rejects Slint spellings and names the `.lps` form in its error, so compile early and follow the messages.
+When writing `.lipos`, read the one-page syntax first; port Slint code with the mapping table. The compiler rejects Slint spellings and names the `.lipos` form in its error, so compile early and follow the messages.
 
 ## Language
 
-- [.lps in one page](docs/lps-syntax.md): every construct with an example and the common mistake
-- [.lps language reference](docs/lps-language.md): normative grammar, types, widgets and their properties, generated Rust
+- [.lipos in one page](docs/lipos-syntax.md): every construct with an example and the common mistake
+- [.lipos language reference](docs/lipos-language.md): normative grammar, types, widgets and their properties, generated Rust
 - [Porting from Slint](docs/slint-to-lipos.md): construct-by-construct table, unsupported features and workarounds
 
 ## Examples
 
-- [Feature examples and demo apps](examples/lps): one small `.lps` program per feature, the 7GUIs tasks, and demo apps; all built and frame-tested in CI (`cargo test -p lipos-examples`)
-- [Test fixtures](tools/lipos-compiler/tests/fixtures): larger `.lps` files with their generated Rust (`tools/lipos-compiler/tests/snapshots`) and hand-written Rust twins (`tools/lipos-eject-tests/tests/twins`)
+- [Feature examples and demo apps](examples/ui): one small `.lipos` program per feature, the 7GUIs tasks, and demo apps; all built and frame-tested in CI (`cargo test -p lipos-examples`)
+- [Test fixtures](tools/lipos-compiler/tests/fixtures): larger `.lipos` files with their generated Rust (`tools/lipos-compiler/tests/snapshots`) and hand-written Rust twins (`tools/lipos-eject-tests/tests/twins`)
 
 ## Rust API
 
 - [lipos crate](libs/lipos/README.md): widgets, signals, models, themes, the testing harness (`lipos::testing`)
 - [Desktop adapter](libs/lipos-winit): `lipos_winit::run(title, (w, h), || root)`
-- [Build-time compilation](tools/lipos-build): `lipos_build::compile("ui/*.lps")` in `build.rs`, then `include!(concat!(env!("OUT_DIR"), "/lps.rs"));`
+- [Build-time compilation](tools/lipos-build): `lipos_build::compile("ui/*.lipos")` in `build.rs`, then `include!(concat!(env!("OUT_DIR"), "/lipos.rs"));`
 
 ## Optional
 
 - [Canvas and GPU mapping](docs/canvas-gpu-mapping.md): the drawing contract renderers implement
-- [Agent guide](docs/ai/AGENTS.md): how an AI agent should write and port `.lps`
+- [Agent guide](docs/ai/AGENTS.md): how an AI agent should write and port `.lipos`

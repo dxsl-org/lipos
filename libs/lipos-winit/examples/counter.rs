@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The Cellos `viui-demo` counter (the same `.lps` markup, here inline through
-//! `lps!`) and a dropdown, beside a Markdown pane: `cargo run --example counter`.
+//! The Cellos `viui-demo` counter (the same `.lipos` markup, here inline through
+//! `lipos!`) and a dropdown, beside a Markdown pane: `cargo run --example counter`.
 
-use lipos::lps;
+use lipos::lipos;
 use lipos::prelude::*;
 
-lps!(
+lipos!(
     r#"
 component Counter {
     pub property <int> count: 0;
@@ -25,7 +25,7 @@ component Counter {
 );
 
 const NOTES: &str = "# Lipos on the desktop\n\n\
-The counter on the left is `.lps` markup, the same as the Cellos demo cell's. \
+The counter on the left is `.lipos` markup, the same as the Cellos demo cell's. \
 This pane is **Markdown**.\n\n\
 - winit owns the window and the event loop\n\
 - softbuffer presents the CPU frame\n";

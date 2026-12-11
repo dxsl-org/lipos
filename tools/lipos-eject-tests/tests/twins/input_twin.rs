@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `input.lps` written by hand with the Rust API: text fields, a `KeyArea`, a
+//! `input.lipos` written by hand with the Rust API: text fields, a `KeyArea`, a
 //! `FocusHandle` and a disabled button.
 
 use std::rc::Rc;

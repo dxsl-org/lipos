@@ -209,7 +209,7 @@ impl<'a> Parser<'a> {
                 return self.error(
                     self.peek().span.clone(),
                     format!(
-                        "`{word}` is not .lps: write `fn name(a: int) -> int {{ a * 2 }}` (a \
+                        "`{word}` is not .lipos: write `fn name(a: int) -> int {{ a * 2 }}` (a \
                          function computing a value), `fn name() {{ .. }}` (one running \
                          statements), and `pub fn` to make it callable from outside"
                     ),

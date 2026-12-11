@@ -1,4 +1,4 @@
-// Helper for imports.lps: a type and a component another file imports.
+// Helper for imports.lipos: a type and a component another file imports.
 enum Tone { Info, Warning }
 
 component ToneBadge {

@@ -5,7 +5,7 @@ use lipos_compiler::{compile, Options};
 
 fn error(members: &str, body: &str) -> (String, String) {
     let src = format!("component T {{\n    {members}\n    Column {{ {body} }}\n}}");
-    let diags = match compile(&src, &Options::file("t.lps")) {
+    let diags = match compile(&src, &Options::file("t.lipos")) {
         Ok(out) => panic!("expected an error, got:\n{}", out.rust),
         Err(diags) => diags,
     };

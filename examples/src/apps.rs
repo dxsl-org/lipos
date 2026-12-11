@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Rust functions the `.lps` files of this group name.
+//! Rust functions the `.lipos` files of this group name.
 //!
-//! The demo apps (`lps/app_*.lps`) keep their UI in `.lps`; what `.lps`
+//! The demo apps (`ui/app_*.lipos`) keep their UI in `.lipos`; what `.lipos`
 //! cannot say lives here: a worker thread, a theme that follows a property,
 //! Rust-only chart widgets and sample data.
 
@@ -123,7 +123,7 @@ pub fn settings_palette(ui: &AppSettings) -> Computed<SystemPalette> {
 
 // ─── AppDashboard ────────────────────────────────────────────────────────────
 
-/// Samples a chart draws (`extern type AppSamples;` in `.lps`).
+/// Samples a chart draws (`extern type AppSamples;` in `.lipos`).
 pub type AppSamples = Vec<f32>;
 
 /// Append `value` to `samples`, keeping the last `keep`.

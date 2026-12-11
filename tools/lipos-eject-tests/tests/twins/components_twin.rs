@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `components.lps` written by hand with the Rust API: component structs are
+//! `components.lipos` written by hand with the Rust API: component structs are
 //! `Clone` handles (signals, a `Callback`, an action, a `TreeSlot`).
 
 use std::rc::Rc;

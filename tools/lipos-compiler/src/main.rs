@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `lipos-compiler [--emit rust] <file.lps> [-o <out.rs>]`
+//! `lipos-compiler [--emit rust] <file.lipos> [-o <out.rs>]`
 //!
-//! Prints (or writes) the builder code a `.lps` file compiles to; files it
+//! Prints (or writes) the builder code a `.lipos` file compiles to; files it
 //! imports (inside the current directory) are checked with it. The output is
-//! ordinary Rust: commit it and delete the `.lps` file to eject from the DSL.
+//! ordinary Rust: commit it and delete the `.lipos` file to eject from the DSL.
 
 use std::{env, fs, process};
 
-const USAGE: &str = "usage: lipos-compiler [--emit rust] <file.lps> [-o <out.rs>]";
+const USAGE: &str = "usage: lipos-compiler [--emit rust] <file.lipos> [-o <out.rs>]";
 
 fn fail(msg: &str) -> ! {
     eprintln!("{msg}");

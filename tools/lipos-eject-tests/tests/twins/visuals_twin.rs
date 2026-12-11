@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `visuals.lps` written by hand with the Rust API: box properties are a
+//! `visuals.lipos` written by hand with the Rust API: box properties are a
 //! `Decoration` around the widget.
 
 use lipos::prelude::widget::*;

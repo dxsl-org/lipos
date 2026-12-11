@@ -7,7 +7,7 @@ component Gui7FlightBooker {
     pub property <string> back: "27.03.2014";
     pub property <string> booked;
 
-    // Days since 1970 of a DD.MM.YYYY date, -1 if it is not a date (Rust: .lps cannot parse).
+    // Days since 1970 of a DD.MM.YYYY date, -1 if it is not a date (Rust: .lipos cannot parse).
     fn day(date: string) -> int { rust { gui7_day(date) } }
     fn returns() -> bool { kind == "return flight" }
     fn bookable() -> bool { day(start) >= 0 && (!returns() || day(back) >= day(start)) }

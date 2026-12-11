@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Invalid `.lps` is an error at the offending text, never wrong output.
+//! Invalid `.lipos` is an error at the offending text, never wrong output.
 
 use lipos_compiler::{compile, Diagnostic, Options};
 
 fn errors(src: &str) -> Vec<Diagnostic> {
-    match compile(src, &Options::file("t.lps")) {
+    match compile(src, &Options::file("t.lipos")) {
         Ok(out) => panic!("expected errors, got:\n{}", out.rust),
         Err(diags) => diags,
     }
@@ -133,7 +133,7 @@ fn every_problem_is_reported_with_file_line_and_snippet() {
     assert_eq!((diags[1].line, diags[1].column), (3, 12));
     assert_eq!(
         diags[0].to_string(),
-        "t.lps:2:5: unknown widget `VBox`; did you mean `Column`?\n  |\n2 |     VBox { }\n  |     ^^^^"
+        "t.lipos:2:5: unknown widget `VBox`; did you mean `Column`?\n  |\n2 |     VBox { }\n  |     ^^^^"
     );
     let non_ascii = errors("component T { Text { text: 1 × 2; } }").remove(0);
     assert!(non_ascii.message.contains("unexpected character `×`"));

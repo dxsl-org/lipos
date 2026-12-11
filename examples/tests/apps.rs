@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The demo apps (`lps/app_*.lps`): first frames, and what they do.
+//! The demo apps (`ui/app_*.lipos`): first frames, and what they do.
 
 mod common;
 

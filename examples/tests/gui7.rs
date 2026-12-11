@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The 7GUIs tasks (`lps/gui7_*.lps`): first frames, and what each one does.
+//! The 7GUIs tasks (`ui/gui7_*.lipos`): first frames, and what each one does.
 
 mod common;
 

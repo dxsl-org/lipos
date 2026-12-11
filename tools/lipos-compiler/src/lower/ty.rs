@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `.lps` value types and how they appear in Rust.
+//! `.lipos` value types and how they appear in Rust.
 
 use std::fmt;
 
@@ -18,9 +18,9 @@ pub(crate) enum Ty {
     Rust,
     /// What a callback or action returns when it returns nothing.
     Unit,
-    /// A struct declared in `.lps` or `extern`, by name.
+    /// A struct declared in `.lipos` or `extern`, by name.
     Struct(String),
-    /// An enum declared in `.lps` or `extern`, by name.
+    /// An enum declared in `.lipos` or `extern`, by name.
     Enum(String),
     /// An `extern type`, by name: carried, never looked into.
     Opaque(String),

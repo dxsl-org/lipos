@@ -1,16 +1,16 @@
-# The `.lps` UI Language
+# The `.lipos` UI Language
 
 **Version**: 1 (generated-code ABI `ABI_V1`)
 **Status**: Normative for `lipos-compiler` 0.3
 **Last Updated**: 2026-12-11
 
-`.lps` declares Lipos components. It is the second way to write Lipos' one
-widget API; the first is Rust. `lipos-compiler` turns a `.lps` source into the
+`.lipos` declares Lipos components. It is the second way to write Lipos' one
+widget API; the first is Rust. `lipos-compiler` turns a `.lipos` source into the
 Rust a person would write with that API. The code reaches a crate in one of
 three ways:
 
 - `lipos-build` from `build.rs`;
-- the `lps!` macro;
+- the `lipos!` macro;
 - `lipos-compiler --emit rust`, which prints the code so it can be committed (ejected).
 
 There is no runtime interpreter. This document defines the language. When the
@@ -19,7 +19,7 @@ compiler and this document disagree, the compiler has the bug.
 Source anchors:
 - the compiler: `tools/lipos-compiler/src`;
 - the widget table: `tools/lipos-compiler/src/lower/widget_table.rs`;
-- the generated-code facade: `libs/lipos/src/lib.rs` (`__lps`).
+- the generated-code facade: `libs/lipos/src/lib.rs` (`__lipos`).
 
 ## 1. Lexical structure
 
@@ -34,7 +34,7 @@ Source anchors:
   - `export` (everything at file level can be imported), `transitions`, `global`;
   - `let`, `match`, `while`, `loop`.
 
-  The operators `@` and `#=` are errors too: `#=` was removed, and `:` already follows the properties it reads; `@linear-gradient`, `@image-url` and `@tr` name their `.lps` replacements in the error.
+  The operators `@` and `#=` are errors too: `#=` was removed, and `:` already follows the properties it reads; `@linear-gradient`, `@image-url` and `@tr` name their `.lipos` replacements in the error.
 
 ## 2. Grammar
 
@@ -97,7 +97,7 @@ How the parser tells the forms apart:
 - **Properties.** Each property is a `Signal` of its type. A `pub property` is also a field of the struct, which the app reads, writes and subscribes to. Any other property is private to the tree.
 - **Types and defaults.**
 
-  | `.lps` type | Rust type | Default |
+  | `.lipos` type | Rust type | Default |
   |---|---|---|
   | `int` | `i32` | `0` |
   | `float`, `length` | `f32` (a length is in pixels) | `0.0` |
@@ -110,7 +110,7 @@ How the parser tells the forms apart:
 - **Default values.** A default is computed once and cannot read properties. A `rust { }` default is Rust run once while the component is built; it sees the `Signal`s of the properties declared before it (for example to build a model over another list).
 - **The root.** A component's nodes form its root. Several nodes are stacked in a `Column`.
 - **Name rules.**
-  - Component, property, callback, function, element, variable and parameter names must not be Rust keywords or start with `__lps`.
+  - Component, property, callback, function, element, variable and parameter names must not be Rust keywords or start with `__lipos`.
   - A component must not reuse a widget name or a name the generated code imports (`Signal`, `String`, `Color`, `Box`, `Callback`, `TreeSlot`, `Rc`, …).
   - Properties, callbacks, functions, element names and variables share one namespace; a duplicate is an error. Duplicate components, bindings and handlers are errors.
   - A variable or parameter must not hide another name.
@@ -148,7 +148,7 @@ With a `slot;` it also takes children (§3.6); otherwise children are an error. 
 
 - `callback name(p: type, …) [-> type];` declares an event the component raises. Callbacks are always part of the component's interface.
 - The component raises one with a call, `name(args)`, in a handler or an action function, also inside an expression there: `found = submitted(input.text);`. Raising a callback in a value, the condition of an element-level `if` (§5), a fixed property or a pure function is an error; a handler's `if` statement may test one.
-- The code using the component attaches what runs: in `.lps`, a handler on the element; in Rust, `component.on_name(|args| …)`. Attaching again replaces the previous handler. With none attached, raising it does nothing and returns the type's default.
+- The code using the component attaches what runs: in `.lipos`, a handler on the element; in Rust, `component.on_name(|args| …)`. Attaching again replaces the previous handler. With none attached, raising it does nothing and returns the type's default.
 - A handler of a callback with a result ends with `return e;`, `e` of that type. `return` is allowed only there, as the last statement.
 
 ### 3.4 Functions
@@ -156,17 +156,17 @@ With a `slot;` it also takes children (§3.6); otherwise children are an error. 
 - **Pure function:** `fn name(params) -> type { expr }`. Its body is one expression that may read properties, members and parameters and call pure functions. In a value or `if` condition, a call follows every property and member the function reads, directly or through other functions.
 - **Action function:** `fn name(params) { stmts }`. Its body is statements, as in a handler, without `return`. It is called as a statement, from handlers and other action functions.
 - A function cannot call itself, directly or through others.
-- `pub fn` also makes it a method of the struct, callable by the app and, from `.lps`, by a parent through `name.f(args)`: pure ones in handlers, action ones as statements.
+- `pub fn` also makes it a method of the struct, callable by the app and, from `.lipos`, by a parent through `name.f(args)`: pure ones in handlers, action ones as statements.
 - `min`, `max`, `abs` and `clamp` (numbers of one kind) and `round`, `floor`, `ceil` (a number to an int) are built-in and cannot be redefined.
 
 ### 3.5 Struct and enum types
 
 - `struct Name { field: type, … }` declares a record; `enum Name { A, B, … }` a choice. Field types are the scalar types, structs, enums and extern types; a struct cannot contain itself, directly or through others. Variants are written as Rust variants (`Online`); the first is the default.
-- `extern struct Point { x: float }`, `extern enum Align { Start, End }` and `extern type Avatar;` name Rust types in the including scope. The declaration lists the fields and variants `.lps` uses; rustc checks them. An extern struct or enum must be `Clone + PartialEq + Default` (`Copy` for an enum); an `extern type` must be `Clone + Default` and can only be carried: `.lps` cannot read into it, build it or compare it. Nothing is emitted for an extern declaration.
+- `extern struct Point { x: float }`, `extern enum Align { Start, End }` and `extern type Avatar;` name Rust types in the including scope. The declaration lists the fields and variants `.lipos` uses; rustc checks them. An extern struct or enum must be `Clone + PartialEq + Default` (`Copy` for an enum); an `extern type` must be `Clone + Default` and can only be carried: `.lipos` cannot read into it, build it or compare it. Nothing is emitted for an extern declaration.
 - Types, components and widgets share the file's namespace.
 - Struct and enum types are valid for properties, callback and function parameters and results, and list items.
 
-  | `.lps` | Rust | Default |
+  | `.lipos` | Rust | Default |
   |---|---|---|
   | `struct Contact { name: string, online: bool }` | `#[derive(Clone, Debug, Default, PartialEq)] pub struct Contact { pub name: String, pub online: bool }` | every field's default |
   | `enum Status { Online, Away }` | `#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)] pub enum Status { #[default] Online, Away }` | the first variant |
@@ -179,14 +179,14 @@ With a `slot;` it also takes children (§3.6); otherwise children are an error. 
 
 ### 3.7 Imports
 
-- `import { A, B } from "path.lps";` (at the top of a file) makes components and types of another file usable. Everything declared at file level can be imported.
-- The path is relative to the importing file, uses `/`, ends in `.lps` and stays inside the crate. Cycles are errors, as are names the file does not declare and imported names the importing file declares too.
-- Files compiled together share one namespace: generated code finds imported items through the scope that includes it, so all of a project's files go in one Rust module. `lipos-build` compiles imported files too and writes `$OUT_DIR/lps.rs` including them all; `lipos_compiler::compile_files` does the same for other tools.
-- `lps!` has no file to resolve paths against: `import` there is an error.
+- `import { A, B } from "path.lipos";` (at the top of a file) makes components and types of another file usable. Everything declared at file level can be imported.
+- The path is relative to the importing file, uses `/`, ends in `.lipos` and stays inside the crate. Cycles are errors, as are names the file does not declare and imported names the importing file declares too.
+- Files compiled together share one namespace: generated code finds imported items through the scope that includes it, so all of a project's files go in one Rust module. `lipos-build` compiles imported files too and writes `$OUT_DIR/lipos.rs` including them all; `lipos_compiler::compile_files` does the same for other tools.
+- `lipos!` has no file to resolve paths against: `import` there is an error.
 
 ### 3.8 List properties
 
-- `property <[T]> xs;` is a list that can change while it is shown: rows are added, removed and changed, and what shows them follows. `T` is any `.lps` type but a list; a struct field cannot be a list. It starts empty; a default may be a list literal (`: [Task { title: "a" }]`), which gives the first rows, or a `rust { }` block giving a `ModelRc<T>`.
+- `property <[T]> xs;` is a list that can change while it is shown: rows are added, removed and changed, and what shows them follows. `T` is any `.lipos` type but a list; a struct field cannot be a list. It starts empty; a default may be a list literal (`: [Task { title: "a" }]`), which gives the first rows, or a `rust { }` block giving a `ModelRc<T>`.
 - In Rust the property is `Signal<ModelRc<T>>`. The app edits its rows (`app.xs.value().push(row)`) or replaces the whole model, for example with its own `Model` implementation (`app.xs.set(ModelRc::new(rows))`); what shows the list rebuilds once. It reads them with `app.xs.value().len()` and `app.xs.value().get(i)` (an `Option<T>` copy).
 - `xs.length` is the number of rows, an int that follows edits and a replaced model. It cannot be assigned.
 - In handlers and action functions:
@@ -304,7 +304,7 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 
 **Flex children.** A child of `FlexRow` or `FlexColumn` also takes `grow`, `shrink`, `min_size`, `max_size` (fixed floats) and `align_self` (start, end, center, stretch).
 
-**Rust-only widgets.** `Dialog`, `Toast`, `LineChart` and `BarChart` are built in Rust; naming them in `.lps` is an error.
+**Rust-only widgets.** `Dialog`, `Toast`, `LineChart` and `BarChart` are built in Rust; naming them in `.lipos` is an error.
 
 ### 6.3 Handlers
 
@@ -331,7 +331,7 @@ Only properties and members can be assigned. A value that reads a signal is comp
 
 ### 6.4 Names
 
-`.lps` and Rust use one vocabulary, so code reads the same written either way:
+`.lipos` and Rust use one vocabulary, so code reads the same written either way:
 
 - **Element = type.** A widget element is built by the Rust type of the same name (`Button { }` is `Button::new(..)`). The exceptions are the stacks, `Column`/`Row` (`column!`/`row!`, a `FlexBox` that hugs its content), and `FlexRow`/`FlexColumn` (`FlexBox::row()`/`FlexBox::column()`).
 - **Handler `x` = method `on_x`.** `clicked` is `.on_clicked(..)`, `toggled` is `.on_toggled(..)`.
@@ -341,10 +341,10 @@ A test in the compiler checks the widget table against these rules.
 
 ## 7. Generated code (ABI v1)
 
-- **Module.** Each component is a module `__lps_<Name>`, with the struct re-exported into the including scope. The struct's tree is held in a private field `__lps_root: TreeSlot`.
+- **Module.** Each component is a module `__lipos_<Name>`, with the struct re-exported into the including scope. The struct's tree is held in a private field `__lipos_root: TreeSlot`.
 - **Members of the struct.**
 
-  | `.lps` | On the struct `C` |
+  | `.lipos` | On the struct `C` |
   |---|---|
   | `pub property <int> n` | `pub n: Signal<i32>` |
   | `pub property <[Task]> xs` | `pub xs: Signal<ModelRc<Task>>`; `xs.length` is `ModelRc::length_of(&xs)` |
@@ -353,14 +353,14 @@ A test in the compiler checks the widget table against these rules.
   | `pub fn reset(name: string) { … }` | `pub fn reset(&self, name: &str)` |
 
 - **Inside `new()`.** Each member of a named widget is a `Signal` named `<name>_<member>` that the widget is built on; a named component is a handle `let name = C::new();`. A pure function is a module item taking its parameters (text as `&str`, structs as `&T`) and then each signal it reads as `&T`. An action function is a `Rc<dyn Fn(..)>` handlers hold a clone of. A field write `me.name = e;` is `me.update(|v| v.name = e);`.
-- **Types.** Each struct and enum is a module `__lps_<Name>` with the type re-exported, like components.
-- **Lipos paths.** Generated code names `lipos` only through `::lipos::__lps::…`, and starts with `const _: () = ::lipos::__lps::ABI_V1;`. A `lipos` that no longer provides `ABI_V1` rejects the output at compile time instead of misbehaving.
-- **The including scope.** Generated code imports `super::*`, so Rust functions named in `.lps` resolve in the including module. The names it imports from `__lps` win over the including module's.
+- **Types.** Each struct and enum is a module `__lipos_<Name>` with the type re-exported, like components.
+- **Lipos paths.** Generated code names `lipos` only through `::lipos::__lipos::…`, and starts with `const _: () = ::lipos::__lipos::ABI_V1;`. A `lipos` that no longer provides `ABI_V1` rejects the output at compile time instead of misbehaving.
+- **The including scope.** Generated code imports `super::*`, so Rust functions named in `.lipos` resolve in the including module. The names it imports from `__lipos` win over the including module's.
 - **Lints.** The modules allow `non_snake_case`, `unused_*`, `dead_code` and `clippy::all`.
 - **Requirements on the including crate.** It needs only a `lipos` dependency, under that name; `alloc` is not named.
 - **Stability.** Output stability is promised for ejected code, not byte-exact output across compiler versions.
-- **Public API only.** Every name `__lps` provides is a re-export of an item with a public path (`__lps::ui` is `lipos::widgets` plus `column!`/`row!`), so ejected code can be rewritten against the public API. A test in `lipos` checks each name.
-- **Rust first.** Every construct lowers to public Rust API a person could write. A feature adds its Rust API in the same change as its `.lps` syntax.
+- **Public API only.** Every name `__lipos` provides is a re-export of an item with a public path (`__lipos::ui` is `lipos::widgets` plus `column!`/`row!`), so ejected code can be rewritten against the public API. A test in `lipos` checks each name.
+- **Rust first.** Every construct lowers to public Rust API a person could write. A feature adds its Rust API in the same change as its `.lipos` syntax.
 - **Equivalence.** Each fixture in `tools/lipos-compiler/tests/fixtures` has a hand-written Rust twin in `tools/lipos-eject-tests`; both are run through the same input and must draw the same frames and hold the same state.
 
 ## 8. Diagnostics
@@ -371,10 +371,10 @@ A test in the compiler checks the widget table against these rules.
   - Semantic errors are all collected.
   - No output is produced while any error exists.
 - **Where errors are reported.**
-  - `lps!` reports each error at its string literal, with the line and column inside it.
+  - `lipos!` reports each error at its string literal, with the line and column inside it.
   - `lipos-build` prints them with the file path and fails the build script. `try_compile` returns them.
 - **Errors in Rust.** Errors inside `rust { }` blocks are rustc's, reported in the generated file.
-- **Familiar spellings.** Spellings from other UI languages name the `.lps` form: `in`/`in-out`/`out property` (`pub property`), `callback f;` (`callback f();`), `global` and `inherits` (not needed), kebab-case names (`font_size`), `for x in xs : E` and `if c : E` (a `{ .. }` body), `x++` (`x += 1;`), CSS color names (hex), `@linear-gradient`/`@image-url`/`@tr`, `states [ .. ]` (`states { .. }`), element names such as `Rectangle`, `LineEdit`, `FocusScope`, `Flickable`, `VerticalBox`, `GridLayout`, `Switch` (the replacement or workaround), handler names such as `TouchArea.clicked` (`tapped`), `name := Element` (write `Element as name`), unnamed callback parameters (`callback f(value: int)`), `pure function` / `public function` (`fn` / `pub fn`), `root.x` (`self.x`), `<=>` (`@=`), `export` (not needed), `@children` (`slot;`), an anonymous `{ x: 1 }` (`Point { x: 1 }`), a lower-case variant (`Status.Online`).
+- **Familiar spellings.** Spellings from other UI languages name the `.lipos` form: `in`/`in-out`/`out property` (`pub property`), `callback f;` (`callback f();`), `global` and `inherits` (not needed), kebab-case names (`font_size`), `for x in xs : E` and `if c : E` (a `{ .. }` body), `x++` (`x += 1;`), CSS color names (hex), `@linear-gradient`/`@image-url`/`@tr`, `states [ .. ]` (`states { .. }`), element names such as `Rectangle`, `LineEdit`, `FocusScope`, `Flickable`, `VerticalBox`, `GridLayout`, `Switch` (the replacement or workaround), handler names such as `TouchArea.clicked` (`tapped`), `name := Element` (write `Element as name`), unnamed callback parameters (`callback f(value: int)`), `pure function` / `public function` (`fn` / `pub fn`), `root.x` (`self.x`), `<=>` (`@=`), `export` (not needed), `@children` (`slot;`), an anonymous `{ x: 1 }` (`Point { x: 1 }`), a lower-case variant (`Status.Online`).
 
 ## See also
 

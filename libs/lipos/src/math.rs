@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Number conversions `no_std` lacks on `f32`, as `.lps` uses them
+//! Number conversions `no_std` lacks on `f32`, as `.lipos` uses them
 //! (`round(x)`, `floor(x)`, `ceil(x)`).
 
 /// `x` to the nearest int (halves away from zero), saturating.

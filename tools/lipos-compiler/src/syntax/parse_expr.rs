@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Expressions: a closed grammar (see the `.lps` spec). Anything else is an
+//! Expressions: a closed grammar (see the `.lipos` spec). Anything else is an
 //! error here, not Rust pasted into the output; Rust goes in `rust { .. }`.
 
 use super::ast::*;
@@ -374,6 +374,6 @@ fn at_function_hint(name: Option<&str>) -> String {
                 .into()
         }
         Some("tr") => "translations are not in this version; write the text".into(),
-        _ => "`@` starts nothing in .lps".into(),
+        _ => "`@` starts nothing in .lipos".into(),
     }
 }

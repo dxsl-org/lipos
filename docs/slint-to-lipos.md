@@ -1,8 +1,8 @@
-# Porting from Slint to `.lps`
+# Porting from Slint to `.lipos`
 
 Lipos has its own syntax; it does not read `.slint` files. This table maps
-Slint constructs to the `.lps` way of writing them, so a port (by hand or by an
-AI agent with this page and [lps-syntax.md](lps-syntax.md)) is mechanical. The
+Slint constructs to the `.lipos` way of writing them, so a port (by hand or by an
+AI agent with this page and [lipos-syntax.md](lipos-syntax.md)) is mechanical. The
 compiler recognises most Slint spellings and names the replacement in its
 error, so a port converges quickly.
 
@@ -10,10 +10,10 @@ Written from Slint's public documentation; no Slint source is used.
 
 ## Files and components
 
-| Slint | `.lps` | Note |
+| Slint | `.lipos` | Note |
 |---|---|---|
 | `export component App inherits Window { }` | `component App { }` | No `export`, no `inherits`; the window belongs to the app (`lipos_winit::run`). |
-| `import { X } from "x.slint";` | `import { X } from "x.lps";` | |
+| `import { X } from "x.slint";` | `import { X } from "x.lipos";` | |
 | `global Settings { in-out property <bool> dark; }` | — | No globals: put shared state on a component and pass it along, or keep it in Rust signals. |
 | `struct P { x: int }` | `struct P { x: int }` | Same. |
 | `enum E { a, b }` | `enum E { A, B }` | Variants are written `E.A`. |
@@ -29,14 +29,14 @@ Written from Slint's public documentation; no Slint source is used.
 
 ## Values and expressions
 
-| Slint | `.lps` | Note |
+| Slint | `.lipos` | Note |
 |---|---|---|
 | `"a" + b` | `"a\{b}"` | Strings join by interpolation. |
 | `red`, `#f00` | `#ff0000` | Colors are hex (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`). |
 | `@linear-gradient(90deg, #f00 0%, #00f 100%)` | `linear_gradient(90, #ff0000, #0000ff)` | Stops are evenly spaced. Radial gradients: not supported. |
 | `250ms`, `1s` | `250ms`, `1s` | Ints of milliseconds. |
 | `100%` | `fill` (in `width`/`height`) | No percentages. |
-| `@image-url("a.png")` | `Image { source: my_bitmap; }` | Images are Rust values (`Signal<Option<Bitmap>>`); no file loading in `.lps`. |
+| `@image-url("a.png")` | `Image { source: my_bitmap; }` | Images are Rust values (`Signal<Option<Bitmap>>`); no file loading in `.lipos`. |
 | `@tr("Hello")` | `"Hello"` | Translations: not supported. |
 | `x++` | `x += 1;` | |
 | `cond ? a : b` | `cond ? a : b` | Same. |
@@ -45,7 +45,7 @@ Written from Slint's public documentation; no Slint source is used.
 
 ## Layout and elements
 
-| Slint | `.lps` | Note |
+| Slint | `.lipos` | Note |
 |---|---|---|
 | `VerticalLayout` / `VerticalBox` | `Column` | `padding`, `gap` (not `spacing`). |
 | `HorizontalLayout` / `HorizontalBox` | `Row` | |
@@ -71,7 +71,7 @@ Written from Slint's public documentation; no Slint source is used.
 
 ## Widgets
 
-| Slint | `.lps` | Note |
+| Slint | `.lipos` | Note |
 |---|---|---|
 | `Button { clicked => { } }` | `Button { clicked => { } }` | |
 | `LineEdit`, `TextInput` | `TextEdit` | `placeholder-text` → `placeholder`; `input-type: password` → `password: true`; `accepted` → `submitted(text)`; `edited(text)`. |
@@ -82,7 +82,7 @@ Written from Slint's public documentation; no Slint source is used.
 | `ComboBox` | `Dropdown` | |
 | `StandardListView` | `ListView { items: [..]; }` | |
 | `TouchArea { clicked => { } }` | `TouchArea { tapped => { } }` | `dragged(dx, dy)`. |
-| `FocusScope { key-pressed(e) => { accept } }` | `KeyArea { key_pressed(event) => { return event.key == "Up"; } }` | `return` is the last statement, outside any `if`: return a condition. Key names: `"Up"`, `"Down"`, `"Left"`, `"Right"`, `"Enter"`, `"Escape"`, `"Tab"`… ([§6.3](lps-language.md#63-handlers)). |
+| `FocusScope { key-pressed(e) => { accept } }` | `KeyArea { key_pressed(event) => { return event.key == "Up"; } }` | `return` is the last statement, outside any `if`: return a condition. Key names: `"Up"`, `"Down"`, `"Left"`, `"Right"`, `"Enter"`, `"Escape"`, `"Tab"`… ([§6.3](lipos-language.md#63-handlers)). |
 | `Timer { interval: 1s; triggered => { } }` | same | `running`, `repeat`. |
 | `Switch` | `Checkbox` | Not supported yet. |
 | `SpinBox` | `Slider`, or `TextEdit` + `Button`s | Not supported yet. |
@@ -90,7 +90,7 @@ Written from Slint's public documentation; no Slint source is used.
 
 ## Behaviour
 
-| Slint | `.lps` | Note |
+| Slint | `.lipos` | Note |
 |---|---|---|
 | `states [ hot when t > 30 : { color: red; } ]` | `states { hot when t > 30 { color: #ff0000; } }` | Inside the element whose properties change; each property needs its own binding too. |
 | `animate background { duration: 250ms; easing: ease-in-out; }` | `animate background { duration: 250ms; easing: ease_in_out; }` | Float, length, color and brush properties that follow values; a widget's fixed properties (§6.2) cannot be animated. |
@@ -98,18 +98,18 @@ Written from Slint's public documentation; no Slint source is used.
 | `element.focus()` | `name.focus();` | `TextEdit`, `KeyArea`, `Button`, `Checkbox`, `Slider`. |
 | `enabled: false` | `enabled: false` | On every element. |
 | `invoke_from_event_loop` / `Weak::upgrade_in_event_loop` | `App::channel` | Rust: a `Sender<T>` usable from any thread. |
-| `slint::quit_event_loop()` | `app.close_handle().close()` | Get the handle in `Window::run_app`; call it from a `.lps` callback (`ui.on_close_window(move || close.close())`). |
+| `slint::quit_event_loop()` | `app.close_handle().close()` | Get the handle in `Window::run_app`; call it from a `.lipos` callback (`ui.on_close_window(move || close.close())`). |
 
 ## Rust side
 
 | Slint | Lipos | Note |
 |---|---|---|
-| `slint::include_modules!()` | `include!(concat!(env!("OUT_DIR"), "/lps.rs"));` | With `lipos_build::compile("ui/*.lps")` in `build.rs`. |
+| `slint::include_modules!()` | `include!(concat!(env!("OUT_DIR"), "/lipos.rs"));` | With `lipos_build::compile("ui/*.lipos")` in `build.rs`. |
 | `App::new()?.run()` | `lipos_winit::run("App", (w, h), App::new)` | |
 | `app.get_x()` / `app.set_x(v)` | `app.x.get()` / `app.x.set(v)` | Properties are `Signal`s. |
 | `app.on_clicked(..)` | `app.on_clicked(..)` | Callbacks. |
 | `VecModel`, `ModelRc` | `VecModel`, `ModelRc` | Lists are `Signal<ModelRc<T>>`. |
-| `slint!{ … }` | `lipos::lps!{ … }` | |
+| `slint!{ … }` | `lipos::lipos!{ … }` | |
 
 ## Not supported (0.3)
 

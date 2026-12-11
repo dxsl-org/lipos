@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a component struct is made of, whether `.lps` generated it or a person
+//! What a component struct is made of, whether `.lipos` generated it or a person
 //! wrote it: [`Callback`]s for the events it raises and a [`TreeSlot`] for its
 //! widget tree. Both are cheap shared handles, so the struct can be `Clone`:
 //! keep one clone to talk to the component, place another in the tree.

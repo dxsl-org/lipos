@@ -91,7 +91,7 @@ impl Parser<'_> {
         Ok(None)
     }
 
-    /// `import { A, B } from "path.lps";`
+    /// `import { A, B } from "path.lipos";`
     pub(super) fn import(&mut self) -> PResult<Import> {
         self.bump();
         self.expect_punct("{")?;
@@ -110,7 +110,7 @@ impl Parser<'_> {
         }
         self.bump();
         if self.peek().kind != super::lexer::Tok::Str {
-            return self.unexpected("a path in quotes (`\"rows.lps\"`)");
+            return self.unexpected("a path in quotes (`\"rows.lipos\"`)");
         }
         let t = self.bump();
         let path = self.src[t.span.start + 1..t.span.end - 1].to_string();

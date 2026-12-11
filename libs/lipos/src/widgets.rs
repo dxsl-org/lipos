@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Every widget type, in one flat module: each is built with its constructor
-//! and chained setters, `.lps` lowers to the same calls.
+//! and chained setters, `.lipos` lowers to the same calls.
 //!
 //! Widgets take `Value<T>`/`Signal<T>` properties and `Fn` callbacks; a signal
 //! change repaints only the widget that reads it.

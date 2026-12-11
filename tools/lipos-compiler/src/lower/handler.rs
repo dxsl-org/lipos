@@ -244,8 +244,10 @@ pub(super) fn closure_params(args: Args, params: &[Ty], names: &[String]) -> (St
             vec![format!("let {index} = {index} as i32;")],
         ),
         (Args::Point, [x, y]) => (
-            "__lps_point".into(),
-            vec![format!("let ({x}, {y}) = (__lps_point.x, __lps_point.y);")],
+            "__lipos_point".into(),
+            vec![format!(
+                "let ({x}, {y}) = (__lipos_point.x, __lipos_point.y);"
+            )],
         ),
         _ => (unnamed(), Vec::new()),
     }

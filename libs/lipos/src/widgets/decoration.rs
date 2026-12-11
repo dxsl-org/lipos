@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Decoration — background, rounded corners, border, opacity and clipping
-//! around any widget. In `.lps` these are properties of every element.
+//! around any widget. In `.lipos` these are properties of every element.
 
 extern crate alloc;
 use alloc::{boxed::Box, vec::Vec};

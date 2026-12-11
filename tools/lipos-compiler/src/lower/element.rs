@@ -62,7 +62,7 @@ impl Lower<'_> {
                 if !self.slotted {
                     self.error(span.clone(), "`slot;` belongs in a component's own tree");
                 }
-                Some("__lps_slot".into())
+                Some("__lipos_slot".into())
             }
             _ => None,
         }

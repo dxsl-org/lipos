@@ -1,5 +1,5 @@
 // 7GUIs task 2, Temperature Converter: two fields kept in sync both ways;
-// text that is not a number leaves the other field as it is. .lps cannot
+// text that is not a number leaves the other field as it is. .lipos cannot
 // parse numbers, so `gui7_convert` (src/gui7.rs) does the arithmetic.
 component Gui7Temperature {
     pub property <string> celsius;

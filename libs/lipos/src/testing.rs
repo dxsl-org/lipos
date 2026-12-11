@@ -22,7 +22,7 @@
 //! ```
 //!
 //! Frames are BGRA bytes, row after row; two trees that draw the same pixels
-//! give equal frames, which is how a `.lps` component is checked against the
+//! give equal frames, which is how a `.lipos` component is checked against the
 //! Rust it stands for.
 
 extern crate alloc;

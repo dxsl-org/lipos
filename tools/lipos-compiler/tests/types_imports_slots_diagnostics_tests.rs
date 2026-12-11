@@ -8,7 +8,7 @@ use lipos_compiler::{compile, compile_files, Options};
 
 /// The single error in `src`: its message and the text it points at.
 fn error(src: &str) -> (String, String) {
-    let diags = match compile(src, &Options::file("t.lps")) {
+    let diags = match compile(src, &Options::file("t.lipos")) {
         Ok(out) => panic!("expected an error, got:\n{}", out.rust),
         Err(diags) => diags,
     };
@@ -191,8 +191,8 @@ fn other_spellings_name_the_lipos_form() {
     assert!(message("component T { Column { @children } }").contains("`slot;`"));
     assert!(message("component T { Text { text: { x: 1 }; } }").contains("`Point { x: 1 }`"));
     assert!(
-        message("import { A } from \"a.lps\"; component T { Text { } }")
-            .contains("compile .lps files with lipos-build")
+        message("import { A } from \"a.lipos\"; component T { Text { } }")
+            .contains("compile .lipos files with lipos-build")
     );
 }
 
@@ -225,33 +225,33 @@ fn imports_resolve_inside_the_crate_without_cycles() {
         "errors",
         &[
             (
-                "ui/a.lps",
-                "import { B } from \"b.lps\";\ncomponent A { B { } }",
+                "ui/a.lipos",
+                "import { B } from \"b.lipos\";\ncomponent A { B { } }",
             ),
             (
-                "ui/b.lps",
-                "import { A } from \"a.lps\";\ncomponent B { Text { } }",
+                "ui/b.lipos",
+                "import { A } from \"a.lipos\";\ncomponent B { Text { } }",
             ),
             (
-                "ui/c.lps",
-                "import { Nope } from \"d.lps\";\ncomponent C { Text { } }",
+                "ui/c.lipos",
+                "import { Nope } from \"d.lipos\";\ncomponent C { Text { } }",
             ),
-            ("ui/d.lps", "component D { Text { } }"),
+            ("ui/d.lipos", "component D { Text { } }"),
             (
-                "ui/e.lps",
-                "import { D } from \"../../x.lps\";\ncomponent E { Text { } }",
-            ),
-            (
-                "ui/f.lps",
-                "import { D } from \"missing.lps\";\ncomponent F { Text { } }",
+                "ui/e.lipos",
+                "import { D } from \"../../x.lipos\";\ncomponent E { Text { } }",
             ),
             (
-                "ui/g.lps",
+                "ui/f.lipos",
+                "import { D } from \"missing.lipos\";\ncomponent F { Text { } }",
+            ),
+            (
+                "ui/g.lipos",
                 "import { D } from \"d.txt\";\ncomponent G { Text { } }",
             ),
             (
-                "ui/h.lps",
-                "import { D } from \"d.lps\";\ncomponent D { Text { } }",
+                "ui/h.lipos",
+                "import { D } from \"d.lipos\";\ncomponent D { Text { } }",
             ),
         ],
     );
@@ -263,17 +263,21 @@ fn imports_resolve_inside_the_crate_without_cycles() {
         );
     };
     has(
-        "ui/a.lps",
-        "ui/b.lps",
-        "import cycle: ui/a.lps → ui/b.lps → ui/a.lps",
+        "ui/a.lipos",
+        "ui/b.lipos",
+        "import cycle: ui/a.lipos → ui/b.lipos → ui/a.lipos",
     );
-    has("ui/c.lps", "ui/c.lps", "`Nope` is not declared in d.lps");
-    has("ui/e.lps", "ui/e.lps", "is outside the crate");
-    has("ui/f.lps", "ui/f.lps", "no file `missing.lps`");
-    has("ui/g.lps", "ui/g.lps", "is not a .lps file");
     has(
-        "ui/h.lps",
-        "ui/h.lps",
+        "ui/c.lipos",
+        "ui/c.lipos",
+        "`Nope` is not declared in d.lipos",
+    );
+    has("ui/e.lipos", "ui/e.lipos", "is outside the crate");
+    has("ui/f.lipos", "ui/f.lipos", "no file `missing.lipos`");
+    has("ui/g.lipos", "ui/g.lipos", "is not a .lipos file");
+    has(
+        "ui/h.lipos",
+        "ui/h.lipos",
         "`D` is imported; give this one another name",
     );
 }

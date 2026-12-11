@@ -15,7 +15,7 @@ fn error(members: &str, body: &str) -> (String, String) {
 
 /// The single error in `src`: the message and the text it points at.
 fn raw_error(src: &str) -> (String, String) {
-    let diags = match compile(src, &Options::file("t.lps")) {
+    let diags = match compile(src, &Options::file("t.lipos")) {
         Ok(out) => panic!("expected an error, got:\n{}", out.rust),
         Err(diags) => diags,
     };

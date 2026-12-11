@@ -6,7 +6,7 @@ use lipos_compiler::{compile, Options};
 
 /// The single error in `src`: its message and the text it points at.
 fn error(src: &str) -> (String, String) {
-    let diags = match compile(src, &Options::file("t.lps")) {
+    let diags = match compile(src, &Options::file("t.lipos")) {
         Ok(out) => panic!("expected an error, got:\n{}", out.rust),
         Err(diags) => diags,
     };
@@ -192,7 +192,7 @@ fn slint_spellings_name_the_lipos_form() {
     assert!(message("component T { t := Text { } }").contains("write `Text as t { .. }`"));
     assert!(message("component T { callback f(int); Text { } }")
         .contains("write `callback f(value: int)`"));
-    assert!(message("component T { pure function f() -> int { 1 } }").contains("is not .lps"));
+    assert!(message("component T { pure function f() -> int { 1 } }").contains("is not .lipos"));
     assert!(
         message("component T { property <int> a; Slider { value <=> a; } }").contains("not `<=>`")
     );

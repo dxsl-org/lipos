@@ -10,7 +10,7 @@ component FlexExample {
             wrap: wrap;
             justify: center;
             background: #f0f0f0;
-            for tag in ["rust", "ui", "retained", "signals", "lps", "flexbox", "wrap"] {
+            for tag in ["rust", "ui", "retained", "signals", "lipos", "flexbox", "wrap"] {
                 Text { text: tag; background: #cfe3ff; border_radius: 8px; }
             }
         }

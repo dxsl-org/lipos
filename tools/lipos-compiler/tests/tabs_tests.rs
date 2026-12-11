@@ -5,7 +5,7 @@ use lipos_compiler::{compile, Options};
 
 fn one_error(body: &str) -> String {
     let src = format!("component T {{\n    Column {{ {body} }}\n}}");
-    let diags = compile(&src, &Options::file("t.lps")).expect_err("an error");
+    let diags = compile(&src, &Options::file("t.lipos")).expect_err("an error");
     assert_eq!(diags.len(), 1, "{diags:#?}");
     diags[0].message.clone()
 }
@@ -22,5 +22,5 @@ fn tabs_go_in_a_tab_widget_and_hold_a_title_and_a_page() {
             .contains("`Tab` has no property `icon`")
     );
     let ok = format!("component T {{\n    TabWidget {{ {tab} {tab} }}\n}}");
-    compile(&ok, &Options::file("t.lps")).expect("two tabs compile");
+    compile(&ok, &Options::file("t.lipos")).expect("two tabs compile");
 }

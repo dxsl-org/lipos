@@ -101,7 +101,7 @@ fn a_computed_label_keeps_following_its_source() {
 
 #[test]
 fn a_flex_row_gives_a_growing_pane_room_beside_a_boxed_column() {
-    // A `.lps` component's `into_node()` is a `Box<dyn Node>`; a column fills
+    // A `.lipos` component's `into_node()` is a `Box<dyn Node>`; a column fills
     // the width it is offered, so the pane beside it needs `flex_child`.
     let side = || crate::column![Text::new("A")].into_node();
     let with_pane = FlexBox::row()

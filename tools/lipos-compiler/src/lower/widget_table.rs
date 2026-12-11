@@ -413,11 +413,11 @@ mod tests {
         ("Drawing", "event", "on_event"),
     ];
 
-    /// One vocabulary: the `.lps` element is the Rust type, handler `x` is
+    /// One vocabulary: the `.lipos` element is the Rust type, handler `x` is
     /// method `on_x`, and a property is the method of the same name, so code
     /// written in either way reads the same.
     #[test]
-    fn lps_names_are_the_rust_names() {
+    fn lipos_names_are_the_rust_names() {
         for w in WIDGETS {
             match SPELLED_OTHERWISE.iter().find(|(name, _)| *name == w.name) {
                 Some((_, builder)) => assert_eq!(w.builder, *builder, "{}", w.name),
@@ -449,12 +449,12 @@ mod tests {
     #[test]
     fn the_fixtures_cover_the_whole_table() {
         let fixture = [
-            include_str!("../../tests/fixtures/widgets.lps"),
-            include_str!("../../tests/fixtures/typography.lps"),
-            include_str!("../../tests/fixtures/visuals.lps"),
-            include_str!("../../tests/fixtures/input.lps"),
-            include_str!("../../tests/fixtures/motion.lps"),
-            include_str!("../../tests/fixtures/tabs.lps"),
+            include_str!("../../tests/fixtures/widgets.lipos"),
+            include_str!("../../tests/fixtures/typography.lipos"),
+            include_str!("../../tests/fixtures/visuals.lipos"),
+            include_str!("../../tests/fixtures/input.lipos"),
+            include_str!("../../tests/fixtures/motion.lipos"),
+            include_str!("../../tests/fixtures/tabs.lipos"),
         ]
         .concat();
         let has = |needle: String| fixture.contains(&needle);

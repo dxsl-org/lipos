@@ -241,7 +241,7 @@ impl Lower<'_> {
         None
     }
 
-    /// The signal `.lps` calls `key` (`count`, `input.text`), read in `mode`.
+    /// The signal `.lipos` calls `key` (`count`, `input.text`), read in `mode`.
     pub(super) fn read_signal(&mut self, e: &Expr, key: &str, mode: Mode) -> Option<Lowered> {
         let prop = self.prop(key)?;
         let (var, ty, conv) = (prop.var.clone(), prop.ty.clone(), prop.conv);

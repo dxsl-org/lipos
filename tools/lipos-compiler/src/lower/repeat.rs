@@ -12,7 +12,7 @@ use super::{Conv, Lower, Named, Prop, RowOf};
 use crate::syntax::ast::{Element, ExprKind, For, Node};
 
 /// The index closure parameter when the loop names none.
-const ROW: &str = "__lps_row";
+const ROW: &str = "__lipos_row";
 
 impl Lower<'_> {
     /// Whether `f` goes over a list property (rows follow the model) rather

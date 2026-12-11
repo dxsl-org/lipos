@@ -1,5 +1,5 @@
 // Types, a slotted component and a component carrying a struct: imported by
-// app.lps (spec §3–§5). Compiled together in lipos-compiler's snapshots and
+// app.lipos (spec §3–§5). Compiled together in lipos-compiler's snapshots and
 // run against a hand-written Rust twin in lipos-eject-tests.
 enum Status { Online, Away, Offline }
 struct Contact { name: string, status: Status }

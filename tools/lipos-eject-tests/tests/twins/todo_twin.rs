@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `todo.lps` written by hand with the Rust API: list properties are
+//! `todo.lipos` written by hand with the Rust API: list properties are
 //! `Signal<ModelRc<T>>`, rows come from `FlexBox::repeat` and
 //! `ListView::rows`, and handlers edit the models.
 

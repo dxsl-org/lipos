@@ -59,10 +59,10 @@ pub(super) fn check_rust_name(lower: &mut Lower, name: &Name) {
                 name.text
             ),
         );
-    } else if name.text.starts_with("__lps") {
+    } else if name.text.starts_with("__lipos") {
         lower.error(
             name.span.clone(),
-            "names starting with `__lps` are reserved for generated code",
+            "names starting with `__lipos` are reserved for generated code",
         );
     }
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `widgets.lps` written by hand with the Rust API.
+//! `widgets.lipos` written by hand with the Rust API.
 
 use lipos::prelude::widget::*;
 use lipos::widgets::{AlignContent, AlignItems, FlexItem, FlexWrap, Justify};

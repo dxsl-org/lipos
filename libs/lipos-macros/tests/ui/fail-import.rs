@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// `lps!` has no file to resolve an import against.
-lipos::lps!(
+// `lipos!` has no file to resolve an import against.
+lipos::lipos!(
     r#"
-import { Row } from "row.lps";
+import { Row } from "row.lipos";
 component T { Text { } }
 "#
 );
