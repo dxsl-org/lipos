@@ -8,6 +8,7 @@ mod controls_twin;
 mod data_twin;
 mod input_twin;
 mod layout_twin;
+mod media_twin;
 mod menus_twin;
 mod motion_twin;
 mod pickers_twin;

@@ -58,6 +58,18 @@ pub(crate) enum Slot {
     Redraw,
     /// A list property of struct rows, by name (a table's rows).
     Rows,
+    /// A file next to the `.lipos` file (`image_url("a.png")`), or a Rust
+    /// value as in [`Slot::RustValue`].
+    Asset(Asset),
+}
+
+/// What a file property holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Asset {
+    /// A PNG or JPEG, decoded to a bitmap.
+    Image,
+    /// The file's bytes (an SVG).
+    Bytes,
 }
 
 /// Where a property goes in the builder expression.

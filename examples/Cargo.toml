@@ -8,7 +8,7 @@ license = "MIT OR Apache-2.0"
 description = "Small .lipos programs for every feature, and demo apps; built and frame-tested in CI"
 
 [dependencies]
-lipos = { path = "../libs/lipos", features = ["std"] }
+lipos = { path = "../libs/lipos", features = ["std", "image-decode", "svg", "qr"] }
 lipos-winit = { path = "../libs/lipos-winit" }
 
 [build-dependencies]

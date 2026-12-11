@@ -1,0 +1,24 @@
+// Pictures from files next to this one: a decoded PNG, SVG icons drawn at
+// two sizes and tinted, and a QR code of what is typed (features
+// `image-decode`, `svg` and `qr` of lipos).
+component MediaGallery {
+    pub property <string> link: "https://github.com/dxsl-org/lipos";
+    pub property <color> tint: #d33f49;
+
+    Row {
+        padding: 10px;
+        gap: 12px;
+        Column {
+            gap: 8px;
+            Image { source: image_url("media/landscape.png"); width: 128px; height: 80px; }
+            Row {
+                gap: 8px;
+                Svg { source: image_url("media/heart.svg"); colorize: tint; width: 24px; height: 24px; }
+                Svg { source: image_url("media/heart.svg"); colorize: #3a7bd5; width: 40px; height: 40px; }
+                Svg { source: image_url("media/gear.svg"); width: 32px; height: 32px; }
+            }
+            TextEdit { text @= link; width: 200px; }
+        }
+        QrCode { data: link; cell_size: 3px; }
+    }
+}

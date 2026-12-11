@@ -125,6 +125,6 @@ Written from Slint's public documentation; no Slint source is used.
 
 ## Not supported (0.3)
 
-Hover on elements other than `TouchArea`, per-side padding, absolute `x`/`y` positions, sizes that follow properties, Accessibility, translations, radial gradients, drop shadows on arbitrary elements, image files and decoding (bring a `Bitmap` from Rust), globals, `transitions`,
+Hover on elements other than `TouchArea`, per-side padding, absolute `x`/`y` positions, sizes that follow properties, Accessibility, translations, radial gradients, drop shadows on arbitrary elements, globals, `transitions`,
 two-way bindings between arbitrary properties (only a property and a widget's own value), and a GPU
 renderer (the CPU renderer is used everywhere).

@@ -41,6 +41,8 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
 - Menus and hints: `ContextMenuArea` and `MenuBar` with `Menu`, `MenuItem`, `MenuSeparator`;
   `tooltip` on every element.
 - Layouts: `Grid { Row { .. } }` with `colspan`/`rowspan`, `Stack`, `Align`, `GroupBox`, `Splitter`.
+- Pictures: `Image { source: image_url("photo.png"); }` (a file next to the `.lipos` file, built in),
+  `Svg { source: image_url("icon.svg"); colorize: c; }`, `QrCode { data: s; }` (features of lipos).
 - Pickers: `DatePicker` (`labels: vietnamese;`, `minimum`/`maximum`, `accepted(date)`) and `TimePicker`
   (`twelve_hour`); built-in `Date` and `Time` structs.
 - Data views: `TableView { rows: xs; TableColumn { title: ..; field: ..; } }` (sort requests, row
@@ -72,6 +74,10 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
   `measure`, per-character `advance` and `kerning`. `Fonts::with_faces` and
   `App::with_fonts` link only the bundled faces a program draws (`Fonts::new` links all six).
 - Themes: light, dark and paper; `App::set_theme`, `App::follow_palette`.
+- Optional features `image-decode` (`Bitmap::decode`: PNG of any depth, baseline and progressive
+  JPEG; sizes checked from the header before decoding; errors, never panics), `svg` (`Svg`: a flat
+  SVG subset for icons, anti-aliased, `colorize`, `skipped()` names what is left out) and `qr`
+  (`QrCode`). `scripts/check.sh` checks each alone on the bare-metal target.
 - `lipos::date`: `Date` (validation, weekday, adding days and months), `Time`, `DateLabels` (English,
   Vietnamese). `DatePicker` (month calendar, keyboard, range, today) and `TimePicker` (24 or 12 hour;
   keys, digits, wheel).

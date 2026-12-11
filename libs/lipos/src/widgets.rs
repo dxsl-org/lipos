@@ -32,6 +32,8 @@ pub(crate) mod model_rows;
 pub(crate) mod plain_text;
 pub(crate) mod popup_anchor;
 pub(crate) mod progress_bar;
+#[cfg(feature = "qr")]
+pub(crate) mod qr_code;
 pub(crate) mod radio_group;
 pub(crate) mod repeat;
 pub(crate) mod scroll_area;
@@ -42,6 +44,8 @@ pub(crate) mod spinner;
 pub(crate) mod splitter;
 pub(crate) mod stack;
 pub(crate) mod style;
+#[cfg(feature = "svg")]
+pub(crate) mod svg;
 pub(crate) mod switch;
 mod tab_bar;
 pub(crate) mod tab_widget;
@@ -81,6 +85,8 @@ pub use menu::{ContextMenuArea, Menu, MenuBar, MenuItem};
 pub use plain_text::Text;
 pub use popup_anchor::PopupAnchor;
 pub use progress_bar::{Orientation, ProgressBar};
+#[cfg(feature = "qr")]
+pub use qr_code::{QrCode, QrErrorCorrection};
 pub use radio_group::RadioGroup;
 pub use scroll_area::ScrollArea;
 pub use slider::Slider;
@@ -89,6 +95,8 @@ pub use spin_box::SpinBox;
 pub use spinner::Spinner;
 pub use splitter::Splitter;
 pub use stack::{Align, Stack};
+#[cfg(feature = "svg")]
+pub use svg::Svg;
 pub use switch::Switch;
 pub use tab_widget::TabWidget;
 pub use table::{TableColumn, TableView};

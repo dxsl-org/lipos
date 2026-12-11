@@ -18,6 +18,7 @@ const EXAMPLES: &[Example] = &[
     ("focus", || tree(Focus::new()), (280, 200)),
     ("form_grid", || tree(FormGrid::new()), (460, 220)),
     ("keys", || tree(Keys::new()), (320, 100)),
+    ("media_gallery", || tree(MediaGallery::new()), (380, 200)),
     ("menu_editor", || tree(MenuEditor::new()), (300, 200)),
     ("people_table", || tree(PeopleTable::new()), (380, 260)),
     ("rich_text", || tree(RichTextExample::new()), (360, 260)),
@@ -243,4 +244,16 @@ fn booking_picks_a_day_not_before_today_and_a_time() {
     ui.press(KeyCode::Right);
     ui.type_text("05a");
     assert_eq!(*b.at.get(), Time { hour: 8, minute: 5 });
+}
+
+#[test]
+fn media_gallery_redraws_the_code_and_the_tint() {
+    let m = MediaGallery::new();
+    let mut ui = Harness::new(m.clone(), (380, 200));
+    let first = ui.frame();
+    m.link.set("short".into());
+    let shorter = ui.frame();
+    assert_ne!(first, shorter, "a new text is a new code");
+    m.tint.set(Color::rgb(0, 0, 0));
+    assert_ne!(shorter, ui.frame(), "the heart takes the tint");
 }
