@@ -25,7 +25,7 @@ Source anchors:
 
 - **Whitespace and comments.** Whitespace separates tokens. Comments are `// …` to end of line and `/* … */`; block comments do not nest.
 - **Names.** Names are ASCII: `[A-Za-z_][A-Za-z0-9_]*`. Any other character is an error.
-- **Numbers.** `42` is an int and `1.5` is a float. A number directly followed by a unit is a length (`16px`) or a duration in milliseconds (`250ms`, `1s`, `0.5s`; an int). `%` and other units are errors.
+- **Numbers.** `42` is an int and `1.5` is a float. A number directly followed by a unit is a length in logical pixels (`16px`; a 2× display draws it 32 physical pixels) or a duration in milliseconds (`250ms`, `1s`, `0.5s`; an int). `%` and other units are errors.
 - **Colours.** `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`, in hex. A missing alpha means opaque.
 - **Strings.** A string is `"…"` on one line. Escapes are `\"`, `\\`, `\n`, `\t` and `\{expr}` (interpolation); any other escape is an error. The braces of an interpolation may contain strings and braces of their own.
 - **Rust blocks.** `rust { … }` holds Rust source, read the way rustc reads it, so braces inside strings, chars and comments do not count. The text is copied into the output byte for byte.

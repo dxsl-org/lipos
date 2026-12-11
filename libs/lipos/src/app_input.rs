@@ -68,7 +68,9 @@ impl App {
         let area = self.focused_text_area();
         if area != self.text_input {
             self.text_input = area;
-            self.platform.set_text_input(area);
+            let scale = self.scale;
+            self.platform
+                .set_text_input(area.map(|r| super::app_scale::physical_rect(r, scale)));
         }
     }
 

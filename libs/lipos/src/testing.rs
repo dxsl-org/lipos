@@ -47,10 +47,18 @@ pub struct Harness {
 
 impl Harness {
     /// Runs `root` on a `width` × `height` pixel buffer and draws its first frame.
-    pub fn new(root: impl IntoNode, (width, height): (u32, u32)) -> Self {
+    pub fn new(root: impl IntoNode, size: (u32, u32)) -> Self {
+        Self::with_scale(root, size, 1.0)
+    }
+
+    /// Like [`new`](Self::new) on a display with `scale` physical pixels per
+    /// logical pixel: `width` × `height` are physical; clicks are given in
+    /// physical pixels too, as a platform sends them.
+    pub fn with_scale(root: impl IntoNode, (width, height): (u32, u32), scale: f32) -> Self {
         let target = Rc::new(RefCell::new(BufferTarget::new(width, height)));
         let renderer = TargetRenderer::from_shared(Rc::clone(&target));
         let mut app = App::new(root, Box::new(renderer));
+        app.set_scale(scale);
         app.tick(&[]);
         Self { app, target }
     }

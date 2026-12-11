@@ -18,9 +18,8 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
   and the bundled Inter and JetBrains Mono fonts.
 - `lipos-compiler`, `lipos-build`, `lipos-macros`: the `.lps` language, compiled
   to Rust from `build.rs` or inline with `lps!`.
-- `lipos-winit`: a desktop window (winit + softbuffer), with clipboard and IME;
-  `run` and `run_app` keep the default text size in logical pixels when the
-  DPI scale changes.
+- `lipos-winit`: a desktop window (winit + softbuffer), with clipboard and IME,
+  drawn at the window's DPI scale.
 
 ### The `.lps` language
 
@@ -51,6 +50,9 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
   runs, clips and opacity groups; `docs/canvas-gpu-mapping.md` maps it to a GPU.
 - `Animated` values and the `Animate` node, `Timer`, `App::channel` (`std`),
   `App::next_deadline` so a runner can sleep.
+- Logical pixels: every length is logical; `App::set_scale` draws them at a
+  display's scale (text rasterised at the scaled size, edges on whole pixels)
+  and maps pointer positions back.
 - Fonts: `App::register_font`, `App::add_fallback_font`, `App::set_font_size`.
 - Themes: light, dark and paper; `App::set_theme`, `App::follow_palette`.
 - `lipos::testing`: run a tree headless, send input, advance time and compare

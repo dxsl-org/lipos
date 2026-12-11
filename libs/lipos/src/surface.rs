@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! First-class PixelTarget painting helpers and reusable UI primitives for Lipos.
+//!
+//! These draw straight into a `PixelTarget` in physical pixels (shell surfaces
+//! that are not widget trees); `App::set_scale` does not apply to them.
 
 use crate::canvas::Color;
 use crate::target::PixelTarget;

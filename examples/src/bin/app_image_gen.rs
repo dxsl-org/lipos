@@ -7,7 +7,7 @@ use lipos::App;
 use lipos_examples::{start_image_gen, AppImageGen};
 
 fn main() -> Result<(), lipos_winit::Error> {
-    lipos_winit::run_app("Block code generator", (280, 380), |renderer, _scale| {
+    lipos_winit::run_app("Block code generator", (280, 380), |renderer| {
         let ui = AppImageGen::new();
         let mut app = App::new(ui.clone(), renderer);
         // The worker ends when the app (and its channel) is dropped.

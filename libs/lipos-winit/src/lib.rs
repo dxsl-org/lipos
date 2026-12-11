@@ -8,9 +8,9 @@
 //! lipos_winit::run("Hello", (480, 320), || Text::new("Hello from Lipos")).unwrap();
 //! ```
 //!
-//! Layout is in physical pixels. Both [`run`] and [`run_app`] scale the app's
-//! default text size with the window's DPI scale when it changes (for example
-//! when the window moves to another monitor).
+//! Lengths are logical pixels: the app is drawn at the window's DPI scale
+//! (`App::set_scale`), and again when it changes (the window moves to another
+//! monitor).
 
 #![deny(missing_docs)]
 
@@ -43,22 +43,19 @@ where
     F: FnOnce() -> N + 'static,
     N: IntoNode,
 {
-    let make = move |renderer, scale| {
-        App::new(root().into_node(), renderer)
-            .with_font(lipos_fonts::INTER_REGULAR, TEXT_PX * scale)
+    let make = move |renderer| {
+        App::new(root().into_node(), renderer).with_font(lipos_fonts::INTER_REGULAR, TEXT_PX)
     };
     start(title, size, Box::new(make))
 }
 
 /// Like [`run`], but `make` builds the `App` itself from the window's
-/// renderer and DPI scale, for apps that need it: animations, toasts, a
-/// theme or font of their own. Size the default font for the scale `make`
-/// gets; when the scale changes later, the default text size is multiplied
-/// by new scale / old scale, keeping the app's font. The Cellos adapter takes
-/// the same maker (`lipos_cellos::managed_surface::ManagedSurfaceApp::from_app`).
+/// renderer, for apps that need it: animations, toasts, a theme or font of
+/// their own. Sizes are logical; the runner sets the DPI scale. The Cellos
+/// adapter takes the same maker (`lipos_cellos::managed_surface::ManagedSurfaceApp::from_app`).
 pub fn run_app<F>(title: &str, size: (u32, u32), make: F) -> Result<(), Error>
 where
-    F: FnOnce(Box<dyn Renderer>, f32) -> App + 'static,
+    F: FnOnce(Box<dyn Renderer>) -> App + 'static,
 {
     start(title, size, Box::new(make))
 }

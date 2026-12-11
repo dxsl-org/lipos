@@ -17,6 +17,8 @@
 mod app_focus;
 #[path = "app_input.rs"]
 mod app_input;
+#[path = "app_scale.rs"]
+mod app_scale;
 
 extern crate alloc;
 use crate::canvas::{Paint, Radii};
@@ -100,6 +102,8 @@ impl KeyRepeatState {
 pub struct App {
     root: Box<dyn Node>,
     renderer: Box<dyn Renderer>,
+    /// Physical pixels per logical pixel (`set_scale`).
+    scale: f32,
     font_ctx: FontContext,
     dirty_region: DirtyRegion,
     dirty_handles: Vec<SubscriptionHandle>,
@@ -145,6 +149,7 @@ impl App {
         Self {
             root: root.into_node(),
             renderer,
+            scale: 1.0,
             font_ctx: FontContext::default(),
             dirty_region,
             dirty_handles: Vec::new(),
@@ -302,6 +307,17 @@ impl App {
     /// `dt_ms`: milliseconds elapsed since the last call. Pass `0` to skip
     /// animation advancement (useful for initial render or event-only ticks).
     pub fn tick_with_dt(&mut self, events: &[Event], dt_ms: u32) -> bool {
+        // Pointer positions arrive in physical pixels; widgets work in logical ones.
+        let logical: Vec<Event>;
+        let events = if self.scale == 1.0 {
+            events
+        } else {
+            logical = events
+                .iter()
+                .map(|e| app_scale::logical_event(e, self.scale))
+                .collect();
+            &logical[..]
+        };
         // ── Follow the system palette ─────────────────────────────────────────
         let serial = crate::theme::system_serial();
         if serial != self.theme_serial {
@@ -448,8 +464,8 @@ impl App {
         // ── Path A: structural change → full layout + re-subscribe ────────────
         if self.layout_dirty {
             self.layout_dirty = false;
-            let (w, h) = self.renderer.size();
-            let screen = Constraints::root(Size::new(w as f32, h as f32));
+            let (w, h) = self.logical_size();
+            let screen = Constraints::root(Size::new(w, h));
 
             // Layout root widget.
             let theme: &dyn Theme = match &self.theme {
@@ -472,7 +488,7 @@ impl App {
             self.refresh_focus();
             self.resubscribe();
             self.dirty_region.borrow_mut().take_layout_in_place();
-            self.dirty_region.borrow_mut().mark_all(w as f32, h as f32);
+            self.dirty_region.borrow_mut().mark_all(w, h);
         } else if self.dirty_region.borrow_mut().take_layout_in_place() {
             // ── Path A': nodes moved content inside themselves (scrolling) ──
             // Only they lay out again; their own repaint requests are the damage.
@@ -514,8 +530,18 @@ impl App {
         let root = &self.root;
         let overlays = &self.overlays;
         let toast_entries = &self.toast_entries;
+        let scale = self.scale;
 
-        renderer.render(damage, &mut |canvas| {
+        // Damage is logical; the renderer presents physical pixels.
+        let physical = damage.map(|d| app_scale::physical_rect(d, scale));
+        renderer.render(physical, &mut |target| {
+            let mut scaled;
+            let canvas: &mut dyn crate::canvas::Canvas = if scale == 1.0 {
+                target
+            } else {
+                scaled = crate::canvas::ScaledCanvas::new(target, scale);
+                &mut scaled
+            };
             let surface =
                 crate::layout::Rect::new(0.0, 0.0, canvas.width() as f32, canvas.height() as f32);
             let repaint = damage.unwrap_or(surface);

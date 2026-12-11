@@ -6,7 +6,7 @@ use lipos::App;
 use lipos_examples::{settings_palette, AppSettings};
 
 fn main() -> Result<(), lipos_winit::Error> {
-    lipos_winit::run_app("Settings", (420, 360), |renderer, _scale| {
+    lipos_winit::run_app("Settings", (420, 360), |renderer| {
         let ui = AppSettings::new();
         let mut app = App::new(ui.clone(), renderer);
         app.follow_palette(settings_palette(&ui));

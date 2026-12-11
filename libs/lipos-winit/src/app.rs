@@ -32,15 +32,7 @@ use crate::Error;
 /// Tick period while the app has running timers.
 const FRAME: Duration = Duration::from_millis(16);
 
-pub type MakeApp = dyn FnOnce(Box<dyn Renderer>, f32) -> App;
-
-/// Follow a DPI change from `old` to `new`: the default text keeps its size
-/// in logical pixels, whatever font and base size the app chose.
-pub(crate) fn rescale(app: &mut App, old: f32, new: f32) {
-    if old > 0.0 && new > 0.0 && old != new {
-        app.set_font_size(app.font_size() * new / old);
-    }
-}
+pub type MakeApp = dyn FnOnce(Box<dyn Renderer>) -> App;
 
 pub struct Handler {
     attributes: WindowAttributes,
@@ -61,8 +53,6 @@ struct Running {
     /// An input method is composing for us: typed text arrives as its commits.
     ime: bool,
     last_frame: Instant,
-    /// The window's DPI scale the app's text is sized for.
-    scale: f32,
     theme_serial: u32,
     /// We asked for the next `RedrawRequested` (input, resize, timers).
     requested: bool,
@@ -98,8 +88,7 @@ impl Handler {
         presenter.resize(size.width, size.height);
         let renderer = Box::new(TargetRenderer::from_shared(back));
         let mut running = Running {
-            scale: window.scale_factor() as f32,
-            app: make(renderer, window.scale_factor() as f32),
+            app: make(renderer),
             window,
             presenter,
             pending: Vec::new(),
@@ -110,6 +99,8 @@ impl Handler {
             theme_serial: 0,
             requested: false,
         };
+        let scale = running.window.scale_factor() as f32;
+        running.app.set_scale(scale);
         running
             .app
             .set_platform(Box::new(WinitPlatform::new(running.window.clone())));
@@ -186,9 +177,7 @@ impl ApplicationHandler for Handler {
                 }
             }
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
-                let new = scale_factor as f32;
-                rescale(&mut run.app, run.scale, new);
-                run.scale = new;
+                run.app.set_scale(scale_factor as f32);
                 run.redraw();
             }
             WindowEvent::ThemeChanged(theme) => {
@@ -257,35 +246,5 @@ impl ApplicationHandler for Handler {
             }
             None => event_loop.set_control_flow(ControlFlow::Wait),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use lipos::prelude::*;
-
-    fn app(size_px: f32) -> App {
-        let back = Rc::new(RefCell::new(BufferTarget::new(10, 10)));
-        App::new(
-            Text::new("a").into_node(),
-            Box::new(TargetRenderer::from_shared(back)),
-        )
-        .with_font(lipos_fonts::INTER_REGULAR, size_px)
-    }
-
-    #[test]
-    fn a_scale_change_keeps_the_apps_own_text_size_in_logical_pixels() {
-        // An app (run_app) chose 20 px at scale 1.5: 13.3 logical px.
-        let mut a = app(20.0);
-        rescale(&mut a, 1.5, 1.0);
-        assert!((a.font_size() - 20.0 / 1.5).abs() < 1e-4);
-        rescale(&mut a, 1.0, 2.0);
-        assert!((a.font_size() - 40.0 / 1.5).abs() < 1e-4);
-        rescale(&mut a, 2.0, 2.0);
-        assert!(
-            (a.font_size() - 40.0 / 1.5).abs() < 1e-4,
-            "no change, no rescale"
-        );
     }
 }

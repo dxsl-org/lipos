@@ -13,12 +13,14 @@ mod bitmap;
 mod framebuffer;
 mod layers;
 mod paint;
+mod scaled;
 #[cfg(test)]
 mod tests;
 
 pub use bitmap::Bitmap;
 pub use framebuffer::FramebufferCanvas;
 pub use paint::{GradientStop, LinearGradient, Paint, Radii};
+pub use scaled::ScaledCanvas;
 
 use crate::layout::{Point, Rect};
 use crate::text::{Fonts, TextRun};
