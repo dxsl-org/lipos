@@ -129,11 +129,14 @@ How the parser tells the forms apart:
 | `Checkbox` | `checked` | bool |
 | `Dropdown` | `selected` | string |
 | `ListView` | `selected` | int, `-1` for none |
+| `TouchArea` | `has_hover` (read only: the area sets it) | bool |
 | another component | its `pub property`s | their types |
 
 A member is read like a property (§4.2): it follows in values and `if` conditions, is read when the handler runs in handlers and action functions, and is an error in fixed properties and defaults. The property a widget's member comes from may still be bound: `text: e` makes the member follow `e`, `text @= p` makes the member the property `p` itself.
 
 `name.focus();` in a handler or action function gives a named `TextEdit`, `KeyArea`, `Button`, `Checkbox` or `Slider` the keyboard focus (it holds a `FocusHandle` in Rust).
+
+`PopupWindow as menu { content }` inside an element makes `content` a popup that opens next to that element: `menu.show();` opens it below the element (above when there is no room), `menu.show_at(x, y);` with its top-left corner at `(x, y)` from the element's top-left corner, as a context menu opens at the pointer, and `menu.close();` closes it; Escape and a press outside it close it too. The content is built anew each time it opens, in a scope of its own: names declared in it are not visible outside. A `PopupWindow` takes no properties or handlers, must be named, and holds one child; in Rust the element is a `PopupAnchor` and `menu` a `PopupHandle`.
 
 ### 3.2 Using another component
 
@@ -283,7 +286,7 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 | `KeyArea` | one child | `key_pressed(event)`, `key_released(event)`: return `true` when handled |
 | `ListView` | `items` (value list of strings, or a Rust value), `item_height` (fixed), `item_heights`, `selected` (fixed int, `-1` for none), `width`, `height` | `selected(index)` |
 | `Dropdown` | `selected` (`@=` a string property, or a starting value), `items` (fixed list of strings, or a Rust value), `width` | — |
-| `ScrollArea`, `Card`, `TouchArea` | one child; `Card`: `padding`, `background` (value brush), `border` (value color) | `TouchArea`: `tapped`, `dragged(dx, dy)` |
+| `ScrollArea`, `Card`, `TouchArea` | one child; `Card`: `padding`, `background` (value brush), `border` (value color); `TouchArea`: `has_hover` (`@=` a bool property, or read `name.has_hover`: true while the mouse pointer is over it), `mouse_cursor` (default, pointer, text, resize_horizontal, resize_vertical, move, not_allowed) | `TouchArea`: `tapped`, `dragged(dx, dy)`, `secondary_tapped(x, y)` (a right click, at a point of the area), `double_tapped`, `scrolled(dx, dy)` (the wheel, in lines; the child then gets none) |
 | `Divider` | `color` | — |
 | `Space` | `width`, `height` (fixed) | — |
 | `Image` | `source` (Rust value: `Signal<Option<Bitmap>>`), `width`, `height` (fixed; default: the bitmap's size, else scaled) | — |
@@ -312,7 +315,7 @@ A handler's parameters, when given, must match the table in number. They are loc
 
 | Parameter | Type |
 |---|---|
-| `value`, `dx`, `dy` | float |
+| `value`, `dx`, `dy`, `x`, `y` | float |
 | `checked` | bool |
 | `text`, `url` | string |
 | `index` | int |

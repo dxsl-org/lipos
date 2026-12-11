@@ -66,7 +66,7 @@ Written from Slint's public documentation; no Slint source is used.
 | `if cond : Element { }` | `if cond { Element { } }` | |
 | `for x in model : Element { }` | `for x in model { Element { } }` | `for x[i] in model` names the index. |
 | `ListView { for x in model : Row { } }` | `ListView { for x in model { Row { } } }` | Virtualised; rows share one height (`item_height`). |
-| `PopupWindow` | Rust: `EventCx::push_popup`, `Dialog` | |
+| `popup := PopupWindow { x: ..; y: ..; }`, `popup.show()` | `PopupWindow as popup { content }` inside the element it opens next to; `popup.show()`, `popup.show_at(x, y)`, `popup.close()` | No `x`/`y` properties: `show()` opens below the element, `show_at` at a point of it. Rust: `PopupAnchor` + `PopupHandle`, or `EventCx::push_popup_at`. Modal dialogs: `Dialog` (Rust). |
 | `Window { title: … }` | `lipos_winit::run("title", (w, h), …)` | |
 
 ## Widgets
@@ -81,7 +81,9 @@ Written from Slint's public documentation; no Slint source is used.
 | `ProgressIndicator` | `ProgressBar` | |
 | `ComboBox` | `Dropdown` | |
 | `StandardListView` | `ListView { items: [..]; }` | |
-| `TouchArea { clicked => { } }` | `TouchArea { tapped => { } }` | `dragged(dx, dy)`. |
+| `TouchArea { clicked => { } }` | `TouchArea { tapped => { } }` | `dragged(dx, dy)`, `double_tapped`. |
+| `TouchArea { has-hover; mouse-cursor: pointer; }` | `TouchArea { has_hover @= hot; mouse_cursor: pointer; }` | Or name it and read `area.has_hover`. |
+| `TouchArea { pointer-event(e) => { if e.button == PointerEventButton.right … } }` | `TouchArea { secondary_tapped(x, y) => { … } }` | `scrolled(dx, dy)` for the wheel (`scroll-event`). |
 | `FocusScope { key-pressed(e) => { accept } }` | `KeyArea { key_pressed(event) => { return event.key == "Up"; } }` | `return` is the last statement, outside any `if`: return a condition. Key names: `"Up"`, `"Down"`, `"Left"`, `"Right"`, `"Enter"`, `"Escape"`, `"Tab"`… ([§6.3](lipos-language.md#63-handlers)). |
 | `Timer { interval: 1s; triggered => { } }` | same | `running`, `repeat`. |
 | `Switch` | `Checkbox` | Not supported yet. |
@@ -113,7 +115,7 @@ Written from Slint's public documentation; no Slint source is used.
 
 ## Not supported (0.3)
 
-Hover state (`has-hover`), per-side padding, absolute `x`/`y` positions, sizes that follow properties, Accessibility, translations, radial gradients, drop shadows on arbitrary elements, `GridLayout`, `Switch`,
+Hover on elements other than `TouchArea`, per-side padding, absolute `x`/`y` positions, sizes that follow properties, Accessibility, translations, radial gradients, drop shadows on arbitrary elements, `GridLayout`, `Switch`,
 `SpinBox`, image files and decoding (bring a `Bitmap` from Rust), globals, `transitions`,
 two-way bindings between arbitrary properties (only a property and a widget's own value), and a GPU
 renderer (the CPU renderer is used everywhere).

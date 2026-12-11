@@ -37,6 +37,9 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
   letter spacing.
 - Input: `TextEdit` options, `KeyArea` key handlers, `name.focus()`.
 - `TabWidget { Tab { title: ..; page } }` with a bound `current` tab.
+- Pointer and popups: `TouchArea` `has_hover`, `mouse_cursor`, `secondary_tapped(x, y)`,
+  `double_tapped`, `scrolled(dx, dy)`; `PopupWindow as menu { .. }` inside an element,
+  opened with `menu.show()` / `menu.show_at(x, y)` and closed with `menu.close()`.
 - Time: `duration` values (`250ms`, `1s`), `Timer`, `states { }` and
   `animate p { }`.
 - Built-in functions: `min`, `max`, `abs`, `clamp`, `round`, `floor`, `ceil`,
@@ -60,6 +63,11 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
   `measure`, per-character `advance` and `kerning`. `Fonts::with_faces` and
   `App::with_fonts` link only the bundled faces a program draws (`Fonts::new` links all six).
 - Themes: light, dark and paper; `App::set_theme`, `App::follow_palette`.
+- Pointer: `TouchArea` reports hover (`has_hover`), right clicks (`on_secondary_tapped`),
+  double clicks and the wheel, and sets the mouse cursor (`mouse_cursor`, `CursorIcon`, `Platform::set_cursor`;
+  text fields show an I-beam). Popups open next to a widget from code (`PopupAnchor`,
+  `PopupHandle`) or from an event (`EventCx::push_popup_at`), placed by `popup::place`
+  (flipping to the side with room).
 - `lipos::testing`: run a tree headless, send input, advance time and compare
   frames.
 

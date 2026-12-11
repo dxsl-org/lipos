@@ -165,3 +165,13 @@ Mistake: `states [ name when c : { } ]` — write `states { name when c { } }`.
 `Column`, `Row`, `FlexRow`, `FlexColumn`, `Text`, `Button`, `TextEdit`, `Checkbox`, `Slider`, `ProgressBar`,
 `Dropdown`, `ListView`, `ScrollArea`, `Card`, `TouchArea`, `KeyArea`, `Divider`, `Space`, `Image`, `Drawing`,
 `RichText`, `Markdown`, `Timer`, `TabWidget` (with `Tab` children). Their properties and handlers: [lipos-language.md §6.2](lipos-language.md#62-the-widgets).
+
+```lipos
+TouchArea {
+    has_hover @= hot; mouse_cursor: pointer;
+    secondary_tapped(x, y) => { menu.show_at(x, y); }
+    Text { text: hot ? "over" : "out"; }
+    PopupWindow as menu { Button { text: "Copy"; clicked => { menu.close(); } } }
+}
+```
+A `PopupWindow` goes inside the element it opens next to; `menu.show()` opens it below.
