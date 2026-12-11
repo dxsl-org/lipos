@@ -1,0 +1,65 @@
+# Changelog
+
+All notable changes to the Lipos crates are listed here. The crates share one
+version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and versions follow [Semantic Versioning](https://semver.org/) (0.x: a minor
+version may break the API).
+
+## [0.3.0] - unreleased
+
+First release on crates.io. Lipos grew inside [Cellos](https://github.com/dxsl-org/cellos)
+as ViUI; 0.3.0 is its first version as a standalone toolkit.
+
+### Crates
+
+- `lipos`: `no_std` + `alloc` core with layout, widgets, signals and models, themes,
+  the CPU renderer and the `PixelTarget` contract.
+- `lipos-raster`, `lipos-text`, `lipos-fonts`: the pixel primitives, text layout,
+  and the bundled Inter and JetBrains Mono fonts.
+- `lipos-compiler`, `lipos-build`, `lipos-macros`: the `.lps` language, compiled
+  to Rust from `build.rs` or inline with `lps!`.
+- `lipos-winit`: a desktop window (winit + softbuffer), with clipboard and IME.
+
+### The `.lps` language
+
+- Components with properties, two-way bindings to widget values (`@=`), named
+  elements (`as`), callbacks, pure and action functions, structs, enums, extern
+  types, imports and child slots.
+- Lists that change (`property <[T]>`), shown with `for` and virtualised
+  `ListView` rows.
+- Handlers with assignments, calls, list edits, `if`/`else` and `return`.
+- Box properties on every element: `background` (color or `linear_gradient`),
+  `border_radius`, `border_width`, `border_color`, `opacity`, `clip`, `padding`,
+  `enabled`, `focusable`.
+- Text styling: size, weight, italics, family, alignment, wrapping, eliding and
+  letter spacing.
+- Input: `TextEdit` options, `KeyArea` key handlers, `name.focus()`.
+- Time: `duration` values (`250ms`, `1s`), `Timer`, `states { }` and
+  `animate p { }`.
+- Built-in functions: `min`, `max`, `abs`, `clamp`, `round`, `floor`, `ceil`,
+  `linear_gradient`.
+- Diagnostics recognise spellings from other UI languages (Slint among them) and
+  name the `.lps` form.
+
+### Rust API
+
+- One API for both ways of writing a UI: the `.lps` element `Button` is the
+  type `Button`, its handler `clicked` is `on_clicked`.
+- `Canvas` drawing with rounded rectangles, gradients (`Paint`), bitmaps, text
+  runs, clips and opacity groups; `docs/canvas-gpu-mapping.md` maps it to a GPU.
+- `Animated` values and the `Animate` node, `Timer`, `App::channel` (`std`),
+  `App::next_deadline` so a runner can sleep.
+- Fonts: `App::register_font` and `App::add_fallback_font`.
+- Themes: light, dark and paper; `App::set_theme`, `App::follow_palette`.
+- `lipos::testing`: run a tree headless, send input, advance time and compare
+  frames.
+
+### Documentation and examples
+
+- `docs/lps-syntax.md` (one page), `docs/lps-language.md` (reference),
+  `docs/slint-to-lipos.md` (porting table), `llms.txt` and `docs/ai/AGENTS.md`
+  for AI agents.
+- `examples/`: 21 feature examples, the 7GUIs tasks and four demo apps, each
+  frame-checked and tested in CI.
+
+[0.3.0]: https://github.com/dxsl-org/lipos/releases/tag/v0.3.0

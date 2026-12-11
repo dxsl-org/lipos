@@ -251,7 +251,8 @@ impl Lower<'_> {
                     e.span.clone(),
                     format!(
                         "{} `{key}` cannot be read here: this value is set once, when the \
-                         widget is built, and would not follow it",
+                         widget is built, and would not follow it (to switch it, build each \
+                         variant under `if`/`else`)",
                         if key.contains('.') {
                             "member"
                         } else {

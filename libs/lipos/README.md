@@ -42,13 +42,30 @@ build the same widget tree:
   ```
 
 - **`.lps`**: markup compiled to exactly that Rust, by `lipos-build` in
-  `build.rs` (`lipos_build::compile("*.lps")`, then
-  `include!(concat!(env!("OUT_DIR"), "/counter.rs"))` and `Counter::new()`) or
-  inline with `lps!` (feature `macros`, on by default).
+  `build.rs` (`lipos_build::compile("ui/*.lps")`, then
+  `include!(concat!(env!("OUT_DIR"), "/lps.rs"));` and `Counter::new()`) or
+  inline with `lps!` (feature `macros`, on by default). The language:
+  [one-page syntax](https://github.com/dxsl-org/lipos/blob/main/docs/lps-syntax.md),
+  [reference](https://github.com/dxsl-org/lipos/blob/main/docs/lps-language.md),
+  [porting from Slint](https://github.com/dxsl-org/lipos/blob/main/docs/slint-to-lipos.md).
 
 The names are the same in both: the `.lps` element `Button` is the type
 `Button`, its handler `clicked` is the method `on_clicked`, and a property is
 set by the method of the same name.
+
+## What is in it
+
+- Layout: `Column`, `Row`, `FlexRow`/`FlexColumn` (grow, wrap, justify, align), `ScrollArea`.
+- Widgets: `Text` (weights, italics, wrap, elide, alignment, font fallback), `Button`, `TextEdit`
+  (single and multi line, selection, undo, clipboard, IME), `Checkbox`, `Slider`, `ProgressBar`,
+  `Dropdown`, virtualised `ListView`, `Card`, `Image`, `Drawing`, `RichText`, `Markdown`, charts, dialogs
+  and toasts.
+- Box properties on any widget (`Decoration`): background colour or linear gradient, rounded corners,
+  border, opacity, clip, padding, `enabled`, `focusable`.
+- Input: `TouchArea`, `KeyArea`, `FocusHandle`.
+- Time: `Timer`, `Animated` values with easing, `App::channel` to hand results from other threads (`std`).
+- Models: `VecModel`/`ModelRc` lists that rows follow.
+- Themes: light, dark and paper; `App::follow_palette` switches them from UI code.
 
 `lipos::testing` runs a tree without a window: send clicks and keys, compare
 frames.

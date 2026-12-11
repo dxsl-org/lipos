@@ -146,7 +146,7 @@ With a `slot;` it also takes children (§3.6); otherwise children are an error. 
 ### 3.3 Callbacks
 
 - `callback name(p: type, …) [-> type];` declares an event the component raises. Callbacks are always part of the component's interface.
-- The component raises one with a call, `name(args)`, in a handler or an action function, also inside an expression there: `found = submitted(input.text);`. Raising a callback in a value, an `if` condition, a fixed property or a pure function is an error.
+- The component raises one with a call, `name(args)`, in a handler or an action function, also inside an expression there: `found = submitted(input.text);`. Raising a callback in a value, the condition of an element-level `if` (§5), a fixed property or a pure function is an error; a handler's `if` statement may test one.
 - The code using the component attaches what runs: in `.lps`, a handler on the element; in Rust, `component.on_name(|args| …)`. Attaching again replaces the previous handler. With none attached, raising it does nothing and returns the type's default.
 - A handler of a callback with a result ends with `return e;`, `e` of that type. `return` is allowed only there, as the last statement.
 
@@ -274,7 +274,7 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 | `FlexRow`, `FlexColumn` | `padding`, `gap`, `width`, `height`; `justify` (start, end, center, space_between, space_around, space_evenly), `align_items` (start, end, center, stretch), `align_content` (start, end, center, stretch, space_between, space_around), `wrap` (no_wrap, wrap, wrap_reverse) | — |
 | `Text` | `text` (value string), `color` (value), `font_size`, `letter_spacing` (fixed lengths), `font_weight` (normal, semibold, bold), `font_italic` (fixed bool), `font_family` (fixed string: `"ui"`, `"mono"` or a registered font), `horizontal_alignment` (left, center, right), `vertical_alignment` (top, center, bottom), `wrap` (no_wrap, word_wrap), `overflow` (clip, elide), `width`, `height` | — |
 | `Button` | `text` (value string), `font_size`, `font_weight` | `clicked` |
-| `ProgressBar` | `value` (value float), `color`, `track` (fixed), `vertical`, `show_label` (flag) | — |
+| `ProgressBar` | `value` (value float), `color` and `track` (fixed colors), `vertical`, `show_label` (flags) | — |
 | `Slider` | `value` (bound float), `width` | `changed(value)` |
 | `Checkbox` | `checked` (bound bool), `label` (value string) | `toggled(checked)` |
 | `TextEdit` | `text` (bound string), `placeholder` (value string), `multiline`, `password`, `read_only` (fixed bools), `max_length` (fixed int), `font_size`, `font_family`, `width`, `height` | `submitted(text)`, `edited(text)` |
@@ -314,7 +314,7 @@ A handler's parameters, when given, must match the table in number. They are loc
 | `checked` | bool |
 | `text`, `url` | string |
 | `index` | int |
-| `event` | `KeyEvent`: `text`, `key` (string), `shift`, `ctrl`, `alt`, `logo` (bool) |
+| `event` | `KeyEvent`: `text`, `key` (string: the character, `"a"`, or `"Enter"`, `"Escape"`, `"Tab"`, `"Space"`, `"Backspace"`, `"Delete"`, `"Left"`, `"Right"`, `"Up"`, `"Down"`, `"Home"`, `"End"`, `"PageUp"`, `"PageDown"`, `"F1"`…), `shift`, `ctrl`, `alt`, `logo` (bool) |
 
 Statements run in order:
 

@@ -1,4 +1,4 @@
-error: lps!:4:38: property `size` cannot be read here: this value is set once, when the widget is built, and would not follow it
+error: lps!:4:38: property `size` cannot be read here: this value is set once, when the widget is built, and would not follow it (to switch it, build each variant under `if`/`else`)
          |
        4 |         Text { text: "n"; font_size: size; }
          |                                      ^^^^

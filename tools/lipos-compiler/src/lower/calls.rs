@@ -73,7 +73,8 @@ impl Lower<'_> {
             self.error(
                 e.span.clone(),
                 format!(
-                    "`{}` reads properties, which cannot be read here: this value is set once",
+                    "`{}` reads properties, which cannot be read here: this value is set once (to switch \
+                     it, build each variant under `if`/`else`)",
                     name.text
                 ),
             );

@@ -20,6 +20,7 @@ Written from Slint's public documentation; no Slint source is used.
 | `in property <int> x;` / `in-out` / `out` | `pub property <int> x;` | One visibility for the app's fields; private is `property`. |
 | `property <int> x <=> other.x;` | `TextEdit { text @= x; }` | `@=` shares a property with a widget both ways. |
 | `callback clicked;` | `callback clicked();` | Parameters are named: `callback found(q: string) -> bool;` |
+| `property <bool> busy: load > 0.8;` (computed) | `fn busy() -> bool { load > 0.8 }`, or the expression where it is used | A default is computed once; a pure function follows what it reads. |
 | `pure function f(a: int) -> int { a * 2 }` | `fn f(a: int) -> int { a * 2 }` | |
 | `public function reset() { … }` | `pub fn reset() { … }` | |
 | `root.x`, `self.x` | `x` or `self.x` | |
@@ -52,6 +53,11 @@ Written from Slint's public documentation; no Slint source is used.
 | `Rectangle { background: …; border-radius: …; }` | any element with `background`, `border_radius`, `border_width`, `border_color` | An empty box: `Space { width: ..; height: ..; background: ..; }`. |
 | `opacity`, `clip` | `opacity`, `clip` | On every element. |
 | `Text { font-size: 12px; }` | `Text { font_size: 12px; }` | Property names use `_`. |
+| `font-weight: 700;` | `font_weight: bold;` | `normal`, `semibold`, `bold`. |
+| `padding-left: 8px;` | — | One `padding` for every side; add a `Space` for one side. |
+| `x: 10px; y: 4px;` | — | No absolute positions: layouts place children. |
+| `width: parent.width * load;` | `ProgressBar { value: load; }`, or a `Drawing` | Sizes are fixed or `fill`/`shrink`; they do not follow properties. |
+| `Window { width: 360px; height: 220px; }` | `lipos_winit::run("…", (360, 220), …)` | A `width`/`height` on the root layout fixes the content size. |
 | `horizontal-alignment: center;` | `horizontal_alignment: center;` | |
 | `wrap: word-wrap; overflow: elide;` | `wrap: word_wrap; overflow: elide;` | |
 | `Image { }` | `Image { source: f; width: ..; height: ..; }` | |
@@ -68,15 +74,15 @@ Written from Slint's public documentation; no Slint source is used.
 | Slint | `.lps` | Note |
 |---|---|---|
 | `Button { clicked => { } }` | `Button { clicked => { } }` | |
-| `LineEdit`, `TextInput` | `TextEdit` | `accepted` → `submitted(text)`; `edited(text)`. |
+| `LineEdit`, `TextInput` | `TextEdit` | `placeholder-text` → `placeholder`; `input-type: password` → `password: true`; `accepted` → `submitted(text)`; `edited(text)`. |
 | `TextEdit` (multiline) | `TextEdit { multiline: true; }` | |
-| `CheckBox` | `Checkbox` | `toggled(checked)`. |
+| `CheckBox` | `Checkbox` | `text` → `label`; `toggled(checked)`. |
 | `Slider` | `Slider` | `changed(value)`; range 0–1. |
 | `ProgressIndicator` | `ProgressBar` | |
 | `ComboBox` | `Dropdown` | |
 | `StandardListView` | `ListView { items: [..]; }` | |
 | `TouchArea { clicked => { } }` | `TouchArea { tapped => { } }` | `dragged(dx, dy)`. |
-| `FocusScope { key-pressed(e) => { accept } }` | `KeyArea { key_pressed(event) => { return true; } }` | `event.key`, `event.text`, `event.shift`… |
+| `FocusScope { key-pressed(e) => { accept } }` | `KeyArea { key_pressed(event) => { return event.key == "Up"; } }` | `return` is the last statement, outside any `if`: return a condition. Key names: `"Up"`, `"Down"`, `"Left"`, `"Right"`, `"Enter"`, `"Escape"`, `"Tab"`… ([§6.3](lps-language.md#63-handlers)). |
 | `Timer { interval: 1s; triggered => { } }` | same | `running`, `repeat`. |
 | `Switch` | `Checkbox` | Not supported yet. |
 | `SpinBox` | `Slider`, or `TextEdit` + `Button`s | Not supported yet. |
@@ -87,7 +93,7 @@ Written from Slint's public documentation; no Slint source is used.
 | Slint | `.lps` | Note |
 |---|---|---|
 | `states [ hot when t > 30 : { color: red; } ]` | `states { hot when t > 30 { color: #ff0000; } }` | Inside the element whose properties change; each property needs its own binding too. |
-| `animate background { duration: 250ms; easing: ease-in-out; }` | `animate background { duration: 250ms; easing: ease_in_out; }` | Float, length, color and color-brush properties. |
+| `animate background { duration: 250ms; easing: ease-in-out; }` | `animate background { duration: 250ms; easing: ease_in_out; }` | Float, length, color and brush properties that follow values; a widget's fixed properties (§6.2) cannot be animated. |
 | `transitions [ … ]` | — | `animate` animates state changes. |
 | `element.focus()` | `name.focus();` | `TextEdit`, `KeyArea`, `Button`, `Checkbox`, `Slider`. |
 | `enabled: false` | `enabled: false` | On every element. |
@@ -106,7 +112,7 @@ Written from Slint's public documentation; no Slint source is used.
 
 ## Not supported (0.3)
 
-Accessibility, translations, radial gradients, drop shadows on arbitrary elements, `GridLayout`, `Switch`,
+Hover state (`has-hover`), per-side padding, absolute `x`/`y` positions, sizes that follow properties, Accessibility, translations, radial gradients, drop shadows on arbitrary elements, `GridLayout`, `Switch`,
 `SpinBox`, `TabWidget`, image files and decoding (bring a `Bitmap` from Rust), globals, `transitions`,
 two-way bindings between arbitrary properties (only a property and a widget's own value), and a GPU
 renderer (the CPU renderer is used everywhere).

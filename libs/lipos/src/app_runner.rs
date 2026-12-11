@@ -12,12 +12,6 @@
 //!   re-subscribe + full repaint.
 //!
 //! Consuming an event only stops its propagation; it implies no repaint.
-//!
-//! # Animation
-//!
-//! Add `Box<dyn Animatable>` via `add_animation()`. On every `tick_with_dt()`
-//! call all active animations are advanced by `dt_ms` before event processing.
-//! An animation that changes a `Signal<f32>` repaints like any signal change.
 
 #[path = "app_focus.rs"]
 mod app_focus;
@@ -29,7 +23,6 @@ use crate::canvas::{Paint, Radii};
 use alloc::{boxed::Box, collections::VecDeque, rc::Rc, vec::Vec};
 use core::cell::RefCell;
 
-use crate::animation::Animatable;
 use crate::dirty::{DirtyRect, DirtyRegion};
 use crate::event::{Event, EventCx, KeyCode, Modifiers};
 use crate::font_context::FontContext;
@@ -108,7 +101,6 @@ pub struct App {
     root: Box<dyn Node>,
     renderer: Box<dyn Renderer>,
     font_ctx: FontContext,
-    animations: Vec<Box<dyn Animatable>>,
     dirty_region: DirtyRegion,
     dirty_handles: Vec<SubscriptionHandle>,
     layout_dirty: bool,
@@ -154,7 +146,6 @@ impl App {
             root: root.into_node(),
             renderer,
             font_ctx: FontContext::default(),
-            animations: Vec::new(),
             dirty_region,
             dirty_handles: Vec::new(),
             layout_dirty: true,
@@ -189,17 +180,13 @@ impl App {
     /// change, or `None` when nothing is pending and the app can sleep until
     /// input arrives.
     pub fn next_deadline(&self) -> Option<u32> {
-        let animating = self.animations.iter().any(|anim| anim.is_active());
         let toasts = self
             .toast_entries
             .iter()
             .filter(|t| t.config.duration_ms > 0)
             .map(|t| t.config.duration_ms.saturating_sub(t.elapsed_ms));
         let clocks = self.dirty_region.borrow_mut().clocks();
-        animating
-            .then_some(0)
-            .into_iter()
-            .chain(toasts)
+        toasts
             .chain(clocks.iter().filter_map(|c| c.next_deadline()))
             .min()
     }
@@ -288,14 +275,6 @@ impl App {
         self.layout_dirty = true;
     }
 
-    /// Register an animation that is advanced every `tick_with_dt()` call.
-    ///
-    /// Animations typically wrap an `AnimatedSignal<f32>` and drive a widget
-    /// signal — no widget code changes are required.
-    pub fn add_animation(&mut self, anim: Box<dyn Animatable>) {
-        self.animations.push(anim);
-    }
-
     /// Process events and render if dirty. Returns `true` if a frame was rendered.
     ///
     /// Equivalent to `tick_with_dt(events, 0)` — animations are not advanced.
@@ -325,13 +304,8 @@ impl App {
         for inbox in &mut self.inboxes {
             inbox();
         }
-        // ── Advance animations ────────────────────────────────────────────────
-        // Animations update Signal<f32> values which trigger dirty-region marks
-        // via their subscriptions — no explicit dirty flag needed here.
+        // ── Advance timers and animations in the tree ─────────────────────────
         if dt_ms > 0 {
-            for anim in &mut self.animations {
-                anim.tick(dt_ms);
-            }
             // Taken out first: a timer's handler may change signals.
             let clocks = self.dirty_region.borrow_mut().clocks();
             for clock in clocks {
@@ -809,22 +783,6 @@ mod tests {
         click(&mut app, 250.0, 89.0); // B's second row
         assert_eq!(&*b.get(), "two");
         assert_eq!(&*a.get(), "one");
-    }
-
-    #[test]
-    fn timers_end_when_the_animation_does() {
-        let mut app = app_with_probe(Signal::new(0), stats(), Reaction::Ignore);
-        let anim = crate::animation::AnimatedSignal::new(0.0);
-        app.add_animation(Box::new(anim.clone()));
-        assert!(!app.has_timers(), "an idle animation needs no ticks");
-        anim.animate_to(1.0, 100);
-        assert!(app.has_timers());
-        app.tick_with_dt(&[], 100);
-        assert!(
-            !app.has_timers(),
-            "a finished animation lets the loop sleep"
-        );
-        assert_eq!(*anim.signal().get(), 1.0);
     }
 
     #[test]

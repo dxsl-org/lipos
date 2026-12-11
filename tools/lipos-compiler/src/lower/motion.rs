@@ -89,6 +89,16 @@ impl Lower<'_> {
             let spec = own.or_else(|| DECORATION.iter().find(|p| p.name == name));
             let kind = match spec.map(|s| s.slot) {
                 Some(Slot::Value(k @ (Kind::Float | Kind::Color | Kind::Brush))) => k,
+                Some(Slot::Fixed(_)) => {
+                    self.error(
+                        a.prop.span.clone(),
+                        format!(
+                            "`{name}` is set once on this widget, so it cannot be animated; \
+                             float, length, color and brush properties that follow values can"
+                        ),
+                    );
+                    continue;
+                }
                 _ => {
                     self.error(
                         a.prop.span.clone(),

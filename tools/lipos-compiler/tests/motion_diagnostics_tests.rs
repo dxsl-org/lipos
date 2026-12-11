@@ -82,3 +82,12 @@ fn handler_ifs_take_bools_and_keep_return_last() {
         "\"a\"",
     );
 }
+
+#[test]
+fn a_fixed_widget_property_says_why_it_cannot_animate() {
+    assert_error(
+        "ProgressBar { value: 0.5; color: #ff0000; animate color { duration: 10ms; } }",
+        "is set once on this widget",
+        "color",
+    );
+}
