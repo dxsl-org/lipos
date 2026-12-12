@@ -22,7 +22,10 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
   drawn at the window's DPI scale. `Window` sets a minimum or maximum
   size, resizability and centring; `App::close_handle` closes it from UI code.
   `lipos_winit::Embedded` attaches an app to a window of an event loop the host
-  owns (several windows, custom user events); `run` is built on it.
+  owns (several windows, custom user events); `run` is built on it. With the default
+  `system-appearance` feature it follows the OS's light or dark mode, accent colour,
+  contrast, reduced motion and text size while the app runs, and `run` draws with the
+  OS's UI font (`Window::system_font`, `lipos_winit::system_fonts`).
 
 ### The `.lipos` language
 
@@ -82,7 +85,14 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
 - `lipos_text::fonts::Fonts` for code drawing into its own pixels: `shape` + `draw_run`,
   `measure`, per-character `advance` and `kerning`. `Fonts::with_faces` and
   `App::with_fonts` link only the bundled faces a program draws (`Fonts::new` links all six).
-- Themes: light, dark and paper; `App::set_theme`, `App::follow_palette`.
+- Themes: light, dark and paper; `App::set_theme`, `App::follow_palette`. Besides colours a
+  `Theme` carries design tokens: `shape()`, `metrics()`, `state_layer()`, `focus_ring()` and
+  `elevation()` and `window_backdrop()` (Mica, Acrylic, vibrancy, shown as their solid fallback
+  colours); `KioskTheme` has touch-sized controls.
+- System appearance: `theme::set_system_appearance` reports the palette, accent colour (made
+  readable on each palette), contrast, reduced motion and text scale from any thread;
+  `theme::system()` applies the accent and contrast, animations jump to their end under reduced
+  motion, and every text size follows the text scale.
 - Optional features `image-decode` (`Bitmap::decode`: PNG of any depth, baseline and progressive
   JPEG; sizes checked from the header before decoding; errors, never panics), `svg` (`Svg`: a flat
   SVG subset for icons, anti-aliased, `colorize`, `skipped()` names what is left out) and `qr`
