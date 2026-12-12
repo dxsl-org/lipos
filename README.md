@@ -52,7 +52,8 @@ tasks among them) are in [examples](examples/ui). AI agents: start at [llms.txt]
 
 `lipos` depends on no OS crate. A platform supplies a `lipos::render::PixelTarget`
 (a CPU pixel buffer plus damage), feeds `lipos::event::Event`s and may report its
-palette through `lipos::theme::set_system`. `lipos-winit` does this on the
+appearance (palette, accent, contrast, motion, text size) through
+`lipos::theme::set_system_appearance`. `lipos-winit` does this on the
 desktop; [Cellos](https://github.com/dxsl-org/cellos) has its own adapter.
 
 ## Development
@@ -60,7 +61,7 @@ desktop; [Cellos](https://github.com/dxsl-org/cellos) has its own adapter.
 `scripts/check.sh` runs what CI runs: rustfmt; clippy `-D warnings` on the host
 and on `riscv64gc-unknown-none-elf` (the `no_std` core); tests and doctests;
 rustdoc `-D warnings`; `cargo publish --dry-run --workspace`; and the tests and
-the `no_std` build on the MSRV (1.88).
+the `no_std` build on the MSRV (1.89).
 
 ## License
 

@@ -2,7 +2,7 @@
 name = "lipos-examples"
 version = "0.0.0"
 edition = "2021"
-rust-version = "1.88"
+rust-version = "1.89"
 publish = false
 license = "MIT OR Apache-2.0"
 description = "Small .lipos programs for every feature, and demo apps; built and frame-tested in CI"
