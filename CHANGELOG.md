@@ -65,7 +65,8 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
 - One API for both ways of writing a UI: the `.lipos` element `Button` is the
   type `Button`, its handler `clicked` is `on_clicked`.
 - `Canvas` drawing with rounded rectangles, gradients (`Paint`), bitmaps, text
-  runs, drop shadows (`BoxShadow`), clips and opacity groups; `docs/canvas-gpu-mapping.md`
+  runs, drop shadows (`BoxShadow`), wide round-ended strokes (`stroke_line`: the 2px check
+  mark), clips and opacity groups; `docs/canvas-gpu-mapping.md`
   maps it to a GPU. The CPU canvas anti-aliases rounded corners, rounded clips and slanted
   lines (straight edges stay on whole pixels) and filters scaled bitmaps (interpolated when
   enlarged, averaged when shrunk, exact at their own size). `lipos-raster` keeps its
