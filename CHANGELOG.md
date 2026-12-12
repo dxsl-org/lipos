@@ -21,6 +21,8 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
 - `lipos-winit`: a desktop window (winit + softbuffer), with clipboard and IME,
   drawn at the window's DPI scale. `Window` sets a minimum or maximum
   size, resizability and centring; `App::close_handle` closes it from UI code.
+  `lipos_winit::Embedded` attaches an app to a window of an event loop the host
+  owns (several windows, custom user events); `run` is built on it.
 
 ### The `.lipos` language
 
