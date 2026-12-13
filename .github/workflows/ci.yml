@@ -70,7 +70,7 @@ jobs:
           toolchain: stable
 
       - name: Build the smoke examples
-        run: cargo build --locked -p lipos-winit --example smoke --example two_windows --example composer --example tokio_events
+        run: cargo build --locked -p lipos-winit --example smoke --example two_windows --example composer --example tokio_events --example screencast
 
       - name: Run it under Xvfb (Linux)
         if: runner.os == 'Linux'
@@ -120,6 +120,8 @@ jobs:
           DISPLAY=:98 timeout 60 ./target/debug/examples/composer --smoke | tee composer.log
           DISPLAY=:98 timeout 60 ./target/debug/examples/tokio_events --smoke | tee tokio.log
           grep -q "tokio_events: received 1000" tokio.log
+          DISPLAY=:98 timeout 60 ./target/debug/examples/screencast --smoke | tee screencast.log
+          grep -q "screencast: 30 frames, id stable: true" screencast.log
           grep -q "unknown schemes refused: true" composer.log && grep -q "clipboard image: Some((2, 1))" composer.log && grep -q "composer: closing" composer.log
 
       - name: Two windows and the composer (macOS)
@@ -131,6 +133,8 @@ jobs:
           grep -q "unknown schemes refused: true" composer.log && grep -q "clipboard image: Some((2, 1))" composer.log && grep -q "composer: closing" composer.log
           ./target/debug/examples/tokio_events --smoke | tee tokio.log
           grep -q "tokio_events: received 1000" tokio.log
+          ./target/debug/examples/screencast --smoke | tee screencast.log
+          grep -q "screencast: 30 frames, id stable: true" screencast.log
 
       - name: Two windows and the composer (Windows)
         if: runner.os == 'Windows'
@@ -149,6 +153,9 @@ jobs:
           $out = & .\target\debug\examples\tokio_events.exe --smoke
           $out
           if (-not ($out -match "tokio_events: received 1000")) { throw "tokio events lost" }
+          $out = & .\target\debug\examples\screencast.exe --smoke
+          $out
+          if (-not ($out -match "screencast: 30 frames, id stable: true")) { throw "screencast" }
 
       - name: Keep the screenshot
         if: always()

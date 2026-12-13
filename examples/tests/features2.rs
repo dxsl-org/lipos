@@ -31,7 +31,36 @@ const EXAMPLES: &[Example] = &[
     ("styled_text", || tree(StyledText::new()), (320, 330)),
     ("text_fields", || tree(TextFields::new()), (300, 260)),
     ("timer", || tree(TimerExample::new()), (240, 120)),
+    ("image_downscale_8x", downscale_8x, (130, 80)),
 ];
+
+/// A 256 px bitmap of one-pixel stripes and rings, drawn at 32 px (through
+/// the halvings: even tones, no moiré) next to a 4× shrink of it.
+fn downscale_8x() -> Box<dyn lipos::Node> {
+    let px = (0..256u32 * 256)
+        .flat_map(|i| {
+            let (x, y) = ((i % 256) as i32 - 128, (i / 256) as i32 - 128);
+            let on = if y < 0 {
+                x & 1 == 0
+            } else {
+                ((x * x + y * y) / 64) & 1 == 0
+            };
+            let v = if on { 255 } else { 0 };
+            [v, v / 2, 0, 255]
+        })
+        .collect();
+    let stripes = Bitmap::from_bgra(256, 256, px).unwrap();
+    tree(
+        lipos::row![
+            Image::new(stripes.clone()).width(32.0).height(32.0),
+            Image::new(stripes)
+                .width(80.0)
+                .height(64.0)
+                .fit(lipos::widgets::Fit::Contain),
+        ]
+        .padding(8.0),
+    )
+}
 
 #[test]
 fn feature_examples_2_draw_their_recorded_frames() {
