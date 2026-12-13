@@ -45,3 +45,30 @@ design review, not an implementation.
   corners and slanted lines with coverage `clamp(0.5 − d)`; a GPU backend
   computes the same coverage in the shader. Frame tests compare CPU frames only.
 - Radii are `f32` in the contract; the CPU rounds them to whole pixels.
+
+## Decision gate: GPU present first (lipos-winit `gpu`)
+
+Before a GPU `Canvas`, `lipos-winit` got a GPU *presenter* (feature `gpu`,
+`Backend::Gpu`): Lipos still draws on the CPU, the damaged rows of its BGRA
+buffer go to a texture unconverted, and one triangle draws it. The question
+was whether presenting, not drawing, is what holds a 4K window under 60 fps.
+
+`bench_present` (release, every frame repaints 7/8 of the window), WSL2 with
+WSLg, 19 threads, X11, no hardware GPU reachable (wgpu finds only llvmpipe):
+
+| Presenter | Window | Frames | fps | Idle 5 s |
+|---|---|---|---|---|
+| CPU (softbuffer) | 3840 × 2160 | 300 | 103 | 0 presented |
+| GPU (llvmpipe, forced) | 3840 × 2160 | 300 | 30–33 | 0 presented |
+
+- The GPU presenter waits for vertical sync (`AutoVsync`); on hardware its
+  fps stop at the refresh rate, so "≥ 60 fps" is the bar, not "≥ CPU fps".
+- The CPU path already holds 60 fps at 4K for full-window repaints;
+  the software GPU is slower, so a software adapter is refused unless
+  `LIPOS_BACKEND=gpu` forces it, and `Backend::Auto` stays on the CPU.
+- CPU and GPU frames were compared pixel for pixel (screenshots of the same
+  frame): identical, including orientation and colour order.
+- Not yet measured: a hardware GPU (Windows DX12, macOS Metal, Linux
+  Vulkan). Gate: a full wgpu `Canvas` (above) is planned only if hardware
+  runs show drawing, not presenting, under 60 fps on text-heavy 4K windows;
+  until then the GPU presenter is opt-in.

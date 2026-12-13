@@ -82,6 +82,7 @@ jobs:
         run: |
           cargo build --locked -p lipos-winit --example smoke --example two_windows --example composer --example tokio_events --example screencast
           cargo build --locked -p lipos-webview --example skill_ui
+          cargo build --locked -p lipos-winit --features gpu --example bench_present
 
       - name: Run it under Xvfb (Linux)
         if: runner.os == 'Linux'
@@ -137,6 +138,16 @@ jobs:
           DISPLAY=:98 WEBKIT_DISABLE_DMABUF_RENDERER=1 timeout 120 ./target/debug/examples/skill_ui --smoke 5 | tee skill.log
           test "$(grep -c 'skill_ui: echo ok' skill.log)" -eq 5 && grep -q "skill_ui: cycles done" skill.log
 
+      # The GPU presenter on the runner's software GPU (forced: a software
+      # GPU is otherwise refused): frames presented, none while idle.
+      - name: GPU present (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -yq mesa-vulkan-drivers
+          Xvfb :97 -screen 0 1280x800x24 & sleep 1
+          DISPLAY=:97 LIPOS_BACKEND=gpu timeout 120 ./target/debug/examples/bench_present --size 1024x640 --frames 60 --idle 2 --backend gpu | tee bench.log
+          grep -q "bench_present: Gpu .* idle 2 s: 0 frames presented" bench.log
+
       - name: Two windows and the composer (macOS)
         if: runner.os == 'macOS'
         run: |
@@ -150,6 +161,22 @@ jobs:
           grep -q "screencast: 30 frames, id stable: true" screencast.log
           ./target/debug/examples/skill_ui --smoke 5 | tee skill.log
           test "$(grep -c 'skill_ui: echo ok' skill.log)" -eq 5 && grep -q "skill_ui: cycles done" skill.log
+
+      - name: GPU present (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          LIPOS_BACKEND=gpu ./target/debug/examples/bench_present --size 1024x640 --frames 60 --idle 2 --backend gpu | tee bench.log
+          grep -q "bench_present: Gpu .* idle 2 s: 0 frames presented" bench.log
+
+      - name: GPU present (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:LIPOS_BACKEND = "gpu"
+          $out = & .\target\debug\examples\bench_present.exe --size 1024x640 --frames 60 --idle 2 --backend gpu
+          $out
+          if ($LASTEXITCODE -ne 0) { throw "bench_present exited $LASTEXITCODE" }
+          if (-not ($out -match "bench_present: Gpu .* idle 2 s: 0 frames presented")) { throw "GPU present" }
 
       - name: Two windows and the composer (Windows)
         if: runner.os == 'Windows'

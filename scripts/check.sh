@@ -24,6 +24,9 @@ step cargo "+$STABLE" test --locked --workspace --target "$HOST"
 # WebP and GIF decoding (their decoders need std, so host only).
 step cargo "+$STABLE" clippy --locked -p lipos --all-targets --features image-webp,image-gif --target "$HOST" -- -D warnings
 step cargo "+$STABLE" test --locked -p lipos --features image-webp,image-gif --target "$HOST" --lib image_decode
+# The GPU presenter (wgpu), off by default.
+step cargo "+$STABLE" clippy --locked -p lipos-winit --all-targets --features gpu --target "$HOST" -- -D warnings
+step cargo "+$STABLE" test --locked -p lipos-winit --features gpu --target "$HOST" --lib
 RUSTDOCFLAGS="-D warnings" step cargo "+$STABLE" doc --locked --workspace --no-deps --target "$HOST"
 # Packages every publishable crate and builds each from the tarballs alone, as
 # crates.io would (lipos-eject-tests is publish = false and skipped). Cargo
@@ -34,5 +37,6 @@ rm -rf target/publish-check "${CARGO_HOME:-$HOME/.cargo}"/registry/{cache,src,in
 CARGO_TARGET_DIR=target/publish-check step cargo "+$STABLE" publish --locked --dry-run --workspace --allow-dirty
 step cargo "+$MSRV" test --locked --workspace --target "$HOST"
 step cargo "+$MSRV" build --locked "${CORE[@]}" --target "$BARE"
+step cargo "+$MSRV" build --locked -p lipos-winit --features gpu --target "$HOST"
 step cargo "+$MSRV" build --locked -p lipos --no-default-features --features image-decode,svg,qr,color-glyphs --target "$BARE"
 echo "Lipos: OK ($STABLE and $MSRV)"
