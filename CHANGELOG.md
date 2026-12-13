@@ -14,11 +14,29 @@ version may break the API).
   Code building the event adds `unit: ScrollUnit::Lines`; patterns without
   `..` add the field. lipos-winit now reports touchpad deltas as pixels
   (physical; the app turns them logical) instead of dividing by 20.
+- The focus ring no longer shows after a click, only after keyboard use.
+- A `&` in `Button`, `Menu` and `MenuItem` titles now marks an access key
+  and is not shown (`Q&A` shows "QA" with A underlined while Alt is held);
+  write `&&` for a literal `&`.
+- Window shortcuts wait while a modal dialog is open.
 - `Paint` is `#[non_exhaustive]` (it gained `Radial`; match it with a
   wildcard arm), and `Canvas` has a new required method, `paint_layer`.
 
 ### Added
 
+- Keyboard interaction: window shortcuts (`App::shortcuts`, `Shortcuts`,
+  `KeyCombo::parse("Ctrl+Shift+K")`, `ShortcutPolicy`, `Shortcuts::add_when`), checked before the
+  focused widget (typing keys yield to a focused text field); a
+  `MenuBar` binds its items' `shortcut`s while it is in the tree; access
+  keys with `&` in `Button`, `MenuBar` and menu item titles (`&&` is a
+  literal `&`): Alt+letter activates, underlined while Alt is held
+  (`Event::ModifiersChanged`, reported by lipos-winit), always in open
+  menus; the focus ring shows only after keyboard use
+  (`RenderCtx::focus_visible`, `mnemonics_visible`); `Tooltip::delay_ms`
+  and `Theme::tooltip_delay_ms`; open popups follow their anchor when it
+  scrolls or moves and flip when out of room; overlay enter/exit fade and
+  scale with `Theme::overlay_transition_ms` (0, off, by default).
+- `Node::activate_mnemonic`, `Node::retired`; `KeyCode` is `Ord + Hash`.
 - Transforms and radial gradients: `Paint::Radial(RadialGradient)` and
   `Paint::radial`; public `math::Affine` (translate, scale, rotate, about,
   then, invert, map_rect); `Canvas::paint_layer(bounds, LayerStyle, …)`
