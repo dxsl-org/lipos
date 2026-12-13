@@ -29,6 +29,10 @@ jobs:
           targets: riscv64gc-unknown-none-elf,x86_64-pc-windows-gnu,aarch64-apple-darwin
           components: rustfmt,clippy
 
+      # lipos-webview builds on WebKitGTK.
+      - name: Install WebKitGTK
+        run: sudo apt-get update -q && sudo apt-get install -yq libwebkit2gtk-4.1-dev libgtk-3-dev
+
       - name: fmt, clippy, tests, docs, publish dry-run, MSRV
         run: scripts/check.sh
 
@@ -39,6 +43,7 @@ jobs:
           for t in x86_64-pc-windows-gnu aarch64-apple-darwin; do
             cargo +stable check --locked -p lipos-winit --all-targets --target "$t"
           done
+          cargo +stable check --locked -p lipos-webview --all-targets --target x86_64-pc-windows-gnu
 
   deny:
     name: cargo-deny
@@ -69,8 +74,14 @@ jobs:
         with:
           toolchain: stable
 
+      - name: Install WebKitGTK (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq libwebkit2gtk-4.1-dev libgtk-3-dev
+
       - name: Build the smoke examples
-        run: cargo build --locked -p lipos-winit --example smoke --example two_windows --example composer --example tokio_events --example screencast
+        run: |
+          cargo build --locked -p lipos-winit --example smoke --example two_windows --example composer --example tokio_events --example screencast
+          cargo build --locked -p lipos-webview --example skill_ui
 
       - name: Run it under Xvfb (Linux)
         if: runner.os == 'Linux'
@@ -123,6 +134,8 @@ jobs:
           DISPLAY=:98 timeout 60 ./target/debug/examples/screencast --smoke | tee screencast.log
           grep -q "screencast: 30 frames, id stable: true" screencast.log
           grep -q "unknown schemes refused: true" composer.log && grep -q "clipboard image: Some((2, 1))" composer.log && grep -q "composer: closing" composer.log
+          DISPLAY=:98 WEBKIT_DISABLE_DMABUF_RENDERER=1 timeout 120 ./target/debug/examples/skill_ui --smoke 5 | tee skill.log
+          test "$(grep -c 'skill_ui: echo ok' skill.log)" -eq 5 && grep -q "skill_ui: cycles done" skill.log
 
       - name: Two windows and the composer (macOS)
         if: runner.os == 'macOS'
@@ -135,6 +148,8 @@ jobs:
           grep -q "tokio_events: received 1000" tokio.log
           ./target/debug/examples/screencast --smoke | tee screencast.log
           grep -q "screencast: 30 frames, id stable: true" screencast.log
+          ./target/debug/examples/skill_ui --smoke 5 | tee skill.log
+          test "$(grep -c 'skill_ui: echo ok' skill.log)" -eq 5 && grep -q "skill_ui: cycles done" skill.log
 
       - name: Two windows and the composer (Windows)
         if: runner.os == 'Windows'
@@ -156,6 +171,36 @@ jobs:
           $out = & .\target\debug\examples\screencast.exe --smoke
           $out
           if (-not ($out -match "screencast: 30 frames, id stable: true")) { throw "screencast" }
+
+      # 20 webview open/close cycles, then no WebView2 process of ours left
+      # while the app still runs (it lingers 10 s after the last close).
+      - name: Webview cycles release WebView2 (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath .\target\debug\examples\skill_ui.exe -ArgumentList "--smoke","20","--linger","10" `
+            -PassThru -NoNewWindow -RedirectStandardOutput skill.log -RedirectStandardError skill.err
+          $null = $p.Handle
+          $deadline = (Get-Date).AddSeconds(120)
+          while (-not (Select-String -Path skill.log -Pattern "cycles done" -Quiet -ErrorAction SilentlyContinue)) {
+            if ($p.HasExited -or (Get-Date) -gt $deadline) { Get-Content skill.log, skill.err; throw "cycles did not finish" }
+            Start-Sleep -Milliseconds 200
+          }
+          # Children (and their children) of our process named msedgewebview2.
+          function Get-Tree($id) {
+            Get-CimInstance Win32_Process -Filter "ParentProcessId=$id" | ForEach-Object { $_; Get-Tree $_.ProcessId }
+          }
+          $left = -1
+          for ($i = 0; $i -lt 25 -and $left -ne 0; $i++) {
+            Start-Sleep -Milliseconds 200
+            $left = @(Get-Tree $p.Id | Where-Object { $_.Name -eq "msedgewebview2.exe" }).Count
+          }
+          Get-Content skill.log
+          "WebView2 processes left: $left"
+          if ($left -ne 0) { throw "$left WebView2 processes left after closing every webview" }
+          if ((Select-String -Path skill.log -Pattern "echo ok").Count -ne 20) { throw "not 20 echoes" }
+          if (-not $p.WaitForExit(30000)) { $p.Kill(); throw "skill_ui did not exit" }
+          if ($p.ExitCode -ne 0) { throw "skill_ui exited $($p.ExitCode)" }
 
       - name: Keep the screenshot
         if: always()
