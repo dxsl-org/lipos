@@ -76,12 +76,16 @@ pub(super) fn open(
     opener: WindowOpener,
 ) -> Result<(WindowId, Box<dyn HostWindow>), String> {
     if !gtk::is_initialized_main_thread() {
-        gtk::init().map_err(|e| format!("GTK: {e}"))?;
+        // gtk::init panics when GTK started on another thread.
+        std::panic::catch_unwind(gtk::init)
+            .map_err(|_| String::from("GTK runs on another thread"))?
+            .map_err(|e| format!("GTK: {e}"))?;
     }
+    let (title, (w, h)) = (spec.title.clone(), spec.size);
+    let builder = configure(spec, shared)?;
     let window = gtk::Window::new(gtk::WindowType::Toplevel);
-    window.set_title(&spec.title);
-    let (w, h) = (spec.size.0 as i32, spec.size.1 as i32);
-    window.set_default_size(w, h);
+    window.set_title(&title);
+    window.set_default_size(w as i32, h as i32);
     let deleted = Rc::new(Cell::new(false));
     let flag = Rc::clone(&deleted);
     window.connect_delete_event(move |_, _| {
@@ -91,7 +95,6 @@ pub(super) fn open(
     });
     let container = gtk::Box::new(gtk::Orientation::Vertical, 0);
     window.add(&container);
-    let builder = configure(spec, shared)?;
     let webview = match guarded(|| builder.build_gtk(&container)) {
         Ok(webview) => webview,
         Err(e) => {

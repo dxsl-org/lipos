@@ -28,10 +28,11 @@ version may break the API).
   `html` or `dir`, `csp`, `allow_origin`, `on_message`) opens a sandboxed
   system webview window on a `lipos_winit::Host`; `WebviewHandle` posts
   messages (`post`, `eval`), closes it, and reports why it could not open
-  (`error`). Content is served from `lipos://localhost/` with a
+  (`error`). Content is served from its own origin with a
   Content-Security-Policy (`DEFAULT_CSP`), paths cannot leave its folder,
-  navigation outside it and new windows are denied, devtools only in debug
-  builds. Example `skill_ui`.
+  navigation outside it, new windows, downloads and permission requests are
+  denied, devtools only in debug builds. On Linux the webview gets a GTK
+  window (X11 or Wayland). Example `skill_ui`.
 - lipos-winit: `WindowOpener::open_window` and the `HostWindow` trait for
   windows a `Host` drives that Lipos does not draw; `WindowOpener::close`.
 - Keyboard interaction: window shortcuts (`App::shortcuts`, `Shortcuts`,

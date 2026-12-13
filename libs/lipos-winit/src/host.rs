@@ -112,11 +112,15 @@ impl WindowOpener {
     /// creates it on the loop (a winit window and what shows in it, such as
     /// a webview) and returns its id with what handles its events, or `None`
     /// to show nothing after all (it was cancelled, or could not be made and
-    /// said so its own way). Errors `make` returns end the loop, as for any
-    /// window.
+    /// said so its own way). `make` gets an opener of this host (to close
+    /// the window later, say). Errors `make` returns end the loop, as for
+    /// any window.
     pub fn open_window(
         &self,
-        make: impl FnOnce(&ActiveEventLoop) -> Result<Option<(WindowId, Box<dyn HostWindow>)>, Error>
+        make: impl FnOnce(
+                &ActiveEventLoop,
+                &WindowOpener,
+            ) -> Result<Option<(WindowId, Box<dyn HostWindow>)>, Error>
             + 'static,
     ) -> WindowHandle {
         self.queue(Make::Custom(Box::new(make)))
@@ -229,9 +233,13 @@ impl Runner {
     fn open_pending(&mut self, event_loop: &ActiveEventLoop) {
         let (proxy, shared) = (&self.proxy, &self.windows.shared.clone());
         let result = self.windows.open_pending(|pending| {
+            let opener = WindowOpener {
+                shared: shared.clone(),
+            };
             let (spec, make) = match pending.make {
                 Make::Custom(make) => {
-                    return Ok(make(event_loop)?.map(|(id, window)| (id, Live::Custom(window))));
+                    let made = make(event_loop, &opener)?;
+                    return Ok(made.map(|(id, window)| (id, Live::Custom(window))));
                 }
                 Make::App(spec, make) => (spec, make),
             };
@@ -239,9 +247,6 @@ impl Runner {
                 .create_window(spec.attributes())
                 .map_err(|e| Error::Window(e.to_string()))?;
             let (id, proxy) = (window.id(), proxy.clone());
-            let opener = WindowOpener {
-                shared: shared.clone(),
-            };
             let ui = Embedded::attach(Rc::new(window), make, Some(opener), move || {
                 let _ = proxy.send_event(Wake(id));
             })?;

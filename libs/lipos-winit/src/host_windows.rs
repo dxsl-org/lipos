@@ -22,6 +22,7 @@ pub(crate) type MakeApp = dyn FnOnce(Box<dyn Renderer>) -> App;
 pub(crate) type MakeCustom =
     dyn FnOnce(
         &winit::event_loop::ActiveEventLoop,
+        &crate::WindowOpener,
     ) -> Result<Option<(WindowId, Box<dyn crate::HostWindow>)>, Error>;
 
 /// What a queued window is.

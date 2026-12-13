@@ -98,8 +98,9 @@ impl WebviewBuilder {
     pub fn open(self, opener: &WindowOpener) -> WebviewHandle {
         let shared = Rc::new(Shared::default());
         let state = Rc::clone(&shared);
-        let closer = opener.clone();
-        opener.open_window(move |event_loop| Ok(create(event_loop, self, state, closer)));
+        opener.open_window(move |event_loop, opener| {
+            Ok(create(event_loop, self, state, opener.clone()))
+        });
         WebviewHandle(Rc::new(Owner {
             shared,
             opener: opener.clone(),
@@ -309,6 +310,26 @@ mod tests {
         let shared = Rc::clone(&page.0.shared);
         drop(page);
         assert!(shared.closed.get(), "the window will not be made");
+    }
+
+    #[test]
+    fn a_window_never_made_frees_its_callbacks_with_the_host() {
+        let held = Rc::new(());
+        let kept = Rc::clone(&held);
+        let host = lipos_winit::Host::new();
+        let page = WebviewWindow::builder()
+            .html("<p>x</p>")
+            .on_message(move |_| {
+                let _ = &kept;
+            })
+            .open(&host.opener());
+        drop(page);
+        drop(host);
+        assert_eq!(
+            Rc::strong_count(&held),
+            1,
+            "nothing keeps the queued window alive"
+        );
     }
 
     #[test]
