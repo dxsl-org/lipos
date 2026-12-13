@@ -17,6 +17,13 @@ version may break the API).
 
 ### Added
 
+- Channels with backpressure: a channel wakes the event loop at most once
+  a tick however often it is sent to, and a tick takes at most
+  `channel::DRAIN_CAP` (256) values from it, the rest next tick.
+  `App::channel_bounded` with `Sender::try_send` / `TrySendError`,
+  `App::channel_batch` (what arrived since the last tick in one call),
+  `App::latest` (only the newest value), `Sender::len`. Module
+  `lipos::channel` is public. Example `tokio_events`.
 - OS services for a composer: `Platform::open_url` (lipos-winit opens only
   `http`, `https` and `mailto` URLs, off the UI thread), `clipboard_image` and
   `set_clipboard_image` (images up to 8192 px a side); file drag and drop as
