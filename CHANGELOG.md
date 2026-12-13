@@ -24,6 +24,12 @@ version may break the API).
 
 ### Added
 
+- lipos-winit feature `gpu`: `Window::backend(Backend::Gpu)` (or
+  `LIPOS_BACKEND=gpu`) presents through wgpu — the damaged rows of the
+  CPU-drawn frame are uploaded to a texture and drawn 1:1; no GPU work while
+  idle. Without a hardware GPU (or the feature) windows present on the CPU
+  as before. `Embedded::with_backend`, `Embedded::backend`,
+  `Embedded::presented`; example `bench_present`.
 - New crate `lipos-webview`: `WebviewWindow::builder()` (title, size,
   `html` or `dir`, `csp`, `allow_origin`, `on_message`) opens a sandboxed
   system webview window on a `lipos_winit::Host`; `WebviewHandle` posts
