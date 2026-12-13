@@ -65,7 +65,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest]
+        # macos-latest is Apple silicon; macos-15-intel is the Intel one.
+        os: [ubuntu-24.04, windows-latest, macos-latest, macos-15-intel]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -235,4 +236,61 @@ jobs:
         with:
           name: smoke-${{ matrix.os }}
           path: smoke.png
+          if-no-files-found: warn
+
+  # The same examples on Wayland (headless sway: wlroots, with the
+  # data-control clipboard), no X server at all.
+  desktop-smoke-wayland:
+    name: Desktop smoke (Wayland)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install the stable toolchain
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master 2026-11-10
+        with:
+          toolchain: stable
+
+      - name: Install sway, WebKitGTK and grim
+        run: sudo apt-get update -q && sudo apt-get install -yq sway grim libwebkit2gtk-4.1-dev libgtk-3-dev
+
+      - name: Build the smoke examples
+        run: |
+          cargo build --locked -p lipos-winit --example smoke --example two_windows --example composer --example tokio_events --example screencast
+          cargo build --locked -p lipos-webview --example skill_ui
+
+      - name: Run them under headless sway
+        run: |
+          export XDG_RUNTIME_DIR=$(mktemp -d) WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1
+          chmod 700 "$XDG_RUNTIME_DIR"
+          sway -c /dev/null > sway.log 2>&1 &
+          for _ in $(seq 50); do s=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s -name 'wayland-*' | head -1); [ -n "$s" ] && break; sleep 0.2; done
+          [ -n "$s" ] || { cat sway.log; exit 1; }
+          export WAYLAND_DISPLAY=$(basename "$s")
+          unset DISPLAY
+          echo "WAYLAND_DISPLAY=$WAYLAND_DISPLAY"
+          LIPOS_SMOKE=4000 timeout 60 ./target/debug/examples/smoke > smoke.log 2>&1 & pid=$!
+          sleep 2 && grim smoke.png || true
+          status=0; wait $pid || status=$?; cat smoke.log; test $status -eq 0
+          grep -q "smoke: painted" smoke.log && grep -q "smoke: closing" smoke.log
+          timeout 60 ./target/debug/examples/two_windows --smoke | tee two.log
+          grep -q "two_windows: window created: true" two.log
+          timeout 60 ./target/debug/examples/composer --smoke | tee composer.log
+          grep -q "unknown schemes refused: true" composer.log && grep -q "clipboard image: Some((2, 1))" composer.log && grep -q "composer: closing" composer.log
+          timeout 60 ./target/debug/examples/tokio_events --smoke | tee tokio.log
+          grep -q "tokio_events: received 1000" tokio.log
+          timeout 60 ./target/debug/examples/screencast --smoke | tee screencast.log
+          grep -q "screencast: 30 frames, id stable: true" screencast.log
+          WEBKIT_DISABLE_DMABUF_RENDERER=1 timeout 120 ./target/debug/examples/skill_ui --smoke 5 | tee skill.log
+          test "$(grep -c 'skill_ui: echo ok' skill.log)" -eq 5 && grep -q "skill_ui: cycles done" skill.log
+
+      - name: Keep the screenshot
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: smoke-wayland
+          path: |
+            smoke.png
+            sway.log
           if-no-files-found: warn
