@@ -7,7 +7,22 @@ version may break the API).
 
 ## [Unreleased]
 
+### Breaking
+
+- `Event::Scroll` has a `unit: ScrollUnit` field (`Lines` for wheel notches,
+  `Pixels` for touchpads; `ScrollUnit::to_pixels`/`to_lines` convert).
+  Code building the event adds `unit: ScrollUnit::Lines`; patterns without
+  `..` add the field. lipos-winit now reports touchpad deltas as pixels
+  (physical; the app turns them logical) instead of dividing by 20.
+
 ### Added
+
+- `MessageList`: a chat history of keyed rows of any height, built only near
+  the viewport (`KeyedProvider`, or `ModelRows` over a `Model`); offsets in
+  O(log n); the view stays anchored to a row when rows arrive above or change
+  height; at the end it follows growth until the user scrolls up; wheel
+  notches glide. `MessageListHandle`: `scroll_to_key(key, ScrollAlign)`,
+  `scroll_to_bottom`, `invalidate`, `is_at_bottom`. Example `chat_history`.
 
 - `lipos::testing`: `Harness::double_click`, `drag`, `scroll` and `size`; `diff`
   bounds the pixels two frames differ in; with `image-decode`, `png` and
@@ -102,6 +117,7 @@ version may break the API).
 - A double click in a text field selects a word by UAX #29 (each ideograph is
   a word; was a run of letters and digits). A third press of a run is now a
   triple click rather than the start of a new double click.
+- A `Button` follows its label signal (the label was read only at layout).
 - `ScrollArea` offers the sideways part of a wheel or touchpad scroll to its
   content first; what the content does not take scrolls the area as before.
 - A streamed Markdown append that keeps the document's height repaints only
