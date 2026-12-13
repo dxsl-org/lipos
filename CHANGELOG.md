@@ -51,6 +51,17 @@ version may break the API).
   (`GlyphAtlas::from_static_index`).
 - `lipos-winit`: `system_fonts()` takes emoji, CJK and symbols from the fonts
   installed on the machine (fontdb on Windows, macOS and Linux).
+- `Markdown` draws every GFM block: tables (columns as wide as their content,
+  the header row on a band, column alignment), task boxes, numbered and nested
+  lists with their own markers, nested quote bars, block images and monospace
+  code blocks; code blocks and tables wider than the widget scroll sideways
+  (horizontal wheel or touchpad). Links show the hand cursor.
+- `Markdown::highlighter` (with `CodeStyle`) colours code blocks, called once
+  per distinct block; `Markdown::image_resolver` supplies image bitmaps (a box
+  with the alt text until one loads, then only that block is laid out again);
+  `Markdown::on_code_copy` adds a copy button to code blocks.
+- Examples `chat_transcript` and `markdown_stream` (a reply streamed in a few
+  bytes at a time).
 - `RichText::font_size` and a reactive `Markdown::font_scale` (a constant or a
   signal): a chat's font-size setting changes the content's text size and lays
   only those widgets out again, leaving the rest of the window as it is.
@@ -65,6 +76,11 @@ version may break the API).
 
 - `ShapedGlyph` has a new public field, `color`: code building it with a
   struct literal must set it.
+- `ScrollArea` offers the sideways part of a wheel or touchpad scroll to its
+  content first; what the content does not take scrolls the area as before.
+- A streamed Markdown append that keeps the document's height repaints only
+  from the changed block down (was the whole widget): 1920×1080 append + frame
+  p50 19 µs, p99 0.78 ms.
 - `RichText` and Markdown paragraphs share one paragraph layout: each line is
   shaped once per span (kerning across words, no shaping at paint), spans of
   different sizes share a baseline, and a word wider than the line breaks

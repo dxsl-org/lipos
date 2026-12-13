@@ -22,6 +22,7 @@ const EXAMPLES: &[Example] = &[
     ("menu_editor", || tree(MenuEditor::new()), (300, 200)),
     ("people_table", || tree(PeopleTable::new()), (380, 260)),
     ("rich_text", || tree(RichTextExample::new()), (360, 260)),
+    ("chat_transcript", || tree(chat_transcript()), (520, 1100)),
     (
         "settings_controls",
         || tree(SettingsControls::new()),
