@@ -51,9 +51,17 @@ version may break the API).
   (`GlyphAtlas::from_static_index`).
 - `lipos-winit`: `system_fonts()` takes emoji, CJK and symbols from the fonts
   installed on the machine (fontdb on Windows, macOS and Linux).
+- Colour emoji (feature `color-glyphs` of `lipos-text` and `lipos`, on in
+  `lipos-winit`): COLR v0 layers and v1 paint graphs (gradients, transforms,
+  compositing) and CBDT/sbix bitmaps, drawn in their own colours with the text
+  colour's opacity and cached per font; `ShapedGlyph::color`. An emoji with the
+  presentation selector (❤️) takes a colour face over a text font that has the
+  character; keycaps (1️⃣) resolve as emoji.
 
 ### Changed
 
+- `ShapedGlyph` has a new public field, `color`: code building it with a
+  struct literal must set it.
 - Text wraps at Unicode line break opportunities (after hyphens, between CJK
   ideographs) instead of only at spaces, in `Fonts::layout` and `RichText` /
   `Markdown`. Kerning now comes from the font's GPOS table, so text is a few
