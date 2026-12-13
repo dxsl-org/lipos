@@ -33,6 +33,7 @@ pub fn check_frames(golden: &str, examples: &[Example]) {
         .join("tests")
         .join(golden);
     let mut seen = BTreeMap::new();
+    let mut frames = BTreeMap::new();
     for (name, build, size) in examples {
         let frame = lipos::testing::render(build(), *size);
         let blank = lipos::testing::render(lipos::widgets::Space::new(1.0, 1.0), *size);
@@ -42,6 +43,7 @@ pub fn check_frames(golden: &str, examples: &[Example]) {
             "{name} is not deterministic"
         );
         seen.insert(name.to_string(), format!("{:016x}", fnv(&frame)));
+        frames.insert(*name, (frame, *size));
     }
     let text: String = seen.iter().map(|(n, h)| format!("{n} {h}\n")).collect();
     if std::env::var_os("UPDATE_FRAMES").is_some() {
@@ -49,9 +51,26 @@ pub fn check_frames(golden: &str, examples: &[Example]) {
         return;
     }
     let expected = std::fs::read_to_string(&path).unwrap_or_default();
-    assert!(
-        text == expected,
-        "frames of {golden} changed; look at them, then rerun with UPDATE_FRAMES=1:\n{text}"
+    if text == expected {
+        return;
+    }
+    // Write the frames that changed (or are new) as PNGs to look at.
+    let recorded: BTreeMap<&str, &str> =
+        expected.lines().filter_map(|l| l.split_once(' ')).collect();
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("lipos-goldens")
+        .join(golden);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut changed = String::new();
+    for (name, (frame, (w, h))) in &frames {
+        if recorded.get(name).copied() != seen.get(*name).map(String::as_str) {
+            let file = dir.join(format!("{name}.png"));
+            std::fs::write(&file, lipos::testing::png(frame, *w, *h)).unwrap();
+            changed.push_str(&format!("  {}\n", file.display()));
+        }
+    }
+    panic!(
+        "frames of {golden} changed; look at them, then rerun with UPDATE_FRAMES=1:\n{changed}{text}"
     );
 }
 

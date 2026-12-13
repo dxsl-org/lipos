@@ -83,8 +83,8 @@ set by the method of the same name.
   `image_url("..")` in `.lipos`), `svg` (the `Svg` widget: icons drawn sharp at any size, tintable),
   `qr` (the `QrCode` widget). Without them nothing is added to the build.
 
-`lipos::testing` runs a tree without a window: send clicks and keys, compare
-frames.
+`lipos::testing` runs a tree without a window: send clicks, drags, scrolls and
+keys, compare frames, and (with `image-decode`) save a frame as a PNG.
 
 ## Running it
 
