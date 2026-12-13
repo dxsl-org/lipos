@@ -51,6 +51,17 @@ version may break the API).
   (`GlyphAtlas::from_static_index`).
 - `lipos-winit`: `system_fonts()` takes emoji, CJK and symbols from the fonts
   installed on the machine (fontdb on Windows, macOS and Linux).
+- Frame work scales with what changed: a scroll moves the content
+  (`Node::translate`) instead of laying it out again, moves the pixels already
+  drawn (`Canvas::scroll_rect`, `EventCx::repaint_scrolled`; only when nothing
+  else paints there — `Node::paints_over_children`) and repaints only the
+  uncovered strip; only the moved subtree subscribes again and refreshes
+  its tab stops; content that grows (a streamed reply) is laid out at its
+  nearest relayout boundary (`Node::relayout_inside`, a `ScrollArea` that
+  keeps its size; `Measure::node_path`, `DirtyRect::subscribing_path`) instead
+  of the whole tree. Scrolling a 5 000-row list: 28.5 ms → 1.6–2.0 ms a tick.
+- Damage is kept as up to four rectangles, each painted apart and presented
+  apart (`BufferTarget::take_damage_rects`).
 - `SelectableArea`: selection across the read-only text inside it
   (`RichText`, `Markdown`, and any widget returning `Node::selectable_text`):
   drag, double click (a word), triple click (a block), Shift+arrows and
@@ -85,6 +96,9 @@ version may break the API).
 
 - `ShapedGlyph` has a new public field, `color`: code building it with a
   struct literal must set it.
+- A repaint covers whole pixels: a damaged rectangle with a fractional
+  edge no longer clears a pixel row of a widget it then skipped (stale edges
+  in the Classic design's bevels).
 - A double click in a text field selects a word by UAX #29 (each ideograph is
   a word; was a run of letters and digits). A third press of a run is now a
   triple click rather than the start of a new double click.
