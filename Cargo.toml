@@ -8,6 +8,7 @@ members = [
     "libs/lipos-macros",
     "libs/lipos-winit",
     "libs/lipos-designs",
+    "libs/lipos-webview",
     "tools/lipos-compiler",
     "tools/lipos-build",
     "tools/lipos-eject-tests",

@@ -9,6 +9,7 @@ unknown-git = "deny"
 version = 2
 unmaintained = "all"
 ignore = [
+  { id = "RUSTSEC-2024-0370", reason = "proc-macro-error (build-time, via gtk-rs 0.18 macros) is unmaintained; only lipos-webview on Linux uses it, through wry's WebKitGTK, which has no newer gtk binding" },
   { id = "RUSTSEC-2026-0192", reason = "ttf-parser (via ab_glyph) is unmaintained; no maintained drop-in yet, migration to skrifa is a separate task" },
 ]
 

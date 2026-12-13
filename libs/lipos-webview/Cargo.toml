@@ -1,0 +1,23 @@
+[package]
+name = "lipos-webview"
+version = "0.3.0"
+edition = "2021"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+description = "Webview windows (wry) beside Lipos windows on a lipos-winit Host"
+repository = "https://github.com/dxsl-org/lipos"
+readme = "README.md"
+keywords = ["ui", "gui", "webview", "desktop", "lipos"]
+categories = ["gui"]
+
+[dependencies]
+lipos-winit = { path = "../lipos-winit", version = "0.3.0" }
+winit = "0.30"
+wry = { version = "0.57", default-features = false, features = ["os-webview", "x11"] }
+http = "1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
+
+[dev-dependencies]
+lipos = { path = "../lipos", version = "0.3.0", features = ["std"] }
