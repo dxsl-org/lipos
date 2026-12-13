@@ -40,9 +40,18 @@ version may break the API).
   (`begin_window_drag`, `begin_window_resize(ResizeEdge)`, `set_window_state`,
   `window_state`), `App::window_state()` signal, `WindowState`, `ResizeEdge`,
   `CursorIcon::{ResizeNwse, ResizeNesw}`, and `Platform::as_any`.
+- `lipos-text`: OpenType shaping through HarfRust (GSUB substitutions and
+  ligatures, GPOS kerning and mark positioning) with font fallback per
+  grapheme cluster; `Fonts::shape_cached` shares runs with a bounded cache, so
+  text drawn every frame is shaped once; `layout::break_opportunities` (UAX #14).
 
 ### Changed
 
+- Text wraps at Unicode line break opportunities (after hyphens, between CJK
+  ideographs) instead of only at spaces, in `Fonts::layout` and `RichText` /
+  `Markdown`. Kerning now comes from the font's GPOS table, so text is a few
+  pixels narrower than before; letter spacing is added after each grapheme
+  cluster. `Fonts::advance` and `Fonts::kerning` are measured by shaping.
 - `Markdown` renders the new parser's blocks: lines of a paragraph join, ordered items show
   their number, task items `[ ]`/`[x]`, table rows show as text with `|` between cells and HTML
   blocks as code. A changed `Markdown::new` source re-parses only from its first changed block.
