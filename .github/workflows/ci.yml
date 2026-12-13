@@ -70,7 +70,7 @@ jobs:
           toolchain: stable
 
       - name: Build the smoke examples
-        run: cargo build --locked -p lipos-winit --example smoke --example two_windows
+        run: cargo build --locked -p lipos-winit --example smoke --example two_windows --example composer
 
       - name: Run it under Xvfb (Linux)
         if: runner.os == 'Linux'
@@ -111,20 +111,24 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "smoke exited $($p.ExitCode)" }
           if (-not (Select-String -Path smoke.log -Pattern "smoke: closing")) { throw "no close line" }
 
-      - name: Two windows, one self-drawn (Linux)
+      - name: Two windows and the composer (Linux)
         if: runner.os == 'Linux'
         run: |
           Xvfb :98 -screen 0 1280x800x24 & sleep 1
           DISPLAY=:98 timeout 60 ./target/debug/examples/two_windows --smoke | tee two.log
           grep -q "two_windows: window created: true" two.log
+          DISPLAY=:98 timeout 60 ./target/debug/examples/composer --smoke | tee composer.log
+          grep -q "unknown schemes refused: true" composer.log && grep -q "clipboard image: Some((2, 1))" composer.log && grep -q "composer: closing" composer.log
 
-      - name: Two windows, one self-drawn (macOS)
+      - name: Two windows and the composer (macOS)
         if: runner.os == 'macOS'
         run: |
           ./target/debug/examples/two_windows --smoke | tee two.log
           grep -q "two_windows: window created: true" two.log
+          ./target/debug/examples/composer --smoke | tee composer.log
+          grep -q "unknown schemes refused: true" composer.log && grep -q "clipboard image: Some((2, 1))" composer.log && grep -q "composer: closing" composer.log
 
-      - name: Two windows, one self-drawn (Windows)
+      - name: Two windows and the composer (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -132,6 +136,12 @@ jobs:
           $out
           if ($LASTEXITCODE -ne 0) { throw "two_windows exited $LASTEXITCODE" }
           if (-not ($out -match "window created: true")) { throw "no second window" }
+          $out = & .\target\debug\examples\composer.exe --smoke
+          $out
+          if ($LASTEXITCODE -ne 0) { throw "composer exited $LASTEXITCODE" }
+          if (-not ($out -match "unknown schemes refused: true")) { throw "URL allow-list" }
+          if (-not ($out -match "clipboard image: Some\(\(2, 1\)\)")) { throw "clipboard image" }
+          if (-not ($out -match "composer: closing")) { throw "composer did not close" }
 
       - name: Keep the screenshot
         if: always()
