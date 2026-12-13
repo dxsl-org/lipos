@@ -17,6 +17,16 @@ version may break the API).
 
 ### Added
 
+- Self-drawn window frames: `lipos_winit::Window::decorations(false)`,
+  `shadow`, and (macOS) `transparent_titlebar`; core widgets `DragRegion`
+  (drag, double click maximizes), `ResizeBorder` (edges and corners resize,
+  off while maximized) and `TitleBarButtons` (minimize, maximize/restore,
+  close; follows `App::window_state`). They report where they are through
+  `Platform::set_chrome_regions` (`ChromeRegions`); on Windows (feature
+  `win-chrome`, on by default) a window subclass then lets the system treat
+  them as its frame: dragging with snapping, the snap layouts flyout over the
+  maximize button, edge resizing. The `two_windows` example's first window
+  draws its own frame.
 - `MessageList`: a chat history of keyed rows of any height, built only near
   the viewport (`KeyedProvider`, or `ModelRows` over a `Model`); offsets in
   O(log n); the view stays anchored to a row when rows arrive above or change

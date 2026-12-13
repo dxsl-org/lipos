@@ -69,8 +69,8 @@ jobs:
         with:
           toolchain: stable
 
-      - name: Build the smoke example
-        run: cargo build --locked -p lipos-winit --example smoke
+      - name: Build the smoke examples
+        run: cargo build --locked -p lipos-winit --example smoke --example two_windows
 
       - name: Run it under Xvfb (Linux)
         if: runner.os == 'Linux'
@@ -110,6 +110,28 @@ jobs:
           Get-Content smoke.log, smoke.err
           if ($p.ExitCode -ne 0) { throw "smoke exited $($p.ExitCode)" }
           if (-not (Select-String -Path smoke.log -Pattern "smoke: closing")) { throw "no close line" }
+
+      - name: Two windows, one self-drawn (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          Xvfb :98 -screen 0 1280x800x24 & sleep 1
+          DISPLAY=:98 timeout 60 ./target/debug/examples/two_windows --smoke | tee two.log
+          grep -q "two_windows: window created: true" two.log
+
+      - name: Two windows, one self-drawn (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          ./target/debug/examples/two_windows --smoke | tee two.log
+          grep -q "two_windows: window created: true" two.log
+
+      - name: Two windows, one self-drawn (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $out = & .\target\debug\examples\two_windows.exe --smoke
+          $out
+          if ($LASTEXITCODE -ne 0) { throw "two_windows exited $LASTEXITCODE" }
+          if (-not ($out -match "window created: true")) { throw "no second window" }
 
       - name: Keep the screenshot
         if: always()
