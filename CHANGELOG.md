@@ -14,9 +14,20 @@ version may break the API).
   Code building the event adds `unit: ScrollUnit::Lines`; patterns without
   `..` add the field. lipos-winit now reports touchpad deltas as pixels
   (physical; the app turns them logical) instead of dividing by 20.
+- `Paint` is `#[non_exhaustive]` (it gained `Radial`; match it with a
+  wildcard arm), and `Canvas` has a new required method, `paint_layer`.
 
 ### Added
 
+- Transforms and radial gradients: `Paint::Radial(RadialGradient)` and
+  `Paint::radial`; public `math::Affine` (translate, scale, rotate, about,
+  then, invert, map_rect); `Canvas::paint_layer(bounds, LayerStyle, …)`
+  (a move or even scale draws straight through; a rotation or skew through
+  an offscreen layer with anti-aliased edges); a `Transform` widget whose
+  child is drawn, hit, focused and repainted where the transform puts it
+  (`Node::transform`, `Node::child_region`); `ScaledCanvas` is public with
+  `ScaledCanvas::with_offset`; `Lerp` for `Point`, `Size`, `Rect` and
+  `Affine`; `StackNavigator` draws its slide transition.
 - Images: features `image-webp` (WebP lossy, lossless, alpha) and
   `image-gif` (a GIF's first frame) for `Bitmap::decode`, both needing
   `std`; `Texture`, a bitmap updated in place (stable id, a version per
