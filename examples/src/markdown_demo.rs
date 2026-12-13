@@ -6,7 +6,7 @@
 use std::ops::Range;
 
 use lipos::prelude::widget::*;
-use lipos::widgets::{CodeStyle, Markdown, MarkdownSource, ScrollArea, Timer};
+use lipos::widgets::{CodeStyle, Markdown, MarkdownSource, ScrollArea, SelectableArea, Timer};
 
 /// The reply the demos render.
 pub const TRANSCRIPT: &str = r#"## Parsing a config file
@@ -123,9 +123,10 @@ fn markdown(md: Markdown) -> Markdown {
         .on_link(|url| println!("link: {url}"))
 }
 
-/// The whole reply in a scroll area.
+/// The whole reply in a scroll area; drag, double or triple click selects,
+/// Ctrl+C copies.
 pub fn chat_transcript() -> impl IntoNode {
-    ScrollArea::new(markdown(Markdown::new(TRANSCRIPT)))
+    ScrollArea::new(SelectableArea::new(markdown(Markdown::new(TRANSCRIPT))))
 }
 
 /// The reply arriving a few bytes every 16 ms, then starting over.

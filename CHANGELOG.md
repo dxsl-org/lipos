@@ -51,6 +51,15 @@ version may break the API).
   (`GlyphAtlas::from_static_index`).
 - `lipos-winit`: `system_fonts()` takes emoji, CJK and symbols from the fonts
   installed on the machine (fontdb on Windows, macOS and Linux).
+- `SelectableArea`: selection across the read-only text inside it
+  (`RichText`, `Markdown`, and any widget returning `Node::selectable_text`):
+  drag, double click (a word), triple click (a block), Shift+arrows and
+  Shift+Home/End, Ctrl+A, Esc, and Ctrl+C copying the text joined by `\n`, or
+  what `on_copy` makes of a `CopiedText` (plain text and Markdown source).
+  The `SelectableText` trait describes such text.
+- `Event::TripleClick`, after a double click's third press; `Harness::triple_click`.
+- `Node::draws_focus_ring` (default `true`): a node focused only to take
+  shortcuts can ask for no ring.
 - `Markdown` draws every GFM block: tables (columns as wide as their content,
   the header row on a band, column alignment), task boxes, numbered and nested
   lists with their own markers, nested quote bars, block images and monospace
@@ -76,6 +85,9 @@ version may break the API).
 
 - `ShapedGlyph` has a new public field, `color`: code building it with a
   struct literal must set it.
+- A double click in a text field selects a word by UAX #29 (each ideograph is
+  a word; was a run of letters and digits). A third press of a run is now a
+  triple click rather than the start of a new double click.
 - `ScrollArea` offers the sideways part of a wheel or touchpad scroll to its
   content first; what the content does not take scrolls the area as before.
 - A streamed Markdown append that keeps the document's height repaints only
