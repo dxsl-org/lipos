@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-CORE=(-p lipos -p lipos-raster -p lipos-text -p lipos-fonts)
+CORE=(-p lipos -p lipos-raster -p lipos-text -p lipos-fonts -p lipos-designs)
 BARE=riscv64gc-unknown-none-elf
 STABLE="${LIPOS_STABLE:-stable}"
 MSRV="${LIPOS_MSRV:-$(sed -n 's/^rust-version = "\(.*\)"/\1/p' libs/lipos/Cargo.toml)}"

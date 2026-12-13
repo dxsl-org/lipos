@@ -15,6 +15,7 @@ or in `.lipos` markup compiled to that Rust at build time (or inline with `lipos
 | [`lipos-compiler`](tools/lipos-compiler) | The `.lipos` compiler: source to Rust builder code | MIT OR Apache-2.0 |
 | [`lipos-build`](tools/lipos-build) | `build.rs` helper that compiles `*.lipos` files | MIT OR Apache-2.0 |
 | [`lipos-winit`](libs/lipos-winit) | Desktop adapter: winit window plus softbuffer presentation | MIT OR Apache-2.0 |
+| [`lipos-designs`](libs/lipos-designs) | Design systems: Fluent, Material 3, Cupertino, Lipos, Classic | MIT OR Apache-2.0 |
 
 `tools/lipos-eject-tests` is a workspace-only test crate (never published).
 
@@ -42,6 +43,7 @@ fn main() -> Result<(), lipos_winit::Error> {
 ```sh
 cargo run -p lipos-winit --example quick_start   # the app above
 cargo run -p lipos-winit --example counter       # the same kind of UI in .lipos
+cargo run -p lipos-designs --example designs     # every design, light and dark
 ```
 
 The `.lipos` language: [one-page syntax](docs/lipos-syntax.md), [full reference](docs/lipos-language.md),

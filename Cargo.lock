@@ -755,6 +755,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lipos-designs"
+version = "0.3.0"
+dependencies = [
+ "lipos",
+ "lipos-winit",
+]
+
+[[package]]
 name = "lipos-eject-tests"
 version = "0.0.0"
 dependencies = [
