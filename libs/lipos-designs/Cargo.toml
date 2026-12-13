@@ -15,7 +15,6 @@ lipos = { path = "../lipos", version = "0.3.0", default-features = false }
 
 [dev-dependencies]
 lipos = { path = "../lipos", features = ["std"] }
-lipos-winit = { path = "../lipos-winit" }
 
 [features]
 default = ["fluent", "material", "cupertino", "lipos", "classic", "native"]

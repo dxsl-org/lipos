@@ -759,7 +759,6 @@ name = "lipos-designs"
 version = "0.3.0"
 dependencies = [
  "lipos",
- "lipos-winit",
 ]
 
 [[package]]
@@ -814,6 +813,7 @@ dependencies = [
  "fontdb",
  "futures-core",
  "lipos",
+ "lipos-designs",
  "lipos-fonts",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",

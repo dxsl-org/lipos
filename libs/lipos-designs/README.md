@@ -32,6 +32,6 @@ colour and contrast in the design's colours; `App::set_theme` still wins.
 Nothing from Microsoft, Google or Apple is bundled: the looks are drawn, the
 text uses the app's fonts.
 
-`cargo run -p lipos-designs --example designs` shows them all on the desktop.
+`cargo run -p lipos-winit --example designs` shows them all on the desktop.
 
 License: MIT OR Apache-2.0.

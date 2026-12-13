@@ -43,7 +43,7 @@ fn main() -> Result<(), lipos_winit::Error> {
 ```sh
 cargo run -p lipos-winit --example quick_start   # the app above
 cargo run -p lipos-winit --example counter       # the same kind of UI in .lipos
-cargo run -p lipos-designs --example designs     # every design, light and dark
+cargo run -p lipos-winit --example designs       # every design, light and dark
 ```
 
 The `.lipos` language: [one-page syntax](docs/lipos-syntax.md), [full reference](docs/lipos-language.md),
