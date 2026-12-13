@@ -51,6 +51,9 @@ version may break the API).
   (`GlyphAtlas::from_static_index`).
 - `lipos-winit`: `system_fonts()` takes emoji, CJK and symbols from the fonts
   installed on the machine (fontdb on Windows, macOS and Linux).
+- `RichText::font_size` and a reactive `Markdown::font_scale` (a constant or a
+  signal): a chat's font-size setting changes the content's text size and lays
+  only those widgets out again, leaving the rest of the window as it is.
 - Colour emoji (feature `color-glyphs` of `lipos-text` and `lipos`, on in
   `lipos-winit`): COLR v0 layers and v1 paint graphs (gradients, transforms,
   compositing) and CBDT/sbix bitmaps, drawn in their own colours with the text
@@ -62,6 +65,10 @@ version may break the API).
 
 - `ShapedGlyph` has a new public field, `color`: code building it with a
   struct literal must set it.
+- `RichText` and Markdown paragraphs share one paragraph layout: each line is
+  shaped once per span (kerning across words, no shaping at paint), spans of
+  different sizes share a baseline, and a word wider than the line breaks
+  between characters instead of overflowing.
 - Text wraps at Unicode line break opportunities (after hyphens, between CJK
   ideographs) instead of only at spaces, in `Fonts::layout` and `RichText` /
   `Markdown`. Kerning now comes from the font's GPOS table, so text is a few
