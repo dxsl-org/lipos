@@ -44,6 +44,13 @@ version may break the API).
   ligatures, GPOS kerning and mark positioning) with font fallback per
   grapheme cluster; `Fonts::shape_cached` shares runs with a bounded cache, so
   text drawn every frame is shaped once; `layout::break_opportunities` (UAX #14).
+- `lipos-text`: `FallbackSource` finds fonts on demand for characters no
+  registered font draws (asked at most once per character; a face it gives is
+  reused for later characters); `Fonts::set_fallback_source`, `FontData`,
+  `font_covers`; faces of font collections (`.ttc`) by index
+  (`GlyphAtlas::from_static_index`).
+- `lipos-winit`: `system_fonts()` takes emoji, CJK and symbols from the fonts
+  installed on the machine (fontdb on Windows, macOS and Linux).
 
 ### Changed
 
