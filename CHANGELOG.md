@@ -17,6 +17,15 @@ version may break the API).
 
 ### Added
 
+- OS services for a composer: `Platform::open_url` (lipos-winit opens only
+  `http`, `https` and `mailto` URLs, off the UI thread), `clipboard_image` and
+  `set_clipboard_image` (images up to 8192 px a side); file drag and drop as
+  `Event::FileHover`/`FileDrop`/`FileHoverCancel` (one event per drag step,
+  with the pointer position when the system reports one) and a `DropArea`
+  widget;
+  `lipos_winit::dialog::FileDialog` (open, open several, folder, save) that
+  never blocks the event loop and answers through an `App::channel` sender
+  (feature `dialogs`, on by default); `App::platform`. Example `composer`.
 - Self-drawn window frames: `lipos_winit::Window::decorations(false)`,
   `shadow`, and (macOS) `transparent_titlebar`; core widgets `DragRegion`
   (drag, double click maximizes), `ResizeBorder` (edges and corners resize,
