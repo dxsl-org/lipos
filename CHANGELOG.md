@@ -5,6 +5,17 @@ version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1
 and versions follow [Semantic Versioning](https://semver.org/) (0.x: a minor
 version may break the API).
 
+## [Unreleased]
+
+### Added
+
+- `lipos::testing`: `Harness::double_click`, `drag`, `scroll` and `size`; `diff`
+  bounds the pixels two frames differ in; with `image-decode`, `png` and
+  `Harness::frame_png` (plus `save_png` with `std`) write a frame as a PNG.
+- Examples: a changed golden frame is written as a PNG under
+  `target/tmp/lipos-goldens/`; the `headless` example renders a tree to a PNG at
+  a size and scale.
+
 ## [0.3.0] - unreleased
 
 First release on crates.io. Lipos grew inside [Cellos](https://github.com/dxsl-org/cellos)
