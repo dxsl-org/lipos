@@ -28,8 +28,8 @@
 //! host.run().unwrap();
 //! ```
 //!
-//! On Linux the webview needs X11 (Wayland: phase 20) and GTK, which the
-//! host's loop advances while a webview is open.
+//! On Linux the webview sits in a GTK window of its own (X11 or Wayland, as
+//! GTK runs), and the host's loop advances GTK while a webview is open.
 
 mod bridge;
 mod nav;

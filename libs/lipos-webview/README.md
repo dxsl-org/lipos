@@ -12,8 +12,8 @@ permissions, and it talks to the app only through messages
 (`window.ipc.postMessage(text)`, from its own origin only, and
 `WebviewHandle::post`, delivered once the page has loaded).
 
-Linux needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-dev` to build) and an X11
-window; Windows needs the WebView2 runtime. When the webview cannot be
+Linux needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-dev` to build); the webview
+gets a GTK window (X11 or Wayland). Windows needs the WebView2 runtime. When the webview cannot be
 made, the window closes and `WebviewHandle::error` says why.
 
 See `examples/skill_ui.rs`.

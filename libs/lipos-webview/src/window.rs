@@ -5,13 +5,10 @@
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::time::Instant;
 
 use lipos_winit::{HostWindow, WindowOpener};
-use winit::dpi::LogicalSize;
-use winit::event::WindowEvent;
 use winit::event_loop::ActiveEventLoop;
-use winit::window::{Window, WindowId};
+use winit::window::WindowId;
 use wry::{NewWindowResponse, PageLoadEvent, PermissionResponse, WebView, WebViewBuilder};
 
 use crate::bridge;
@@ -101,7 +98,8 @@ impl WebviewBuilder {
     pub fn open(self, opener: &WindowOpener) -> WebviewHandle {
         let shared = Rc::new(Shared::default());
         let state = Rc::clone(&shared);
-        opener.open_window(move |event_loop| Ok(create(event_loop, self, state)));
+        let closer = opener.clone();
+        opener.open_window(move |event_loop| Ok(create(event_loop, self, state, closer)));
         WebviewHandle(Rc::new(Owner {
             shared,
             opener: opener.clone(),
@@ -205,39 +203,9 @@ impl WebviewHandle {
         self.0.shared.closed.get()
     }
 
-    /// Why the webview could not be made (no WebView2 runtime, Wayland, …).
+    /// Why the webview could not be made (no WebView2 runtime, no display, …).
     pub fn error(&self) -> Option<String> {
         self.0.shared.error.borrow().clone()
-    }
-}
-
-/// The window as the host drives it. Fields drop in order: the webview
-/// before the window it lives in.
-struct Live {
-    shared: Rc<Shared>,
-    window: Rc<Window>,
-}
-
-impl Drop for Live {
-    fn drop(&mut self) {
-        self.shared.closed.set(true);
-        // The webview goes before the window, and GTK (Linux) finishes
-        // tearing its widgets down while the window they sit in still exists.
-        self.shared.webview.borrow_mut().take();
-        self.shared.queued.borrow_mut().clear();
-        platform::settle();
-    }
-}
-
-impl HostWindow for Live {
-    /// The webview fills the window and follows its size by itself.
-    fn event(&mut self, event: &WindowEvent) -> bool {
-        matches!(event, WindowEvent::CloseRequested) || self.shared.closed.get()
-    }
-
-    fn about_to_wait(&mut self) -> Option<Instant> {
-        let _ = &self.window;
-        platform::pump()
     }
 }
 
@@ -248,34 +216,23 @@ fn create(
     event_loop: &ActiveEventLoop,
     spec: WebviewBuilder,
     shared: Rc<Shared>,
+    opener: WindowOpener,
 ) -> Option<(WindowId, Box<dyn HostWindow>)> {
     if shared.closed.get() {
         return None;
     }
-    let fail = |error: String| {
-        *shared.error.borrow_mut() = Some(error);
-        shared.closed.set(true);
-        None
-    };
-    let attributes = Window::default_attributes()
-        .with_title(spec.title.clone())
-        .with_inner_size(LogicalSize::new(spec.size.0, spec.size.1));
-    let window = match event_loop.create_window(attributes) {
-        Ok(window) => Rc::new(window),
-        Err(e) => return fail(e.to_string()),
-    };
-    let id = window.id();
-    match build(&window, spec, &shared) {
-        Ok(webview) => *shared.webview.borrow_mut() = Some(Rc::new(webview)),
-        Err(e) => return fail(e),
+    match native::open(event_loop, spec, &shared, opener) {
+        Ok(opened) => Some(opened),
+        Err(error) => {
+            *shared.error.borrow_mut() = Some(error);
+            shared.closed.set(true);
+            None
+        }
     }
-    shared.id.set(Some(id));
-    Some((id, Box::new(Live { shared, window })))
 }
 
-/// The webview inside `window`, locked down as the module docs say.
-fn build(window: &Window, spec: WebviewBuilder, shared: &Rc<Shared>) -> Result<WebView, String> {
-    platform::init(window)?;
+/// The webview's builder, locked down as the module docs say.
+fn configure(spec: WebviewBuilder, shared: &Rc<Shared>) -> Result<WebViewBuilder<'static>, String> {
     let WebviewBuilder {
         content,
         csp,
@@ -287,11 +244,11 @@ fn build(window: &Window, spec: WebviewBuilder, shared: &Rc<Shared>) -> Result<W
     http::HeaderValue::from_str(&csp)
         .map_err(|_| String::from("the CSP is not a valid header value"))?;
     let loads = Rc::downgrade(shared);
-    let builder = WebViewBuilder::new()
+    Ok(WebViewBuilder::new()
         .with_custom_protocol(String::from("lipos"), move |_id, request| {
             protocol::respond(&content, request.uri().path(), &csp)
         })
-        .with_url(platform::START_URL)
+        .with_url(START_URL)
         .with_navigation_handler(move |url| nav::allowed(&url, &allowed))
         .with_new_window_req_handler(|_url, _features| NewWindowResponse::Deny)
         .with_download_started_handler(|_url, _path| false)
@@ -312,73 +269,31 @@ fn build(window: &Window, spec: WebviewBuilder, shared: &Rc<Shared>) -> Result<W
             if let (Some(f), true) = (&on_message, text.len() <= bridge::MAX_MESSAGE) {
                 f(text);
             }
-        });
-    // A system webview that panics while starting (an odd display setup)
-    // fails this window, not the app.
-    let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| builder.build(window)));
-    let webview = built
+        }))
+}
+
+/// Build with `build`, turning a panic of the system webview while it
+/// starts (an odd display setup) into an error for this window only.
+fn guarded(build: impl FnOnce() -> wry::Result<WebView>) -> Result<WebView, String> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(build))
         .map_err(|_| String::from("the system webview could not start"))?
-        .map_err(|e| e.to_string())?;
-    Ok(webview)
+        .map_err(|e| e.to_string())
 }
 
-/// What differs per system: the start URL, and GTK on Linux.
-mod platform {
-    use std::time::Instant;
+/// The content's start page as each system's webview names it.
+#[cfg(windows)]
+const START_URL: &str = "http://lipos.localhost/";
+#[cfg(not(windows))]
+const START_URL: &str = "lipos://localhost/";
 
-    /// The content's start page as each system's webview names it.
-    #[cfg(windows)]
-    pub(super) const START_URL: &str = "http://lipos.localhost/";
-    #[cfg(not(windows))]
-    pub(super) const START_URL: &str = "lipos://localhost/";
-
-    /// GTK, which WebKitGTK runs on, started on this (the loop's) thread,
-    /// on X11 like the window (the webview is an X11 child window; Wayland
-    /// windows are not supported yet).
-    #[cfg(target_os = "linux")]
-    pub(super) fn init(window: &winit::window::Window) -> Result<(), String> {
-        use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
-        let handle = window.window_handle().map_err(|e| e.to_string())?;
-        if !matches!(handle.as_raw(), RawWindowHandle::Xlib(_)) {
-            return Err(String::from(
-                "webview windows need X11 (Wayland is not supported yet)",
-            ));
-        }
-        if gtk::is_initialized_main_thread() {
-            return Ok(());
-        }
-        gtk::gdk::set_allowed_backends("x11");
-        gtk::init().map_err(|e| format!("GTK: {e}"))
-    }
-
-    #[cfg(not(target_os = "linux"))]
-    pub(super) fn init(_window: &winit::window::Window) -> Result<(), String> {
-        Ok(())
-    }
-
-    /// Advance GTK's loop (Linux) and wake again soon while a webview is
-    /// open; elsewhere the system webview runs on the window's own events.
-    #[cfg(target_os = "linux")]
-    pub(super) fn pump() -> Option<Instant> {
-        while gtk::events_pending() {
-            gtk::main_iteration_do(false);
-        }
-        Some(Instant::now() + std::time::Duration::from_millis(16))
-    }
-
-    #[cfg(not(target_os = "linux"))]
-    pub(super) fn pump() -> Option<Instant> {
-        None
-    }
-
-    /// Run what GTK has pending now (Linux).
-    pub(super) fn settle() {
-        #[cfg(target_os = "linux")]
-        while gtk::events_pending() {
-            gtk::main_iteration_do(false);
-        }
-    }
-}
+/// The window itself: winit's on Windows and macOS; on Linux a GTK window,
+/// which WebKitGTK needs and which works on X11 and Wayland alike.
+#[cfg(not(target_os = "linux"))]
+#[path = "native_winit.rs"]
+mod native;
+#[cfg(target_os = "linux")]
+#[path = "native_gtk.rs"]
+mod native;
 
 #[cfg(test)]
 mod tests {
