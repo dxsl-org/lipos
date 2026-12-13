@@ -348,7 +348,6 @@ impl Embedded {
         let rendered = self
             .app
             .tick_with_dt(&events, u32::try_from(dt).unwrap_or(u32::MAX));
-        self.window.pre_present_notify();
         // A redraw nobody asked for: the window system lost the contents.
         let shown = if !rendered && !asked {
             self.presenter.present_all()?

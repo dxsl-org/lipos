@@ -24,6 +24,9 @@ version may break the API).
 
 ### Added
 
+- lipos-winit: on Wayland a frame that drew nothing no longer stops every
+  later redraw (a frame callback was asked for without a commit, so timers,
+  closing and values from other threads stalled until the next input).
 - lipos-winit: typed text is kept while an input method is enabled but not
   composing (X11 and Wayland enable it with input focus, macOS after the first
   composition, and plain keys were dropped); `LIPOS_LOG_INPUT=1` (debug
