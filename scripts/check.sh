@@ -21,6 +21,9 @@ for features in "" image-decode svg qr color-glyphs; do
     step cargo "+$STABLE" clippy --locked -p lipos --no-default-features --features "$features" --target "$BARE" -- -D warnings
 done
 step cargo "+$STABLE" test --locked --workspace --target "$HOST"
+# WebP and GIF decoding (their decoders need std, so host only).
+step cargo "+$STABLE" clippy --locked -p lipos --all-targets --features image-webp,image-gif --target "$HOST" -- -D warnings
+step cargo "+$STABLE" test --locked -p lipos --features image-webp,image-gif --target "$HOST" --lib image_decode
 RUSTDOCFLAGS="-D warnings" step cargo "+$STABLE" doc --locked --workspace --no-deps --target "$HOST"
 # Packages every publishable crate and builds each from the tarballs alone, as
 # crates.io would (lipos-eject-tests is publish = false and skipped). Cargo

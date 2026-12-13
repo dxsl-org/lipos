@@ -17,6 +17,16 @@ version may break the API).
 
 ### Added
 
+- Images: features `image-webp` (WebP lossy, lossless, alpha) and
+  `image-gif` (a GIF's first frame) for `Bitmap::decode`, both needing
+  `std`; `Texture`, a bitmap updated in place (stable id, a version per
+  update, only the image's rectangle repaints) with `update`,
+  `update_from` and `Bitmap::decode_into` (a same-size JPEG decodes
+  straight into it); `Bitmap::version`; `Image::texture` and
+  `Image::fit(Fit::{Fill, Contain, Cover, None})`; bitmaps drawn at half
+  their size or less are drawn from cached halvings (`MipCache`, kept by
+  `TargetRenderer`; `FramebufferCanvas::with_mips`), so they no longer
+  shimmer. Example `screencast`.
 - Channels with backpressure: a channel wakes the event loop at most once
   a tick however often it is sent to, and a tick takes at most
   `channel::DRAIN_CAP` (256) values from it, the rest next tick.
