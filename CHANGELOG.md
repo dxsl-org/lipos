@@ -15,6 +15,29 @@ version may break the API).
 - Examples: a changed golden frame is written as a PNG under
   `target/tmp/lipos-goldens/`; the `headless` example renders a tree to a PNG at
   a size and scale.
+- `lipos::markdown`: a GitHub-flavoured Markdown parser (`parse`) into `Block`s with a `source`
+  byte range each: paragraphs with continuation lines, ATX and setext headings with inline markup,
+  nested block quotes, bullet and ordered lists (tight or loose), task items, fenced and indented
+  code, tables with column alignment (`ColumnAlign`), thematic breaks and HTML blocks (as text);
+  inlines by the CommonMark emphasis rules plus strikethrough, code spans, links, images,
+  `<…>` and bare `www.`/`http(s)://` autolinks, hard breaks, escapes and entities. Reference links
+  and footnotes are not supported. Untrusted input stays bounded: nesting is capped at
+  `MAX_NESTING`, tables at `MAX_TABLE_COLUMNS` columns.
+- `IncrementalDoc`: a source with its blocks; after an append it re-parses only the open last
+  block, after an edit only the blocks the edit can reach, always equal to a whole parse.
+- `MarkdownSource`, a shared appendable document (`append`, `set`, `version`, `subscribe`,
+  `blocks`, `first_changed_block`), and `Markdown::from_source`: streamed tokens re-parse and
+  lay out only the open block, without copying the text.
+- `TextSpan::strike` and `TextSpan::image` (alt text with the image source; the widget draws the
+  alt text) with their constructors; struck-through spans draw a line.
+
+### Changed
+
+- `Markdown` renders the new parser's blocks: lines of a paragraph join, ordered items show
+  their number, task items `[ ]`/`[x]`, table rows show as text with `|` between cells and HTML
+  blocks as code. A changed `Markdown::new` source re-parses only from its first changed block.
+- `TextSpan` has two more public fields: code building it with a struct literal must set them
+  (or use `..TextSpan::plain(text)`).
 
 ## [0.3.0] - unreleased
 
