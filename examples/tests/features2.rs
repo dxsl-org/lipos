@@ -32,7 +32,52 @@ const EXAMPLES: &[Example] = &[
     ("text_fields", || tree(TextFields::new()), (300, 260)),
     ("timer", || tree(TimerExample::new()), (240, 120)),
     ("image_downscale_8x", downscale_8x, (130, 80)),
+    ("radial_gradient_card", radial_card, (220, 120)),
+    ("rotated_card_15deg", rotated_card, (240, 170)),
+    ("scaled_layer_opacity_half", scaled_half, (260, 200)),
 ];
+
+/// A card filled with a radial gradient, its light off-center.
+fn radial_card() -> Box<dyn lipos::Node> {
+    let mut paint = Paint::radial([
+        Color::rgb(255, 236, 170),
+        Color::rgb(236, 110, 60),
+        Color::rgb(90, 30, 80),
+    ]);
+    if let Paint::Radial(g) = &mut paint {
+        g.center = lipos::layout::Point::new(0.3, 0.3);
+    }
+    tree(
+        lipos::column![Decoration::new(Text::new("Radial"))
+            .padding(30.0)
+            .background(paint)
+            .border_radius(12.0)]
+        .padding(16.0),
+    )
+}
+
+/// A card with two lines of text.
+fn sample_card() -> lipos::widgets::Card {
+    lipos::widgets::Card::new(
+        lipos::column![Text::new("Turned card"), Text::new("Second line")].gap(8.0),
+    )
+    .padding(12.0)
+}
+
+fn rotated_card() -> Box<dyn lipos::Node> {
+    let card =
+        lipos::widgets::Transform::new(sample_card()).transform(lipos::math::Affine::rotate(15.0));
+    tree(lipos::column![card].padding(40.0))
+}
+
+/// The card enlarged 1.5× (drawn straight through, no buffer) at half
+/// opacity.
+fn scaled_half() -> Box<dyn lipos::Node> {
+    let faded = Decoration::new(sample_card()).opacity(0.5);
+    let card =
+        lipos::widgets::Transform::new(faded).transform(lipos::math::Affine::scale(1.5, 1.5));
+    tree(lipos::column![card].padding(50.0))
+}
 
 /// A 256 px bitmap of one-pixel stripes and rings, drawn at 32 px (through
 /// the halvings: even tones, no moiré) next to a 4× shrink of it.

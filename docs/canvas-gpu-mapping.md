@@ -19,7 +19,7 @@ design review, not an implementation.
 | Call | GPU mapping |
 |---|---|
 | `fill_rect(rect, color)` | One instanced quad, solid color. |
-| `fill_round_rect(rect, radii, paint)` | One instanced quad; the fragment shader evaluates a rounded-box signed distance per corner (four radii as instance data) and discards outside it. `Paint::Solid` is an instance color; `Paint::Linear` passes the angle and up to N stops (instance data or a small stop texture) and the shader computes `t` exactly as the CPU does (line through the center, length `|w·sin a| + |h·cos a|`). |
+| `fill_round_rect(rect, radii, paint)` | One instanced quad; the fragment shader evaluates a rounded-box signed distance per corner (four radii as instance data) and discards outside it. `Paint::Solid` is an instance color; `Paint::Linear` passes the angle and up to N stops (instance data or a small stop texture) and the shader computes `t` exactly as the CPU does (line through the center, length `|w·sin a| + |h·cos a|`). `Paint::Radial` passes the center (fractions of the box), the radius (a fraction of the distance to the farthest corner) and the stops; `t` is the distance to the center over that radius. |
 | `stroke_round_rect(rect, radii, width, paint)` | The same quad and distance; the shader keeps `-width < d ≤ 0` (a band along the inside), so a stroke never grows the box. |
 | `draw_line(a, b, color)` | A quad one pixel wide along the segment (or a line primitive). |
 | `stroke_line(a, b, width, color)` | A quad `width + 1` wide around the segment; the shader covers `clamp(width/2 + 0.5 − d)` of the distance to the segment (round ends). |
@@ -29,6 +29,7 @@ design review, not an implementation.
 | `push_clip(rect, radii)` / `pop_clip()` | Square clips: a scissor rectangle (intersected with the parent's). Rounded clips: the stencil buffer (draw the rounded box into the stencil with the clip depth as reference, test equal while drawing, decrement on pop), or, with no stencil, the clip box and radii passed to every shader that discards outside it. |
 | `clip_rect()` | The backend's own clip stack, kept on the CPU side. |
 | `push_opacity(alpha)` / `pop_opacity()` | An offscreen render target the size of the current clip (from a pool); drawing goes there until the pop, which composites it with `alpha` as one textured quad. Same result as the CPU's snapshot-and-blend for src-over painting. `alpha ≥ 1` pushes nothing. |
+| `paint_layer(bounds, style, paint)` | A move or an even scale is a change of the vertex transform, nothing more (with `push_opacity` when `style.opacity < 1`). A rotation or skew renders `paint` into an offscreen target covering `bounds` at the transform's largest scale (from a pool), then draws it as one quad through `style.transform` with bilinear sampling and `opacity`. The CPU draws the layer twice (on black and on white) to recover coverage, since its raster only blends onto opaque pixels; a GPU target with an alpha channel needs one pass. |
 | `width()` / `height()` | The surface size. |
 
 ## What stays on the CPU
