@@ -288,8 +288,10 @@ impl ApplicationHandler<Wake> for Runner {
         if !self.resumed {
             return;
         }
-        self.open_pending(event_loop);
+        // Closed windows go first: a window opened in the same turn must not
+        // become key while one about to go is torn down (macOS).
         self.windows.close_requested();
+        self.open_pending(event_loop);
         if self.windows.finished() {
             event_loop.exit();
             return;
