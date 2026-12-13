@@ -9,6 +9,7 @@ mod apps;
 mod features;
 mod features2;
 mod gui7;
+mod markdown_demo;
 
 #[allow(unused_imports)]
 pub use apps::*;
@@ -18,5 +19,6 @@ pub use features::*;
 pub use features2::*;
 #[allow(unused_imports)]
 pub use gui7::*;
+pub use markdown_demo::{chat_transcript, gradient, highlight_rust, markdown_stream, TRANSCRIPT};
 
 include!(concat!(env!("OUT_DIR"), "/lipos.rs"));

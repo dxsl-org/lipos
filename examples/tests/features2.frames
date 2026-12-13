@@ -1,6 +1,7 @@
 animation 63e08b40cd5a5807
 booking 31e8f15d84e81d88
 boxes 6c27eeba3a7b3388
+chat_transcript 6ccd1f6198a15ceb
 context_menu 65d68a4dd09824c4
 drawing 323d77733768b45d
 flex 54a45a3664a1434f
@@ -10,7 +11,7 @@ keys 3f3d0d7ea5a2cabd
 media_gallery 63a368ce215ad7a3
 menu_editor 590db73df1b5c120
 people_table abd4a5c61bbb5df9
-rich_text cdb32f252671616c
+rich_text 8dfaf3fd78a8fc40
 settings_controls e305ae0201a5f426
 styled_text d2e4e9219541c504
 text_fields ed156812bd67eea3
