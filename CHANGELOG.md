@@ -26,6 +26,9 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
   `system-appearance` feature it follows the OS's light or dark mode, accent colour,
   contrast, reduced motion and text size while the app runs, and `run` draws with the
   OS's UI font (`Window::system_font`, `lipos_winit::system_fonts`).
+- `lipos-designs`: design systems, each a light and a dark theme with its own look:
+  Fluent, Material 3, Cupertino, Lipos (the Cellos look) and Classic, one feature each;
+  `native_design()` picks the one for the OS.
 
 ### The `.lipos` language
 
@@ -88,7 +91,12 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
 - Themes: light, dark and paper; `App::set_theme`, `App::follow_palette`. Besides colours a
   `Theme` carries design tokens: `shape()`, `metrics()`, `state_layer()`, `focus_ring()` and
   `elevation()` and `window_backdrop()` (Mica, Acrylic, vibrancy, shown as their solid fallback
-  colours); `KioskTheme` has touch-sized controls.
+  colours); `KioskTheme` has touch-sized controls. `Theme::look()` (`theme::Look`) paints the
+  chrome of the standard controls (button, text field, check box, radio, switch, slider, progress
+  bar, drop-down, popups, scroll bar, tabs, focus ring); `theme::Design` is a light and a dark
+  theme with one look, drawn with `App::set_design` or switched from UI code with
+  `App::follow_design`. Single-line text fields grow to `Metrics::control_min_height` with
+  their text centred, and drop-downs follow `Metrics::field_height` / `field_pad_y`.
 - System appearance: `theme::set_system_appearance` reports the palette, accent colour (made
   readable on each palette), contrast, reduced motion and text scale from any thread;
   `theme::system()` applies the accent and contrast, animations jump to their end under reduced
