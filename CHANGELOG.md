@@ -30,6 +30,16 @@ version may break the API).
   lay out only the open block, without copying the text.
 - `TextSpan::strike` and `TextSpan::image` (alt text with the image source; the widget draws the
   alt text) with their constructors; struck-through spans draw a line.
+- `lipos-winit`: `Host` runs several windows on one loop and ends when the last
+  closes; `WindowOpener` (from `Host::opener` or `lipos_winit::opener(platform)`)
+  opens windows at runtime and returns a `WindowHandle`, or ends the loop with
+  `exit`. `Window::position` and `Window::maximized`; `Embedded::geometry` and
+  `Embedded::on_geometry` report a `WindowGeometry` to save. A DPI change now
+  keeps the window's logical size.
+- `lipos`: window control through `Platform` default methods
+  (`begin_window_drag`, `begin_window_resize(ResizeEdge)`, `set_window_state`,
+  `window_state`), `App::window_state()` signal, `WindowState`, `ResizeEdge`,
+  `CursorIcon::{ResizeNwse, ResizeNesw}`, and `Platform::as_any`.
 
 ### Changed
 
@@ -38,6 +48,8 @@ version may break the API).
   blocks as code. A changed `Markdown::new` source re-parses only from its first changed block.
 - `TextSpan` has two more public fields: code building it with a struct literal must set them
   (or use `..TextSpan::plain(text)`).
+- `lipos-winit`: `run`, `run_app` and `Window::run` run on `Host`. The
+  `two_windows` example opens its second window from a button.
 
 ## [0.3.0] - unreleased
 
