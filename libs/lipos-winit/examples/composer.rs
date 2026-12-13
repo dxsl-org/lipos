@@ -29,9 +29,12 @@ fn main() -> Result<(), lipos_winit::Error> {
         let actions = Actions::default();
         let files = Signal::new(Vec::<String>::new());
         let pasted: Signal<Option<Bitmap>> = Signal::new(None);
-        let close = Callback::<()>::new();
-        let mut app = App::new(ui(&actions, &files, &pasted, smoke, &close), renderer)
-            .with_font(lipos_fonts::INTER_REGULAR, 16.0);
+        let (close, check) = (Callback::<()>::new(), Callback::<()>::new());
+        let mut app = App::new(
+            ui(&actions, &files, &pasted, smoke, &close, &check),
+            renderer,
+        )
+        .with_font(lipos_fonts::INTER_REGULAR, 16.0);
         let platform: Rc<dyn Platform> = app.platform();
         let attached = {
             let files = files.clone();
@@ -64,7 +67,9 @@ fn main() -> Result<(), lipos_winit::Error> {
                 println!("composer: open {url}: {opened}");
             }
         });
-        if smoke {
+        // The adapter installs its platform once the app is built: check it
+        // from a timer, after the first frame.
+        check.set(move |()| {
             let refused = !platform.open_url("javascript:alert(1)");
             println!("composer: unknown schemes refused: {refused}");
             let image = Bitmap::from_bgra(2, 1, vec![0, 0, 255, 255, 255, 0, 0, 255]).expect("2×1");
@@ -74,7 +79,7 @@ fn main() -> Result<(), lipos_winit::Error> {
                 "composer: clipboard image: {:?}",
                 back.map(|b| (b.width(), b.height()))
             );
-        }
+        });
         let handle = app.close_handle();
         close.set(move |()| handle.close());
         app
@@ -87,6 +92,7 @@ fn ui(
     pasted: &Signal<Option<Bitmap>>,
     smoke: bool,
     close: &Callback<()>,
+    check: &Callback<()>,
 ) -> impl IntoNode {
     let a = actions.clone();
     let help = Markdown::new(String::from(
@@ -114,7 +120,7 @@ fn ui(
         actions.attach.clone(),
         actions.save.clone(),
     );
-    let quit = close.clone();
+    let (quit, check) = (close.clone(), check.clone());
     lipos::column![
         help,
         editor,
@@ -125,6 +131,10 @@ fn ui(
         ]
         .gap(8.0),
         Image::new(pasted),
+        Timer::new(300)
+            .repeat(false)
+            .running(smoke)
+            .on_triggered(move || check.call(())),
         Timer::new(1200)
             .repeat(false)
             .running(smoke)
