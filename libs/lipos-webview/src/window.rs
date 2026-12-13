@@ -221,9 +221,11 @@ struct Live {
 impl Drop for Live {
     fn drop(&mut self) {
         self.shared.closed.set(true);
-        // The webview goes before the window.
+        // The webview goes before the window, and GTK (Linux) finishes
+        // tearing its widgets down while the window they sit in still exists.
         self.shared.webview.borrow_mut().take();
         self.shared.queued.borrow_mut().clear();
+        platform::settle();
     }
 }
 
@@ -367,6 +369,14 @@ mod platform {
     #[cfg(not(target_os = "linux"))]
     pub(super) fn pump() -> Option<Instant> {
         None
+    }
+
+    /// Run what GTK has pending now (Linux).
+    pub(super) fn settle() {
+        #[cfg(target_os = "linux")]
+        while gtk::events_pending() {
+            gtk::main_iteration_do(false);
+        }
     }
 }
 
