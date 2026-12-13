@@ -70,7 +70,7 @@ jobs:
           toolchain: stable
 
       - name: Build the smoke examples
-        run: cargo build --locked -p lipos-winit --example smoke --example two_windows --example composer
+        run: cargo build --locked -p lipos-winit --example smoke --example two_windows --example composer --example tokio_events
 
       - name: Run it under Xvfb (Linux)
         if: runner.os == 'Linux'
@@ -118,6 +118,8 @@ jobs:
           DISPLAY=:98 timeout 60 ./target/debug/examples/two_windows --smoke | tee two.log
           grep -q "two_windows: window created: true" two.log
           DISPLAY=:98 timeout 60 ./target/debug/examples/composer --smoke | tee composer.log
+          DISPLAY=:98 timeout 60 ./target/debug/examples/tokio_events --smoke | tee tokio.log
+          grep -q "tokio_events: received 1000" tokio.log
           grep -q "unknown schemes refused: true" composer.log && grep -q "clipboard image: Some((2, 1))" composer.log && grep -q "composer: closing" composer.log
 
       - name: Two windows and the composer (macOS)
@@ -127,6 +129,8 @@ jobs:
           grep -q "two_windows: window created: true" two.log
           ./target/debug/examples/composer --smoke | tee composer.log
           grep -q "unknown schemes refused: true" composer.log && grep -q "clipboard image: Some((2, 1))" composer.log && grep -q "composer: closing" composer.log
+          ./target/debug/examples/tokio_events --smoke | tee tokio.log
+          grep -q "tokio_events: received 1000" tokio.log
 
       - name: Two windows and the composer (Windows)
         if: runner.os == 'Windows'
@@ -142,6 +146,9 @@ jobs:
           if (-not ($out -match "unknown schemes refused: true")) { throw "URL allow-list" }
           if (-not ($out -match "clipboard image: Some\(\(2, 1\)\)")) { throw "clipboard image" }
           if (-not ($out -match "composer: closing")) { throw "composer did not close" }
+          $out = & .\target\debug\examples\tokio_events.exe --smoke
+          $out
+          if (-not ($out -match "tokio_events: received 1000")) { throw "tokio events lost" }
 
       - name: Keep the screenshot
         if: always()
