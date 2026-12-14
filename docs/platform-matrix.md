@@ -35,3 +35,21 @@ always delivered (winit never sends one keystroke as both).
 
 Record "OK", or what arrived instead with the `LIPOS_LOG_INPUT` lines and an
 issue link.
+
+## Screen readers
+
+Automated: `scripts/a11y-atspi.sh` drives the `a11y` example over AT-SPI
+(what Orca uses) on Linux, under X11 (Xvfb) and Wayland (sway) in CI: it
+reads the messages, list items, the field's placeholder and the Send
+button, moves the focus to the field and clicks Send. On macOS and Windows
+CI only checks the adapter starts (`a11y --smoke`).
+
+Manual (the `a11y` example: read the last message, the field and the
+button, focus the field, press Send):
+
+| System | Screen reader | Result |
+|---|---|---|
+| Windows 11 | Narrator | not run yet |
+| Windows 11 | NVDA | not run yet |
+| macOS | VoiceOver | not run yet |
+| Ubuntu 24.04 (X11, Wayland) | Orca | not run yet |
