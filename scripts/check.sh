@@ -24,6 +24,8 @@ step cargo "+$STABLE" test --locked --workspace --target "$HOST"
 # WebP and GIF decoding (their decoders need std, so host only).
 step cargo "+$STABLE" clippy --locked -p lipos --all-targets --features image-webp,image-gif --target "$HOST" -- -D warnings
 step cargo "+$STABLE" test --locked -p lipos --features image-webp,image-gif --target "$HOST" --lib image_decode
+# lipos-winit with no optional feature (examples needing one are skipped).
+step cargo "+$STABLE" clippy --locked -p lipos-winit --no-default-features --all-targets --target "$HOST" -- -D warnings
 # The GPU presenter (wgpu), off by default.
 step cargo "+$STABLE" clippy --locked -p lipos-winit --all-targets --features gpu --target "$HOST" -- -D warnings
 step cargo "+$STABLE" test --locked -p lipos-winit --features gpu --target "$HOST" --lib
