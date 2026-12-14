@@ -251,6 +251,13 @@ version may break the API).
   draws its own title bar (`DragRegion`/`TitleBarButtons`) keeps its 1-pixel
   strip of frame (which gives it the system shadow) along the bottom edge
   instead of the top.
+- `TitleBarButtons` follow WinUI 3's Fluent title bar: 32 px tall
+  (`TitleBarButtons::HEIGHT`; `.height(TitleBarButtons::HEIGHT_TALL)` for a
+  48-px bar), with 10-px glyphs whose strokes are `round(scale)` device
+  pixels wherever the buttons sit (were 11 px, blurred over two rows at
+  125 %). The `two_windows` title is 12 px, 16 px in, as WinUI sets it.
+- `Canvas::scale` (default 1): device pixels per surface pixel, so a widget
+  can size a stroke to whole device pixels.
 
 ## [0.3.0] - unreleased
 
