@@ -3,7 +3,6 @@
 
 use lipos::prelude::*;
 
-use super::act::act;
 use crate::showcase::{sample, section};
 
 pub fn page_sections() -> impl IntoNode {
@@ -102,7 +101,7 @@ fn popups() -> impl IntoNode {
 }
 
 fn placed(label: &'static str, placement: Placement) -> impl IntoNode {
-    act(label, move |cx, bounds| {
+    Button::new(label).on_clicked_cx(move |cx, bounds| {
         cx.push_popup_at(
             bounds,
             placement,
@@ -135,12 +134,12 @@ fn toast(
     message: &'static str,
     duration_ms: u32,
 ) -> impl IntoNode {
-    act(label, move |cx, _| {
+    Button::new(label).on_clicked_cx(move |cx, _| {
         cx.show_toast(ToastConfig {
             message: String::from(message),
             kind: kind.clone(),
             duration_ms,
-        })
+        });
     })
 }
 

@@ -4,6 +4,7 @@
 mod anim;
 mod toast;
 
+use lipos::navigation::{Navigator, Router, StackNavigator};
 use lipos::node::Node;
 use lipos::prelude::*;
 
@@ -138,13 +139,56 @@ fn spinners() -> impl IntoNode {
     )
 }
 
+/// One page of the navigator demo: its name and the buttons that move on.
+fn stack_page(
+    nav: &Navigator<&'static str>,
+    title: &str,
+    next: Option<&'static str>,
+) -> Box<dyn Node> {
+    let go = |label: &str, to: Option<&'static str>| {
+        let nav = nav.clone();
+        Button::new(String::from(label)).on_clicked(move || {
+            match to {
+                Some(key) => nav.push(key),
+                None => nav.pop(),
+            };
+        })
+    };
+    let mut row = lipos::row![go("‹ Back", None)].gap(8.0);
+    if let Some(key) = next {
+        row = row.child(go("Next ›", Some(key)));
+    }
+    lipos::column![Text::new(String::from(title)).font_size(18.0), row]
+        .gap(8.0)
+        .padding(12.0)
+        .into_node()
+}
+
 fn navigation() -> impl IntoNode {
+    let mut router = Router::new("one");
+    for (key, title, next) in [
+        ("one", "Trang một / Page one", Some("two")),
+        ("two", "Trang hai / Page two", Some("three")),
+        ("three", "Trang ba / Page three", None),
+    ] {
+        router.register(key, move |nav| stack_page(nav, title, next));
+    }
+    let stack = StackNavigator::new(router);
+    let current = stack.navigator().current();
     section(
         "StackNavigator",
-        "Page-to-page slides (lipos::navigation::StackNavigator with SlideDir::Forward / Backward).",
-        note(
-            "StackNavigator is meant as an app's root: push()/pop() need &mut access and the app \
-             must call tick_animation(dt), so it cannot be embedded in this page's widget tree.",
-        ),
+        "A history of pages inside this page: register(key, |nav| page) gets the Navigator for the page's buttons; nav.push(key) slides the next page in from the right, pop() back from the left; replace(key) swaps without a slide.",
+        lipos::column![
+            sample(
+                "StackNavigator::new(router)",
+                lipos::column![stack].width(360.0).height(110.0),
+            ),
+            sample(
+                "navigator.current()",
+                Text::new(current.map(|k| format!("current: {k}"))),
+            ),
+            note("Input waits while pages slide; under reduced motion they swap at once."),
+        ]
+        .gap(8.0),
     )
 }

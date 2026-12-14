@@ -1,16 +1,40 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Toasts: `EventCx::show_toast` from a button.
 
-use lipos::prelude::widget::*;
+use std::cell::Cell;
+use std::rc::Rc;
 
-use super::super::overlays::act::act;
+use lipos::prelude::widget::*;
 
 use crate::showcase::{note, sample, section};
 
 /// A button that shows `config` as a toast when clicked or pressed with
-/// Enter (a toast needs the `EventCx` a click callback has not).
+/// Enter (`on_clicked_cx` hands the action the event context).
 fn toast_button(label: &str, config: ToastConfig) -> impl IntoNode {
-    act(label, move |cx, _| cx.show_toast(config.clone()))
+    Button::new(label).on_clicked_cx(move |cx, _| {
+        cx.show_toast(config.clone());
+    })
+}
+
+/// A toast that stays (`duration_ms: 0`) until the second button dismisses
+/// it by the id `show_toast` returned.
+fn sticky() -> impl IntoNode {
+    let shown: Rc<Cell<Option<ToastId>>> = Rc::default();
+    let show = Button::new("Show sticky").on_clicked_cx({
+        let shown = Rc::clone(&shown);
+        move |cx, _| {
+            if shown.get().is_none() {
+                let note = config("Stays until dismissed.", ToastKind::Info, 0);
+                shown.set(Some(cx.show_toast(note)));
+            }
+        }
+    });
+    let dismiss = Button::new("Dismiss").on_clicked_cx(move |cx, _| {
+        if let Some(id) = shown.take() {
+            cx.dismiss_toast(id);
+        }
+    });
+    lipos::row![show, dismiss].gap(8.0)
 }
 
 fn config(message: &str, kind: ToastKind, duration_ms: u32) -> ToastConfig {
@@ -50,6 +74,7 @@ pub fn section_toast() -> impl IntoNode {
                 "duration_ms: 8000 (long)",
                 toast_button("Long toast", config("Eight seconds.", ToastKind::Info, 8000)),
             ),
+            sample("duration_ms: 0 + dismiss_toast(id)", sticky()),
             note("Toast::new(&config) is the widget the app draws; apps call show_toast instead of placing it."),
         ]
         .gap(12.0),
