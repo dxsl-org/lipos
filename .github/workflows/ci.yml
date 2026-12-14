@@ -246,6 +246,13 @@ jobs:
           if (-not $p.WaitForExit(30000)) { $p.Kill(); throw "skill_ui did not exit" }
           if ($p.ExitCode -ne 0) { throw "skill_ui exited $($p.ExitCode)" }
 
+      # Informational: CPU paint cost of a text-heavy chat (the GPU canvas
+      # gate in docs/canvas-gpu-mapping.md is decided on representative
+      # machines, not shared runners). Never fails on the numbers.
+      - name: Chat paint cost (informational, Linux)
+        if: runner.os == 'Linux'
+        run: cargo run --locked -q --release -p lipos-examples --bin frame_bench -- --only chat
+
       - name: Keep the screenshot
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

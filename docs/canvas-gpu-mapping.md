@@ -72,3 +72,42 @@ WSLg, 19 threads, X11, no hardware GPU reachable (wgpu finds only llvmpipe):
   Vulkan). Gate: a full wgpu `Canvas` (above) is planned only if hardware
   runs show drawing, not presenting, under 60 fps on text-heavy 4K windows;
   until then the GPU presenter is opt-in.
+
+## Decision gate: drawing cost of a text-heavy chat
+
+The presenter gate above left one question: does *drawing* a text-heavy 4K
+window miss 60 fps? `frame_bench --only chat` times `Renderer::render` (paint
+only; layout outside) for a `MessageList` of 200 Markdown replies with
+Vietnamese text, emoji, code blocks, lists and tables, drawn with the system
+fonts. "full" repaints the window every tick; "scroll" scrolls 40 logical px
+per tick through the App. 100 ticks after 10 warm-up ticks per run.
+
+Rule: go if chat full repaint or scroll at 3840 × 2160 has p95 above 8 ms (half
+of a 60 Hz frame, leaving room for layout and presenting) on a representative
+machine; CI numbers (Linux runner) are informational.
+
+i7-14700 (19 threads visible), WSL2, release. The machine is shared with other
+builds; runs are grouped by what else was running (`rustc` CPU share).
+
+| 3840 × 2160 | Scale | Full p50 ms | Full p95 ms | Scroll p50 ms | Scroll p95 ms |
+|---|---|---|---|---|---|
+| quiet (3 runs) | 1 | 2.69–3.29 | 3.11–4.12 | 1.45–1.81 | 2.94–3.15 |
+| quiet (3 runs) | 2 | 3.05–3.65 | 3.72–4.35 | 1.46–1.65 | 2.77–3.31 |
+| other builds at 1–3 cores (4 runs) | 1 | 3.86–5.17 | 8.60–11.74 | 1.97–2.63 | 4.74–8.27 |
+| other builds at 1–3 cores (4 runs) | 2 | 4.42–6.60 | 8.36–11.85 | 2.49–3.17 | 7.12–10.07 |
+| other builds at 5–13 cores (3 runs) | 1 | 7.46–13.27 | 14.59–19.42 | 2.74–4.66 | 9.92–13.63 |
+
+At 1920 × 1080 every run stays under 3.1 ms p95.
+
+- Quiet, this machine is a **no-go**: the worst p95 (4.35 ms) is about half of
+  the 8 ms bar; the CPU already holds 60 fps here.
+- With other work on the machine the same frame misses the bar (p95 8.4 to
+  19 ms): CPU painting competes for cores and memory bandwidth, which a GPU
+  canvas would not. A slower or busy machine is the case for the GPU; none was
+  measured idle.
+- Scrolling moves the drawn pixels (`scroll_rect`) and repaints the uncovered
+  strip; scroll p50 is mostly that copy (about 33 MB at 4K). Scroll p95 comes
+  from ticks where a newly built row's height differs from its estimate,
+  which repaints the whole list (`message_list/arrange.rs`, `scroll_in_place`).
+  Repainting only when a height changes inside the viewport would cut that,
+  independent of the GPU.
