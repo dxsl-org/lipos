@@ -162,16 +162,25 @@ version may break the API).
   nested block quotes, bullet and ordered lists (tight or loose), task items, fenced and indented
   code, tables with column alignment (`ColumnAlign`), thematic breaks and HTML blocks (as text);
   inlines by the CommonMark emphasis rules plus strikethrough, code spans, links, images,
-  `<…>` and bare `www.`/`http(s)://` autolinks, hard breaks, escapes and entities. Reference links
-  and footnotes are not supported. Untrusted input stays bounded: nesting is capped at
-  `MAX_NESTING`, tables at `MAX_TABLE_COLUMNS` columns.
+  `<…>` and bare `www.`/`http(s)://` autolinks, hard breaks, escapes and entities. GitHub
+  footnotes: `[^label]:` definitions (`BlockKind::FootnoteDefinition`, holding the blocks indented
+  4 columns under them) and `[^label]` references (superscript spans), which are references only
+  when some definition, before or after them, has the label (ignoring case and runs of white
+  space); otherwise they stay text. Reference links are not supported. Untrusted input stays
+  bounded: nesting is capped at `MAX_NESTING` (footnote definitions count), tables at
+  `MAX_TABLE_COLUMNS` columns, footnote labels at 999 bytes, and past `MAX_FOOTNOTES` (1000)
+  distinct footnote labels only the first defined count.
 - `IncrementalDoc`: a source with its blocks; after an append it re-parses only the open last
-  block, after an edit only the blocks the edit can reach, always equal to a whole parse.
+  block, after an edit only the blocks the edit can reach, always equal to a whole parse. The
+  blocks citing a footnote whose first definition arrives or last one goes are built again and
+  listed by `refreshed` (`changed` stays the re-parsed blocks).
 - `MarkdownSource`, a shared appendable document (`append`, `set`, `version`, `subscribe`,
   `blocks`, `first_changed_block`), and `Markdown::from_source`: streamed tokens re-parse and
   lay out only the open block, without copying the text.
 - `TextSpan::strike` and `TextSpan::image` (alt text with the image source; the widget draws the
   alt text) with their constructors; struck-through spans draw a line.
+- `TextSpan::superscript` (a field and a builder): three quarters of the size, raised above the
+  baseline.
 - `lipos-winit`: `Host` runs several windows on one loop and ends when the last
   closes; `WindowOpener` (from `Host::opener` or `lipos_winit::opener(platform)`)
   opens windows at runtime and returns a `WindowHandle`, or ends the loop with
@@ -218,6 +227,14 @@ version may break the API).
   lists with their own markers, nested quote bars, block images and monospace
   code blocks; code blocks and tables wider than the widget scroll sideways
   (horizontal wheel or touchpad). Links show the hand cursor.
+- `Markdown` shows footnotes as GitHub does: a reference is a superscript number, by order of
+  first reference; the first definition of each cited label is listed at the end under a divider,
+  ending in a back link `↩`, and definitions show nowhere else (uncited ones not at all). A click
+  on a reference reports `#fn-<n>` to `on_link`, on `↩` `#fnref-<n>` (the widget does not scroll
+  itself). Copied text and screen readers get the notes after the text; a no-break space sets a
+  reference apart from the word before it in copied text, and screen readers hear "footnote 1"
+  and "Back to reference 1". Copying a note as Markdown gives its definition. Streaming or
+  editing lays out only the blocks and notes whose text or numbers changed.
 - `Markdown::highlighter` (with `CodeStyle`) colours code blocks, called once
   per distinct block; `Markdown::image_resolver` supplies image bitmaps (a box
   with the alt text until one loads, then only that block is laid out again);

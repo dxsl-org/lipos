@@ -45,4 +45,12 @@ pub const GFM: &[(&str, &str)] = &[
         "HTML blocks",
         "<div align=\"center\">\n  <b>raw HTML</b> is shown as written\n</div>",
     ),
+    (
+        "Footnotes [^label] and [^label]: note",
+        "Phở is a Vietnamese soup[^pho] with a long history[^History].\n\n\
+         [^pho]: Usually beef (*phở bò*) or chicken (*phở gà*).\n\n\
+         \x20   A second paragraph stays in the note.\n\
+         [^history]: Labels match ignoring case.\n\
+         [^unused]: Never cited, so not shown.",
+    ),
 ];

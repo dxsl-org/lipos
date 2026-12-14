@@ -69,8 +69,11 @@ fn hooks() -> impl IntoNode {
             ),
             sample(
                 ".on_link(|url| ..)",
-                Markdown::new("Mở [trang chủ](https://example.com) or [docs](lipos://docs).")
-                    .on_link(move |url| on_link.set(format!("on_link: {url}")))
+                Markdown::new(
+                    "Mở [trang chủ](https://example.com) or [docs](lipos://docs), \
+                     or a footnote[^1].\n\n[^1]: Its number reports `#fn-1`, ↩ `#fnref-1`."
+                )
+                .on_link(move |url| on_link.set(format!("on_link: {url}")))
             ),
             sample(
                 ".on_code_copy(|code| ..)",
