@@ -105,9 +105,11 @@ At 1920 × 1080 every run stays under 3.1 ms p95.
   19 ms): CPU painting competes for cores and memory bandwidth, which a GPU
   canvas would not. A slower or busy machine is the case for the GPU; none was
   measured idle.
+- GitHub's Linux runner (PR #25, a quiet run) agrees with the quiet group:
+  3840 × 2160 full p95 2.41 ms (scale 1) and 2.87 ms (scale 2), scroll p95
+  2.39 and 2.83 ms.
 - Scrolling moves the drawn pixels (`scroll_rect`) and repaints the uncovered
-  strip; scroll p50 is mostly that copy (about 33 MB at 4K). Scroll p95 comes
-  from ticks where a newly built row's height differs from its estimate,
-  which repaints the whole list (`message_list/arrange.rs`, `scroll_in_place`).
-  Repainting only when a height changes inside the viewport would cut that,
-  independent of the GPU.
+  strip; scroll p50 is mostly that copy (about 33 MB at 4K). Before the fix
+  that followed this gate, about one scroll step in seven repainted the whole
+  list (a row built in the overscan measured off its estimate); now every
+  step of the chat moves pixels (440 of 440 ticks in `frame_bench`).

@@ -243,6 +243,9 @@ version may break the API).
   (or use `..TextSpan::plain(text)`).
 - `lipos-winit`: `run`, `run_app` and `Window::run` run on `Host`. The
   `two_windows` example opens its second window from a button.
+- `MessageList` scrolling moves the drawn pixels even when a row built just
+  outside the view measures differently from its estimate (was a repaint of
+  the whole list on those steps, about one step in seven of a long chat).
 
 ## [0.3.0] - unreleased
 
