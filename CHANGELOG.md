@@ -246,6 +246,11 @@ version may break the API).
 - `MessageList` scrolling moves the drawn pixels even when a row built just
   outside the view measures differently from its estimate (was a repaint of
   the whole list on those steps, about one step in seven of a long chat).
+- Windows 11: hovering a self-drawn maximize button (`TitleBarButtons`) opens
+  the snap layouts flyout when the window is not maximized too. A window that
+  draws its own title bar (`DragRegion`/`TitleBarButtons`) keeps its 1-pixel
+  strip of frame (which gives it the system shadow) along the bottom edge
+  instead of the top.
 
 ## [0.3.0] - unreleased
 
