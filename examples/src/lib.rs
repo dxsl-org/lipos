@@ -6,6 +6,7 @@
 //! The Rust functions the `.lipos` files name live in the modules below.
 
 mod apps;
+mod chat_bench;
 mod features;
 mod features2;
 mod gui7;
@@ -13,6 +14,7 @@ mod markdown_demo;
 
 #[allow(unused_imports)]
 pub use apps::*;
+pub use chat_bench::{chat_message, chat_scene, CHAT_MESSAGES};
 #[allow(unused_imports)]
 pub use features::*;
 #[allow(unused_imports)]
