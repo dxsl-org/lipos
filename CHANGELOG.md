@@ -258,6 +258,19 @@ version may break the API).
   125 %). The `two_windows` title is 12 px, 16 px in, as WinUI sets it.
 - `Canvas::scale` (default 1): device pixels per surface pixel, so a widget
   can size a stroke to whole device pixels.
+- Material keeps its own colour roles when the system reports an accent
+  colour (`Design::follows_system_accent`, default `true`; Material says
+  `false`): the system accent in place of `primary` alone clashed with its
+  tonal containers. High contrast still applies.
+- Text fields inset their text by the theme's `Metrics::field_pad_x`
+  (default 4 as before; Material 16, Fluent 11); a drop-down's field keeps at
+  least 8.
+- `SpinBox` sizes itself to a 72-px field beside its buttons unless given a
+  width (was 120 px in all, which left Material's field about 30 px); a set
+  width widens the field.
+- Design showcases: `cargo run -p lipos-examples --bin
+  fluent|material|win32|cellos|cupertino` shows every widget and the ways to
+  use it in that design, on any OS, light or dark.
 
 ## [0.3.0] - unreleased
 

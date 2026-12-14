@@ -10,6 +10,7 @@ description = "Small .lipos programs for every feature, and demo apps; built and
 [dependencies]
 lipos = { path = "../libs/lipos", features = ["std", "image-decode", "svg", "qr"] }
 lipos-winit = { path = "../libs/lipos-winit" }
+lipos-designs = { path = "../libs/lipos-designs" }
 
 [build-dependencies]
 lipos-build = { path = "../tools/lipos-build" }

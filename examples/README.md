@@ -15,6 +15,7 @@ UPDATE_FRAMES=1 cargo test -p lipos-examples  # re-record frames after a visible
 | Visual and input features | `ui/{styled_text,boxes,text_fields,keys,focus,timer,animation,flex,drawing,rich_text}.lipos` | `cargo run -p lipos-examples --bin feature -- <name>` |
 | 7GUIs | `ui/gui7_*.lipos` | `cargo run -p lipos-examples --bin gui7_<task>` |
 | Demo apps | `ui/app_*.lipos`: image generator (background thread), settings (pages, theme switch), dashboard (timers, charts), notes (long list, clipboard, CJK fallback) | `cargo run -p lipos-examples --bin app_<name>` |
+| Design showcases | `src/showcase/`: every widget and the ways to use it, one window per design (Rust, no `.lipos`) | `cargo run -p lipos-examples --bin fluent` (also `material`, `win32`, `cellos`, `cupertino`) |
 | Port of Cellos' robot dashboard | `ui/robot_dashboard.lipos`: the original simulation in `.lipos`, tested against it | `cargo run -p lipos-examples --bin robot_dashboard` |
 
 The Rust each group's `.lipos` names (paint functions, models, workers) is in

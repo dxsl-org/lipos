@@ -11,6 +11,7 @@ mod features;
 mod features2;
 mod gui7;
 mod markdown_demo;
+pub mod showcase;
 
 #[allow(unused_imports)]
 pub use apps::*;
