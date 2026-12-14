@@ -24,6 +24,19 @@ version may break the API).
 
 ### Added
 
+- Accessibility (`lipos::access`): nodes describe themselves
+  (`Node::accessibility`, `Node::child_access` for keyed children,
+  `Node::access_order`, `Node::reveal` for scrolling); `App::access_tree`,
+  `App::access_update` (only what changed, nothing built until asked),
+  `App::access_action` (refused under a modal dialog), `App::set_access_name`
+  and `Event::Access`. Buttons, check boxes, switches, text fields (passwords
+  hide their value), text, rich text, Markdown blocks, message-list rows
+  (ids follow their keys), menus and dialogs describe themselves.
+- lipos-winit feature `accesskit` (default): screen readers (Narrator,
+  NVDA, VoiceOver, Orca) through AccessKit; `Host` windows have it,
+  `Embedded::enable_accessibility` adds it to windows a host makes. `Host`
+  windows are created hidden (and unmaximized) and shown once attached.
+  Example `a11y`.
 - lipos-winit: on Wayland a frame that drew nothing no longer stops every
   later redraw (a frame callback was asked for without a commit, so timers,
   closing and values from other threads stalled until the next input).
