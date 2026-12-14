@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Text page: `Text` and every builder, `RichText` with `TextSpan`s,
-//! selection with `SelectableArea`, and scripts the font fallback covers.
+//! selection with `SelectableArea`, scripts the font fallback covers and
+//! bidirectional (right-to-left) text.
 
 mod rich;
 
@@ -23,6 +24,7 @@ pub fn page(_env: &Env) -> Box<dyn Node> {
         rich::rich(),
         rich::selection(),
         rich::scripts(),
+        rich::bidi(),
     ]
     .gap(24.0)
     .into_node()
@@ -65,6 +67,7 @@ fn style() -> impl IntoNode {
                     italic: true,
                     family: FontFamily::Mono,
                     letter_spacing: 1.0,
+                    direction: TextDirection::Auto,
                 })
             ),
         ]

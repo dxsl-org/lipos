@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Rich text, selection and scripts sections of the Text page.
+//! Rich text, selection, scripts and bidirectional text sections of the Text
+//! page.
 
 use lipos::prelude::*;
 
@@ -128,6 +129,55 @@ pub fn scripts() -> impl IntoNode {
                 "Mixed fallback",
                 "Lipos 😀 xin chào 你好 مرحبا שלום Ελληνικά Русский"
             ),
+        ]
+        .gap(8.0),
+    )
+}
+
+pub fn bidi() -> impl IntoNode {
+    let rtl = |text: &str| Text::new(s(text)).width(320.0);
+    let hebrew = Signal::new(s("שלום עולם 123"));
+    let mixed = Signal::new(s("abc שלום def"));
+    section(
+        "Bidirectional text",
+        "Hebrew and Arabic read right to left inside left-to-right text and the other way round (Unicode bidi); a paragraph that starts right to left sits at the right.",
+        lipos::column![
+            sample("Mixed line", Text::new(s("Hello שלום world 123"))),
+            sample("Arabic with digits", Text::new(s("مرحبا بالعالم 2024"))),
+            sample("Mirrored brackets", Text::new(s("שלום (עולם) [x]"))),
+            sample(
+                "Right-to-left paragraph",
+                rtl("שלום עולם, זו שורה ארוכה שנשברת לכמה שורות ונשארת מיושרת לימין")
+                    .wrap(TextWrap::WordWrap)
+            ),
+            sample(
+                ".direction(RightToLeft)",
+                rtl("Latin, set right to left").direction(TextDirection::RightToLeft)
+            ),
+            sample(
+                ".horizontal_alignment(Left)",
+                rtl("מרחב שמאלי").horizontal_alignment(HorizontalAlignment::Left)
+            ),
+            sample(
+                "RichText, selectable",
+                SelectableArea::new(RichText::new(vec![
+                    TextSpan::plain("Select across "),
+                    TextSpan::bold("שלום עולם"),
+                    TextSpan::plain(" and "),
+                    TextSpan::italic("مرحبا"),
+                    TextSpan::plain(": one box per direction."),
+                ]))
+            ),
+            sample("TextEdit", TextEdit::new(&hebrew).width(320.0)),
+            sample("Mixed TextEdit", TextEdit::new(&mixed).width(320.0)),
+            sample(
+                "TextEdit .direction(RightToLeft)",
+                TextEdit::new(String::new())
+                    .direction(TextDirection::RightToLeft)
+                    .placeholder("הקלד כאן")
+                    .width(320.0)
+            ),
+            note("Text is stored in typing order. In a field, Left and Right move the caret on screen; Home and End go to the line's logical start and end."),
         ]
         .gap(8.0),
     )

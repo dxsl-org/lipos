@@ -35,6 +35,20 @@ version may break the API).
   `Navigator`).
 - `LiposLook` has a new field, `mark_border` (the border of empty check
   boxes and radios).
+- Right-to-left text: `TextStyle` and `LayoutOptions` have a `direction`
+  field and `TextRun` `bidi_runs` and `len` fields (struct literals without
+  `..` add them). `Fonts::shape`, `shape_spaced`, `shape_cached`, `measure`
+  and `FontContext::shape` take the direction from the text: Hebrew or
+  Arabic comes back at `level` 1 with its glyphs in right-to-left order. In
+  right-to-left and mixed-direction text `TextRun::boundaries` lists caret
+  positions in text order whose x no longer only grows; measure line widths
+  with the new `TextRun::advances`, hit test with `TextRun::hit`. For a line
+  laid out with spaces hanging past its end, `boundaries` also has a stop
+  at the end of the shaped text. `FontContext::hit_position` picks the
+  nearest position. A `Text` without `horizontal_alignment` puts a
+  right-to-left paragraph at the right, and a `RichText` or `Markdown`
+  paragraph that is right to left measures as the full width it is given
+  (when that is finite) so it can sit at the right.
 
 ### Added
 
@@ -47,6 +61,25 @@ version may break the API).
   early).
 - `ShortcutArea::new(child).shortcut(combo, action)`: window shortcuts bound
   while that part of the tree is shown (a page's own keys).
+- Bidirectional text (Unicode bidi, UAX #9): Hebrew, Arabic and other
+  right-to-left scripts read right to left, also inside left-to-right
+  text and the other way round, with mirrored brackets. A paragraph takes
+  its direction from its first strong letter, or from
+  `TextDirection::LeftToRight`/`RightToLeft` (`Text::direction`,
+  `TextEdit::direction`, `TextStyle::direction`,
+  `LayoutOptions::direction`); a right-to-left paragraph sits at the right
+  in `Text`, `RichText`, `Markdown` and `TextEdit`. In a `TextEdit` the text
+  is stored in typing order, `Left`/`Right` move the caret on screen
+  (visually) once the text has right-to-left parts, `Home`/`End` stay
+  logical; selections across a change of direction (`TextEdit`,
+  `SelectableArea`, `Markdown`) paint one box per piece. lipos-text:
+  `bidi` module (`TextDirection`, `ParagraphLevels`, resolved once per
+  paragraph so wrapped lines order their text as UAX #9 says, `needs_bidi`,
+  `level_runs`, `visual_order`), `Fonts::shape_directed` and
+  `Fonts::shape_uniform`, `TextRun::is_rtl`, `is_bidi`, `hit`, `selection`,
+  `advances`, `BidiRun`, `run::nearest_stop` and `run::visual_neighbor`.
+  Text without right-to-left characters skips the algorithm. The showcase
+  Text page has a Bidirectional text section.
 - Accessibility (`lipos::access`): nodes describe themselves
   (`Node::accessibility`, `Node::child_access` for keyed children,
   `Node::access_order`, `Node::reveal` for scrolling); `App::access_tree`,
