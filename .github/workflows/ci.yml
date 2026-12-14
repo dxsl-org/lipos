@@ -148,6 +148,18 @@ jobs:
           Xvfb :97 -screen 0 1280x800x24 & sleep 1
           DISPLAY=:97 timeout 120 scripts/a11y-atspi.sh
 
+      # Every showcase page in each design, shown in turn in a real window.
+      - name: Design showcases
+        shell: bash
+        run: |
+          cargo build --locked -q -p lipos-examples --bin fluent --bin material --bin win32 --bin cellos --bin cupertino
+          limit=""
+          if [ "$RUNNER_OS" = Linux ]; then Xvfb :96 -screen 0 1280x900x24 & sleep 1; export DISPLAY=:96; limit="timeout 120"; fi
+          for bin in fluent material win32 cellos cupertino; do
+            $limit ./target/debug/$bin --smoke | tee showcase.log
+            grep -q "showcase: done" showcase.log
+          done
+
       - name: Screen-reader adapter starts (macOS, Windows)
         if: runner.os != 'Linux'
         shell: bash
