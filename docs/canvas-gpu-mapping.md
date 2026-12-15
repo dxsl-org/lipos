@@ -61,6 +61,14 @@ WSLg, 19 threads, X11, no hardware GPU reachable (wgpu finds only llvmpipe):
 | CPU (softbuffer) | 3840 × 2160 | 300 | 103 | 0 presented |
 | GPU (llvmpipe, forced) | 3840 × 2160 | 300 | 30–33 | 0 presented |
 
+Windows 11, NVIDIA GeForce RTX 4070 (DX12), 3840 × 2160 display at 60 Hz,
+same bench (`--backend both`):
+
+| Presenter | Window | Frames | fps | Idle 5 s |
+|---|---|---|---|---|
+| CPU (softbuffer) | 3840 × 2160 | 300 | 113.8 | 0 presented |
+| GPU (DX12) | 3840 × 2160 | 300 | 58.8 (vsync) | 0 presented |
+
 - The GPU presenter waits for vertical sync (`AutoVsync`); on hardware its
   fps stop at the refresh rate, so "≥ 60 fps" is the bar, not "≥ CPU fps".
 - The CPU path already holds 60 fps at 4K for full-window repaints;
@@ -68,8 +76,10 @@ WSLg, 19 threads, X11, no hardware GPU reachable (wgpu finds only llvmpipe):
   `LIPOS_BACKEND=gpu` forces it, and `Backend::Auto` stays on the CPU.
 - CPU and GPU frames were compared pixel for pixel (screenshots of the same
   frame): identical, including orientation and colour order.
-- Not yet measured: a hardware GPU (Windows DX12, macOS Metal, Linux
-  Vulkan). Gate: a full wgpu `Canvas` (above) is planned only if hardware
+- On a hardware GPU (DX12) the GPU presenter holds the refresh rate at 4K
+  and the CPU one exceeds it: presenting does not hold a 4K window under
+  60 fps on either. Not yet measured: macOS Metal and Linux Vulkan
+  hardware. Gate: a full wgpu `Canvas` (above) is planned only if hardware
   runs show drawing, not presenting, under 60 fps on text-heavy 4K windows;
   until then the GPU presenter is opt-in.
 

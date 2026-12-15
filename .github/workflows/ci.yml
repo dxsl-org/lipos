@@ -167,6 +167,13 @@ jobs:
           ./target/debug/examples/a11y --smoke | tee a11y.log
           grep -q "a11y: 13 nodes, 6 list items, 1 text fields, 1 buttons" a11y.log && grep -q "a11y: closing" a11y.log
 
+      # What Narrator and NVDA read and do, over UI Automation (Windows
+      # PowerShell: its .NET has the UIAutomationClient assembly).
+      - name: Screen reader over UI Automation (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\scripts\a11y-uia.ps1
+
       # The GPU presenter on the runner's software GPU (forced: a software
       # GPU is otherwise refused): frames presented, none while idle.
       - name: GPU present (Linux)
