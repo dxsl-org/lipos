@@ -54,6 +54,24 @@ fn a_line_is_as_tall_as_its_tallest_span() {
 }
 
 #[test]
+fn a_superscript_is_smaller_and_raised_and_its_line_makes_room() {
+    let plain = lay(&[TextSpan::plain("x")], 400.0);
+    let para = lay(
+        &[TextSpan::plain("x"), TextSpan::plain("1").superscript()],
+        400.0,
+    );
+    let (base, sup) = (&para.runs[0], &para.runs[1]);
+    assert!(sup.run.ascent < base.run.ascent, "drawn smaller");
+    assert!(sup.rise > 0.0);
+    // Its top sits above the plain text's; the shared baseline moves down
+    // so it stays inside the line.
+    let line = &para.lines[0];
+    assert!(sup.run.ascent + sup.rise > base.run.ascent);
+    assert_eq!(line.ascent, sup.run.ascent + sup.rise);
+    assert!(line.height > plain.lines[0].height);
+}
+
+#[test]
 fn a_hyphenated_word_breaks_after_the_hyphen() {
     let font = FontContext::default();
     let width = font.fonts().measure("well-known", FontId::UI, 16.0) - 1.0;

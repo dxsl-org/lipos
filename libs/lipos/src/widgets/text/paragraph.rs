@@ -20,6 +20,11 @@ use lipos_text::layout::break_opportunities;
 /// Spaces that may hang past a line's end, not drawn there.
 const HANGING: [char; 4] = [' ', '\t', '\n', '\r'];
 
+/// A superscript span's size, and how far its baseline rises, relative to
+/// the size it would have otherwise (as browsers draw `<sup>`).
+const SUPERSCRIPT_SCALE: f32 = 0.75;
+const SUPERSCRIPT_RISE: f32 = 0.33;
+
 /// A size the font can draw: `requested`, clamped to `(0, MAX_FONT_PX]`;
 /// `fallback` when it is not a finite positive number.
 pub(crate) fn font_px(requested: f32, fallback: f32) -> f32 {
@@ -41,6 +46,8 @@ pub(crate) struct PlacedRun {
     /// Index into [`Paragraph::lines`].
     pub line: u32,
     pub run: Rc<TextRun>,
+    /// How far the run's baseline sits above the line's (superscript).
+    pub rise: f32,
 }
 
 /// One line's box.
@@ -90,10 +97,13 @@ impl Paragraph {
         }
         let style = |i: usize| {
             let span = &spans[i];
-            (
-                span.font(),
-                font_px(span.size_px.unwrap_or(base_px), base_px),
-            )
+            let px = font_px(span.size_px.unwrap_or(base_px), base_px);
+            if span.superscript {
+                let small = font_px(px * SUPERSCRIPT_SCALE, px);
+                (span.font(), small, libm::roundf(px * SUPERSCRIPT_RISE))
+            } else {
+                (span.font(), px, 0.0)
+            }
         };
         let atoms = atoms(&flat, &span_starts);
         // Greedy fill: `lines` holds the atom ranges of each line.
@@ -101,7 +111,7 @@ impl Paragraph {
         let (mut first, mut x) = (0, 0.0f32);
         let mut atoms_out: Vec<Atom> = Vec::with_capacity(atoms.len());
         for atom in atoms {
-            let (font, px) = style(atom.span);
+            let (font, px, _) = style(atom.span);
             let text = &flat[atom.start..atom.end];
             let body = text.trim_end_matches(HANGING);
             let w_body = fonts.measure(body, font, px);
@@ -152,7 +162,7 @@ impl Paragraph {
         lines: &[Range<usize>],
         spacing: f32,
         fonts: &Fonts,
-        style: &dyn Fn(usize) -> (FontId, f32),
+        style: &dyn Fn(usize) -> (FontId, f32, f32),
     ) {
         let (mut y, mut widest) = (0.0f32, 0.0f32);
         for range in lines {
@@ -176,7 +186,7 @@ impl Paragraph {
                 } else {
                     end = start + flat[start..end].trim_end_matches(['\n', '\r']).len();
                 }
-                let (font, px) = style(span);
+                let (font, px, rise) = style(span);
                 let run = fonts.shape_cached(&flat[start..end], font, px, 0.0);
                 let base = self.span_starts[span];
                 self.runs.push(PlacedRun {
@@ -186,18 +196,22 @@ impl Paragraph {
                     x,
                     line: index,
                     run: Rc::clone(&run),
+                    rise,
                 });
                 x += run.width;
                 i = j + 1;
             }
             let placed = &self.runs[first_run..];
-            let ascent = placed.iter().map(|r| r.run.ascent).fold(0.0, f32::max);
+            let ascent = placed
+                .iter()
+                .map(|r| r.run.ascent + r.rise)
+                .fold(0.0, f32::max);
             let descent = placed
                 .iter()
-                .map(|r| r.run.line_height - r.run.ascent)
+                .map(|r| r.run.line_height - r.run.ascent - r.rise)
                 .fold(0.0, f32::max);
             let height = if placed.is_empty() {
-                let (font, px) = style(line_atoms[0].span);
+                let (font, px, _) = style(line_atoms[0].span);
                 fonts.line_height(font, px)
             } else {
                 ascent + descent
