@@ -22,7 +22,7 @@ pub fn closable<N: IntoNode>(
     app
 }
 
-fn close_button(close: Callback<()>) -> Button {
+pub fn close_button(close: Callback<()>) -> Button {
     Button::new("Close").on_clicked(move || close.call(()))
 }
 

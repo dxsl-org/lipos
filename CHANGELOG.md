@@ -61,6 +61,20 @@ version may break the API).
   early).
 - `ShortcutArea::new(child).shortcut(combo, action)`: window shortcuts bound
   while that part of the tree is shown (a page's own keys).
+- The window material is live on Windows 11: where a frame still shows the
+  window fill of a theme asking for `Backdrop::Mica` or `Backdrop::Acrylic`
+  (the Fluent design asks for Mica), the system draws the material, tinted
+  light or dark with the theme. lipos-winit feature `backdrop` (default);
+  only the CPU presenter (the GPU surface is opaque); other systems, and
+  macOS vibrancy, keep the solid colour. `App::window_backdrop()` reports
+  the material and the fill.
+- lipos-winit `dialog::MessageDialog`: the system's message box (MessageBox,
+  a macOS system alert, zenity on Linux) with a `MessageLevel` icon and `MessageButtons`
+  (Ok, OkCancel, YesNo, YesNoCancel), shown off the event loop; the
+  `MessageAnswer` arrives through an `App::channel` sender. On Windows the
+  buttons take the modern style only in an executable whose manifest asks
+  for Common Controls 6. The showcase Windows page has Message boxes and
+  Window backdrop sections.
 - Bidirectional text (Unicode bidi, UAX #9): Hebrew, Arabic and other
   right-to-left scripts read right to left, also inside left-to-right
   text and the other way round, with mirrored brackets. A paragraph takes
