@@ -139,6 +139,14 @@ jobs:
           DISPLAY=:98 WEBKIT_DISABLE_DMABUF_RENDERER=1 timeout 120 ./target/debug/examples/skill_ui --smoke 5 | tee skill.log
           test "$(grep -c 'skill_ui: echo ok' skill.log)" -eq 5 && grep -q "skill_ui: cycles done" skill.log
 
+      # The self-drawn frame under a real window manager: dragged by its
+      # title bar and resized by its corner with pointer input.
+      - name: Self-drawn frame on X11 (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -yq openbox xdotool
+          timeout 120 scripts/x11-frame.sh
+
       # A scripted screen reader over AT-SPI (what Orca uses): it reads the
       # chat, moves the focus and clicks Send.
       - name: Screen reader (Linux, AT-SPI)

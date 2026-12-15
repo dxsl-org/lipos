@@ -9,7 +9,7 @@ Where Lipos's desktop adapter (`lipos-winit`) is checked, and how.
 | Windows Server 2025 x64 | `windows-latest` | smoke, two_windows, composer, tokio_events, screencast, skill_ui (+ WebView2 process gate), GPU present (WARP, forced), screen reader over UI Automation |
 | macOS Apple silicon | `macos-latest` | the same, GPU present on Metal |
 | macOS Intel | `macos-15-intel` | the same (paravirtual Metal GPU) |
-| Linux X11 | `ubuntu-24.04`, Xvfb | the same, GPU present on lavapipe (forced) |
+| Linux X11 | `ubuntu-24.04`, Xvfb | the same, GPU present on lavapipe (forced), self-drawn frame dragged and resized under openbox (`scripts/x11-frame.sh`) |
 | Linux Wayland | `ubuntu-24.04`, headless sway | smoke, two_windows, composer (data-control clipboard), tokio_events, screencast, skill_ui |
 
 ## Windows 11 desktop (2026-12-15, RTX 4070, 4K at 60 Hz)
@@ -25,7 +25,7 @@ button had to be pressed:
 | Webview window (`skill_ui`): page shown, `--smoke 5` echo round trips | OK |
 | Clipboard image paste (`composer`, Paste image) | OK, image shown |
 | Open dialog (`composer`, Attach…): title and Images filter | OK |
-| Drop files from Explorer onto the composer | not run yet |
+| Drop files from Explorer onto the composer | OK |
 | GPU presenter, 4K (`bench_present --backend both`) | CPU 113.8 fps, GPU 58.8 fps (vsync); idle 0 frames |
 | Screen reader tree and actions (`scripts/a11y-uia.ps1`) | OK |
 
