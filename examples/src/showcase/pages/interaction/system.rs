@@ -4,7 +4,6 @@
 use lipos::prelude::*;
 use lipos::shortcuts::KeyCombo;
 
-use super::super::overlays::act::act;
 use crate::showcase::{note, sample, section};
 
 pub fn sections() -> impl IntoNode {
@@ -20,6 +19,7 @@ fn shortcuts() -> impl IntoNode {
         "Shortcuts",
         "lipos::shortcuts: a window's Shortcuts (App::shortcuts().add(KeyCombo, action)) run before the focused widget; MenuItem::shortcut registers through the MenuBar (see Menus & overlays).",
         lipos::column![
+            sample("ShortcutArea::new(child).shortcut(..)", page_keys()),
             sample("KeyCombo::parse(\"Ctrl+S\")", Text::new(parsed("Ctrl+S"))),
             sample("Cmd = logo on macOS, Ctrl elsewhere", Text::new(parsed("Cmd+Shift+K"))),
             sample("Named keys", Text::new(parsed("Shift+F5"))),
@@ -28,6 +28,25 @@ fn shortcuts() -> impl IntoNode {
         ]
         .gap(8.0),
     )
+}
+
+/// This page's own keys: bound while the page is shown, gone when another
+/// page is picked.
+fn page_keys() -> impl IntoNode {
+    let count = Signal::new(0u32);
+    let bump = |by: i32| {
+        let count = count.clone();
+        move || count.update(|n| *n = n.saturating_add_signed(by))
+    };
+    ShortcutArea::new(Text::new(count.map(|n| {
+        format!("Ctrl+Shift+Up / Down on this page: {n} (Ctrl+Shift+R resets)")
+    })))
+    .shortcut(KeyCombo::parse("Ctrl+Shift+Up").unwrap(), bump(1))
+    .shortcut(KeyCombo::parse("Ctrl+Shift+Down").unwrap(), bump(-1))
+    .shortcut(KeyCombo::parse("Ctrl+Shift+R").unwrap(), {
+        let count = count.clone();
+        move || count.set(0)
+    })
 }
 
 /// A 64 × 64 BGRA gradient to copy as an image.
@@ -45,21 +64,21 @@ fn clipboard() -> impl IntoNode {
     let text = Signal::new(String::from("Xin chào, Lipos!"));
     let status = Signal::new(String::from("—"));
     let image = Signal::new(None::<Bitmap>);
-    let copy = act("Copy text", {
+    let copy = Button::new("Copy text").on_clicked_cx({
         let (text, status) = (text.clone(), status.clone());
         move |cx, _| {
             cx.platform().set_clipboard_text(&text.get());
             status.set(String::from("Text copied."));
         }
     });
-    let paste = act("Paste text", {
+    let paste = Button::new("Paste text").on_clicked_cx({
         let (text, status) = (text.clone(), status.clone());
         move |cx, _| match cx.platform().clipboard_text() {
             Some(t) => text.set(t),
             None => status.set(String::from("The clipboard holds no text.")),
         }
     });
-    let copy_image = act("Copy image", {
+    let copy_image = Button::new("Copy image").on_clicked_cx({
         let status = status.clone();
         move |cx, _| {
             if let Some(b) = gradient() {
@@ -68,7 +87,7 @@ fn clipboard() -> impl IntoNode {
             }
         }
     });
-    let paste_image = act("Paste image", {
+    let paste_image = Button::new("Paste image").on_clicked_cx({
         let (image, status) = (image.clone(), status.clone());
         move |cx, _| match cx.platform().clipboard_image() {
             Some(b) => {
@@ -94,7 +113,7 @@ fn clipboard() -> impl IntoNode {
 
 fn open_url() -> impl IntoNode {
     let result = Signal::new(String::from("—"));
-    let open = act("Open github.com", {
+    let open = Button::new("Open github.com").on_clicked_cx({
         let result = result.clone();
         move |cx, _| {
             let asked = cx.platform().open_url("https://github.com/");

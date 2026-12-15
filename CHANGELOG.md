@@ -21,9 +21,32 @@ version may break the API).
 - Window shortcuts wait while a modal dialog is open.
 - `Paint` is `#[non_exhaustive]` (it gained `Radial`; match it with a
   wildcard arm), and `Canvas` has a new required method, `paint_layer`.
+- `Node::activate` takes the `EventCx` (`fn activate(&mut self, cx:
+  &EventCx<'_>) -> bool`).
+- `App::show_toast` and `EventCx::show_toast` return a `ToastId`; a closure
+  that returned the call adds a `;`.
+- `lipos::navigation` is public. `StackNavigator` is moved by its
+  `Navigator` (`stack.navigator()`, cloned into the pages' buttons: `push`,
+  `pop`, `replace`, `can_pop`, `current`) and slides by itself on the app's
+  frames, anywhere in a tree: `tick_animation`, the `router` field and the
+  `&mut` `push`/`pop`/`can_pop` are gone, `StackNavigator::new` takes only
+  the `Router`, `Router::register` builders get the `&Navigator`, and
+  `Router::push`/`pop`/`replace` are gone (navigate through the
+  `Navigator`).
+- `LiposLook` has a new field, `mark_border` (the border of empty check
+  boxes and radios).
 
 ### Added
 
+- `Button::on_clicked_cx(|cx, bounds| ..)`: an action with the event context
+  and the button's bounds (a modal, a popup beside the button, a toast, the
+  clipboard), run on a click, Enter, the access key or an assistive
+  technology's click.
+- Toasts with `duration_ms: 0` stay until `App::dismiss_toast(id)` or
+  `EventCx::dismiss_toast(id)` removes them (any toast can be dismissed
+  early).
+- `ShortcutArea::new(child).shortcut(combo, action)`: window shortcuts bound
+  while that part of the tree is shown (a page's own keys).
 - Accessibility (`lipos::access`): nodes describe themselves
   (`Node::accessibility`, `Node::child_access` for keyed children,
   `Node::access_order`, `Node::reveal` for scrolling); `App::access_tree`,
@@ -271,6 +294,11 @@ version may break the API).
 - Design showcases: `cargo run -p lipos-examples --bin
   fluent|material|win32|cellos|cupertino` shows every widget and the ways to
   use it in that design, on any OS, light or dark.
+
+### Fixed
+
+- Lipos design: an empty check box or radio has a border that stands out
+  (3:1) on the light and the dark palette.
 
 ## [0.3.0] - unreleased
 

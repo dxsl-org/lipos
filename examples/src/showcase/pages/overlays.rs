@@ -2,14 +2,12 @@
 //! Menus & overlays: dialogs, the menu bar, context menus, tooltips, popups
 //! and toasts.
 
-pub(super) mod act;
 mod popups;
 
 use lipos::node::Node;
 use lipos::prelude::*;
 
 use crate::showcase::{note, sample, section, Env};
-use act::act;
 
 /// The page.
 pub fn page(_env: &Env) -> Box<dyn Node> {
@@ -24,7 +22,7 @@ fn dialogs() -> impl IntoNode {
         let result = result.clone();
         move || result.set(format!("Answered: {what}"))
     };
-    let alert = act("Dialog::alert", {
+    let alert = Button::new("Dialog::alert").on_clicked_cx({
         let ok = says("OK");
         move |cx, _| {
             cx.push_modal(Dialog::alert(
@@ -34,7 +32,7 @@ fn dialogs() -> impl IntoNode {
             ))
         }
     });
-    let confirm = act("Dialog::confirm", {
+    let confirm = Button::new("Dialog::confirm").on_clicked_cx({
         let (yes, no) = (says("Confirm"), says("Cancel"));
         move |cx, _| {
             cx.push_modal(Dialog::confirm(
@@ -45,7 +43,7 @@ fn dialogs() -> impl IntoNode {
             ))
         }
     });
-    let custom = act("Dialog::new + buttons", {
+    let custom = Button::new("Dialog::new + buttons").on_clicked_cx({
         let (save, discard, cancel) = (says("Save"), says("Don't save"), says("Cancel"));
         move |cx, _| {
             cx.push_modal(
@@ -59,9 +57,8 @@ fn dialogs() -> impl IntoNode {
             )
         }
     });
-    let bare = act("Dialog::new (title only)", |cx, _| {
-        cx.push_modal(Dialog::new("Escape or a click outside closes me"))
-    });
+    let bare = Button::new("Dialog::new (title only)")
+        .on_clicked_cx(|cx, _| cx.push_modal(Dialog::new("Escape or a click outside closes me")));
     section(
         "Dialog",
         "A blocking modal over a scrim, pushed with EventCx::push_modal; a button runs its action, then closes it. Escape or a click outside closes it too.",
