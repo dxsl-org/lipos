@@ -141,7 +141,7 @@ pub mod __lipos {
     pub use crate::popup::PopupHandle;
     pub use crate::render::{Color, Paint};
     pub use crate::text::{
-        FontWeight, HorizontalAlignment, TextOverflow, TextWrap, VerticalAlignment,
+        FontWeight, HorizontalAlignment, TextDirection, TextOverflow, TextWrap, VerticalAlignment,
     };
     pub use crate::widgets::KeyEvent;
     pub use crate::widgets::{AlignContent, AlignItems, FlexItem, FlexWrap, Justify, TextSpan};
