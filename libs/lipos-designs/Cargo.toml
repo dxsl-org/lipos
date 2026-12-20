@@ -29,7 +29,7 @@ lipos = []
 # Classic desktop: grey 3D bevels, square corners, no animation.
 classic = []
 # `native_design()`: the design for the OS the app is built for.
-native = ["fluent", "cupertino", "lipos"]
+native = ["fluent", "material", "cupertino", "lipos"]
 
 [package.metadata.docs.rs]
 all-features = true

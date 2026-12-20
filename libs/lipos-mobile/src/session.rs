@@ -198,27 +198,44 @@ impl MobileSession {
                 (Box::new(gpu), Backend::Gpu)
             }
             #[cfg(feature = "gpu")]
-            Backend::Auto => match GpuPresenter::new(raw.clone(), self.back.clone(), false) {
-                Ok(gpu) if gpu.fits(width, height) => (Box::new(gpu), Backend::Gpu),
-                Ok(_) => {
-                    self.emit_log(&format!(
-                        "lipos-mobile: surface {width}x{height} exceeds GPU texture limit; falling back to CPU"
-                    ));
+            Backend::Auto => {
+                // Apple's iOS Simulator paravirtual Metal device (`MTLSimDevice`)
+                // aborts inside wgpu-hal's Metal capability probe
+                // (`newIndirectCommandBufferWithDescriptor: 'not supported in the simulator'`).
+                // Use the CoreGraphics `SoftPresenter` on Simulator while keeping
+                // Metal `GpuPresenter` on physical iOS devices (`aarch64-apple-ios`).
+                if cfg!(all(target_os = "ios", target_abi = "sim")) {
+                    self.emit_log(
+                        "lipos-mobile: iOS Simulator detected; using CPU presenter to avoid MTLSimDevice abort",
+                    );
                     (
                         Box::new(SoftPresenter::new(raw.clone(), self.back.clone())?),
                         Backend::Cpu,
                     )
+                } else {
+                    match GpuPresenter::new(raw.clone(), self.back.clone(), false) {
+                        Ok(gpu) if gpu.fits(width, height) => (Box::new(gpu), Backend::Gpu),
+                        Ok(_) => {
+                            self.emit_log(&format!(
+                                "lipos-mobile: surface {width}x{height} exceeds GPU texture limit; falling back to CPU"
+                            ));
+                            (
+                                Box::new(SoftPresenter::new(raw.clone(), self.back.clone())?),
+                                Backend::Cpu,
+                            )
+                        }
+                        Err(reason) => {
+                            self.emit_log(&format!(
+                                "lipos-mobile: GPU presenter unavailable ({reason}); falling back to CPU"
+                            ));
+                            (
+                                Box::new(SoftPresenter::new(raw.clone(), self.back.clone())?),
+                                Backend::Cpu,
+                            )
+                        }
+                    }
                 }
-                Err(reason) => {
-                    self.emit_log(&format!(
-                        "lipos-mobile: GPU presenter unavailable ({reason}); falling back to CPU"
-                    ));
-                    (
-                        Box::new(SoftPresenter::new(raw.clone(), self.back.clone())?),
-                        Backend::Cpu,
-                    )
-                }
-            },
+            }
             #[cfg(not(feature = "gpu"))]
             Backend::Gpu | Backend::Auto => (
                 Box::new(SoftPresenter::new(raw.clone(), self.back.clone())?),

@@ -28,7 +28,7 @@ fn initial_message_rows() -> Vec<ShowcaseMessage> {
         },
         ShowcaseMessage {
             author: "Design".into(),
-            text: "Chuyển trực tiếp giữa Material 3 và Cupertino ngay trong app.".into(),
+            text: "Chuyển trực tiếp giữa Material 3, Cupertino, Fluent, Lipos và Classic ngay trong app.".into(),
         },
     ];
     for i in 1..=21 {
@@ -51,7 +51,8 @@ pub struct ShowcaseHandles {
     pub messages: Signal<ModelRc<ShowcaseMessage>>,
     /// Draft text in the Vietnamese message composer.
     pub draft: Signal<String>,
-    /// Active design index (`0` = Material 3, `1` = Cupertino).
+    /// Active design index (`0` = Material 3, `1` = Cupertino, `2` = Fluent,
+    /// `3` = Lipos, `4` = Classic).
     pub design_index: Signal<i32>,
     /// Dark mode flag.
     pub dark: Signal<bool>,
@@ -62,12 +63,12 @@ pub struct ShowcaseHandles {
 impl ShowcaseHandles {
     /// Reactive design system switched by the showcase's `"Theme"` button.
     pub fn design_value(&self) -> Computed<&'static dyn Design> {
-        self.design_index.map(|&idx| {
-            if idx == 0 {
-                &lipos_designs::MATERIAL as &'static dyn Design
-            } else {
-                &lipos_designs::CUPERTINO as &'static dyn Design
-            }
+        self.design_index.map(|&idx| match idx {
+            0 => &lipos_designs::MATERIAL as &'static dyn Design,
+            1 => &lipos_designs::CUPERTINO as &'static dyn Design,
+            2 => &lipos_designs::FLUENT as &'static dyn Design,
+            3 => &lipos_designs::LIPOS as &'static dyn Design,
+            _ => &lipos_designs::CLASSIC as &'static dyn Design,
         })
     }
 
@@ -171,7 +172,7 @@ pub fn build_ui() -> impl IntoNode {
 }
 
 /// Build a full [`App`] for Android and iOS with bundled Inter font and reactive
-/// Material 3 / Cupertino design & light/dark palette switching.
+/// 5-design (Material 3 / Cupertino / Fluent / Lipos / Classic) & light/dark switching.
 pub fn build_mobile_app(renderer: Box<dyn lipos::render::Renderer>) -> App {
     let (root, handles) = build_showcase();
     let mut app = App::new(root, renderer).with_font(lipos_fonts::INTER_REGULAR, 16.0);
@@ -242,5 +243,16 @@ mod tests {
         }
         assert_eq!(*handles.navigator.current().get(), "home");
         assert!(!h.app().back_requested());
+
+        // Cycle through all 5 design systems in both light and dark modes.
+        h.app().follow_design(handles.design_value());
+        h.app().follow_palette(handles.palette_value());
+        for idx in 0..=4 {
+            handles.design_index.set(idx);
+            for dark in [false, true] {
+                handles.dark.set(dark);
+                h.frame();
+            }
+        }
     }
 }

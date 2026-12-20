@@ -113,7 +113,11 @@ public final class LiposViewController: UIViewController {
 }
 
 public final class LiposView: UIView, UITextInput {
+    #if targetEnvironment(simulator)
+    public override class var layerClass: AnyClass { CALayer.self }
+    #else
     public override class var layerClass: AnyClass { CAMetalLayer.self }
+    #endif
 
     private var app: OpaquePointer?
     private var proxy: LiposWeakProxy?
