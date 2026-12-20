@@ -29,6 +29,7 @@ pub const SWIFT_SHELL_SOURCE: &str = include_str!("../swift/LiposShell.swift");
 macro_rules! export_main {
     (app: $make_app:expr) => {
         #[cfg(target_os = "ios")]
+        #[allow(missing_docs)]
         #[no_mangle]
         pub extern "C" fn lipos_ios_app_create(
             callbacks: $crate::LiposIosCallbacks,
@@ -38,6 +39,7 @@ macro_rules! export_main {
     };
     ($make_root:expr) => {
         #[cfg(target_os = "ios")]
+        #[allow(missing_docs)]
         #[no_mangle]
         pub extern "C" fn lipos_ios_app_create(
             callbacks: $crate::LiposIosCallbacks,

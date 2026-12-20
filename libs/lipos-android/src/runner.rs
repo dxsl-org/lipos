@@ -246,8 +246,10 @@ fn load_system_fonts(session: &mut MobileSession) {
 fn build_platform(app: &AndroidApp) -> Option<AndroidPlatform> {
     // SAFETY: `AndroidApp` guarantees valid `JavaVM` and `Activity` pointers for its lifetime.
     let vm = unsafe { jni::JavaVM::from_raw(app.vm_as_ptr().cast()).ok()? };
-    let env = vm.attach_current_thread().ok()?;
-    let obj = unsafe { jni::objects::JObject::from_raw(app.activity_as_ptr().cast()) };
-    let global = env.new_global_ref(obj).ok()?;
+    let global = {
+        let env = vm.attach_current_thread().ok()?;
+        let obj = unsafe { jni::objects::JObject::from_raw(app.activity_as_ptr().cast()) };
+        env.new_global_ref(obj).ok()?
+    };
     Some(AndroidPlatform::new(Arc::new(vm), global))
 }

@@ -60,6 +60,7 @@ where
 macro_rules! export_main {
     (app: $make_app:expr) => {
         #[cfg(target_os = "android")]
+        #[allow(missing_docs)]
         #[no_mangle]
         pub fn android_main(app: $crate::AndroidApp) {
             $crate::run_app(app, $crate::Backend::Auto, $make_app);
@@ -67,6 +68,7 @@ macro_rules! export_main {
     };
     ($make_root:expr) => {
         #[cfg(target_os = "android")]
+        #[allow(missing_docs)]
         #[no_mangle]
         pub fn android_main(app: $crate::AndroidApp) {
             $crate::run(app, $make_root);

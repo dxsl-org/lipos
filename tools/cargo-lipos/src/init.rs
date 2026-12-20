@@ -99,6 +99,11 @@ pub fn scaffold_project(opts: &InitOptions) -> Result<Vec<PathBuf>, String> {
             false,
         ),
         (
+            mobile_root.join("android/gradle.properties"),
+            templates::ANDROID_GRADLE_PROPERTIES.to_string(),
+            false,
+        ),
+        (
             mobile_root.join("android/build.gradle.kts"),
             vars.render(templates::ANDROID_ROOT_BUILD_GRADLE)?,
             false,
@@ -255,7 +260,15 @@ mod tests {
             force: false,
         };
         let written = scaffold_project(&opts).unwrap();
-        assert_eq!(written.len(), 12);
+        assert_eq!(written.len(), 13);
+        assert!(
+            fs::read_to_string(dir.join("mobile/android/gradle.properties"))
+                .unwrap()
+                .contains("android.useAndroidX=true")
+        );
+        assert!(fs::read_to_string(dir.join("mobile/ios/project.yml"))
+            .unwrap()
+            .contains("LiposSceneDelegate"));
 
         // Zero unresolved placeholders across every generated file.
         for path in &written {

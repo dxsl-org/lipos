@@ -4,6 +4,8 @@
 
 /// Android `settings.gradle.kts` template.
 pub const ANDROID_SETTINGS_GRADLE: &str = include_str!("../templates/android/settings.gradle.kts");
+/// Android `gradle.properties` template (enables AndroidX for AGP 8.x).
+pub const ANDROID_GRADLE_PROPERTIES: &str = include_str!("../templates/android/gradle.properties");
 /// Android root `build.gradle.kts` template.
 pub const ANDROID_ROOT_BUILD_GRADLE: &str = include_str!("../templates/android/build.gradle.kts");
 /// Android `:app` module `build.gradle.kts` template.

@@ -11,6 +11,16 @@ targets:
       - path: Sources
     info:
       path: Info.plist
+      properties:
+        CFBundleDisplayName: "{{app_name}}"
+        CADisableMinimumFrameDurationOnPhone: true
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Default Configuration
+                UISceneDelegateClassName: LiposSceneDelegate
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: "{{app_id}}"
@@ -24,5 +34,7 @@ targets:
           - "-l{{lib_name}}"
     dependencies:
       - sdk: UIKit.framework
+      - sdk: Foundation.framework
+      - sdk: CoreGraphics.framework
       - sdk: Metal.framework
       - sdk: QuartzCore.framework
