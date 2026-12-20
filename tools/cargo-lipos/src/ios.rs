@@ -68,6 +68,7 @@ pub fn plan_ios_build(opts: &BuildOptions) -> Result<Vec<CommandSpec>, String> {
             sdk.into(),
             "-derivedDataPath".into(),
             "build".into(),
+            "ARCHS=arm64".into(),
             "CODE_SIGNING_ALLOWED=NO".into(),
             "build".into(),
         ],
