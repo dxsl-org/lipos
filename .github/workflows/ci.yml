@@ -26,7 +26,7 @@ jobs:
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master 2026-11-10
         with:
           toolchain: stable
-          targets: riscv64gc-unknown-none-elf,x86_64-pc-windows-gnu,aarch64-apple-darwin
+          targets: riscv64gc-unknown-none-elf,x86_64-pc-windows-gnu,aarch64-apple-darwin,aarch64-linux-android,x86_64-linux-android,aarch64-apple-ios,aarch64-apple-ios-sim
           components: rustfmt,clippy
 
       # lipos-webview builds on WebKitGTK.
@@ -44,6 +44,26 @@ jobs:
             cargo +stable check --locked -p lipos-winit --all-targets --target "$t"
           done
           cargo +stable check --locked -p lipos-webview --all-targets --target x86_64-pc-windows-gnu
+
+      # Mobile adapters on Android and iOS targets: fast type-check on every PR.
+      - name: Mobile adapters on Android and iOS targets
+        run: |
+          NDK_DIR="${ANDROID_NDK_LATEST_HOME:-$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -n 1)}"
+          NDK_BIN="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC_aarch64_linux_android="$NDK_BIN/aarch64-linux-android26-clang"
+          export CXX_aarch64_linux_android="$NDK_BIN/aarch64-linux-android26-clang++"
+          export AR_aarch64_linux_android="$NDK_BIN/llvm-ar"
+          export CC_x86_64_linux_android="$NDK_BIN/x86_64-linux-android26-clang"
+          export CXX_x86_64_linux_android="$NDK_BIN/x86_64-linux-android26-clang++"
+          export AR_x86_64_linux_android="$NDK_BIN/llvm-ar"
+          for t in aarch64-linux-android x86_64-linux-android; do
+            cargo +stable check --locked -p lipos-mobile -p lipos-android --target "$t"
+            cargo +stable check --locked -p lipos-mobile-showcase --lib --target "$t"
+          done
+          for t in aarch64-apple-ios aarch64-apple-ios-sim; do
+            cargo +stable check --locked -p lipos-mobile -p lipos-ios --target "$t"
+            cargo +stable check --locked -p lipos-mobile-showcase --lib --target "$t"
+          done
 
   deny:
     name: cargo-deny
@@ -345,4 +365,139 @@ jobs:
           path: |
             smoke.png
             sway.log
+          if-no-files-found: warn
+
+  # Native Android showcase build + headless API 34 x86_64 emulator smoke test.
+  mobile-android-smoke:
+    name: Mobile smoke (Android)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install the stable toolchain with Android targets
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master 2026-11-10
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - name: Install cargo-ndk
+        run: cargo install --locked cargo-ndk@3.5.4
+
+      - name: Scaffold and build Android showcase APK
+        run: |
+          cargo run --locked -p cargo-lipos -- mobile doctor
+          cargo run --locked -p cargo-lipos -- mobile init \
+            --dir examples/mobile-showcase \
+            --app-id dev.lipos.showcase \
+            --name MobileShowcase \
+            --lib-name lipos_mobile_showcase
+          cargo run --locked -p cargo-lipos -- mobile build --platform android --dir examples/mobile-showcase
+
+      - name: Run headless API 34 emulator smoke (when KVM is available)
+        run: |
+          APK="examples/mobile-showcase/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          unzip -l "$APK" | grep -F "lib/arm64-v8a/liblipos_mobile_showcase.so"
+          unzip -l "$APK" | grep -F "lib/x86_64/liblipos_mobile_showcase.so"
+          if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
+            echo "KVM unavailable on runner; verified full Android APK build artifact only." | tee android-smoke.log
+            exit 0
+          fi
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "system-images;android-34;google_apis;x86_64" "platform-tools" "emulator"
+          echo "no" | "$AVDMANAGER" create avd --force -n lipos_ci -k "system-images;android-34;google_apis;x86_64"
+          "$ANDROID_HOME/emulator/emulator" -avd lipos_ci -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect > emulator.log 2>&1 &
+          EMU_PID=$!
+          trap 'kill "$EMU_PID" 2>/dev/null || true' EXIT
+          adb wait-for-device
+          for _ in $(seq 90); do
+            [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break
+            sleep 2
+          done
+          adb logcat -c
+          adb install -r "$APK"
+          adb shell setprop debug.lipos.smoke 4000
+          adb shell am start -W -n dev.lipos.showcase/dev.lipos.LiposActivity --es LIPOS_SMOKE 4000
+          sleep 3
+          adb exec-out screencap -p > android-smoke.png || true
+          sleep 3
+          adb logcat -d -v time RustStdoutStderr:V Lipos:V *:S > android-smoke.log
+          cat android-smoke.log
+          grep -q "smoke: painted" android-smoke.log && grep -q "smoke: closing" android-smoke.log
+
+      - name: Keep Android build and smoke artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: smoke-android
+          path: |
+            examples/mobile-showcase/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            android-smoke.png
+            android-smoke.log
+          if-no-files-found: warn
+
+  # Native iOS showcase build + iPhone Simulator smoke test.
+  mobile-ios-smoke:
+    name: Mobile smoke (iOS)
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install the stable toolchain with iOS targets
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master 2026-11-10
+        with:
+          toolchain: stable
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Scaffold and build iOS Simulator showcase app
+        run: |
+          cargo run --locked -p cargo-lipos -- mobile doctor
+          cargo run --locked -p cargo-lipos -- mobile init \
+            --dir examples/mobile-showcase \
+            --app-id dev.lipos.showcase \
+            --name MobileShowcase \
+            --lib-name lipos_mobile_showcase
+          cargo run --locked -p cargo-lipos -- mobile build --platform ios --sim --dir examples/mobile-showcase
+
+      - name: Run iPhone Simulator smoke
+        run: |
+          APP="examples/mobile-showcase/mobile/ios/build/Build/Products/Debug-iphonesimulator/MobileShowcase.app"
+          test -d "$APP"
+          UDID=$(python3 -c 'import json, subprocess; d = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"])); print(next(dev["udid"] for rt, devs in d["devices"].items() if "iOS" in rt for dev in devs if "iPhone" in dev["name"]))')
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          SIMCTL_CHILD_LIPOS_SMOKE=4000 xcrun simctl launch --console-pty "$UDID" dev.lipos.showcase > ios-smoke.log 2>&1 &
+          LAUNCH_PID=$!
+          sleep 2
+          xcrun simctl io "$UDID" screenshot ios-smoke.png || true
+          for _ in $(seq 30); do
+            kill -0 "$LAUNCH_PID" 2>/dev/null || break
+            sleep 1
+          done
+          if kill -0 "$LAUNCH_PID" 2>/dev/null; then
+            kill "$LAUNCH_PID" 2>/dev/null || true
+          fi
+          STATUS=0
+          wait "$LAUNCH_PID" || STATUS=$?
+          cat ios-smoke.log
+          xcrun simctl shutdown "$UDID" || true
+          test "$STATUS" -eq 0
+          grep -q "smoke: painted" ios-smoke.log && grep -q "smoke: closing" ios-smoke.log
+
+      - name: Keep iOS smoke artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: smoke-ios
+          path: |
+            ios-smoke.png
+            ios-smoke.log
           if-no-files-found: warn

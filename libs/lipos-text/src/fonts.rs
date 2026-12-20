@@ -128,6 +128,24 @@ impl Default for Fonts {
 }
 
 impl Fonts {
+    /// Drop cached shaped runs, shaping plans, and rasterized glyph bitmaps
+    /// (for example in response to a mobile memory warning). Registered font
+    /// faces stay intact and rebuild caches lazily on the next paint.
+    pub fn clear_caches(&self) {
+        self.runs.borrow_mut().clear();
+        self.plans.borrow_mut().clear();
+        self.missing.borrow_mut().clear();
+        #[cfg(feature = "color-glyphs")]
+        self.no_emoji.borrow_mut().clear();
+        for entry in self.entries.borrow().iter() {
+            if let Some(atlas) = entry.atlas.borrow_mut().as_mut() {
+                atlas.clear_cache();
+            }
+            #[cfg(feature = "color-glyphs")]
+            entry.color.borrow_mut().clear();
+        }
+    }
+
     /// The bundled faces, none loaded yet.
     pub fn new() -> Self {
         let entries = BUNDLED_NAMES

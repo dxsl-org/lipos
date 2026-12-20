@@ -59,6 +59,7 @@ pub struct SoftPresenter {
     surface: softbuffer::Surface<Rc<Window>, Rc<Window>>,
     back: SharedTarget<BufferTarget>,
     size: (u32, u32),
+    configured_size: (u32, u32),
     key: Option<[u8; 3]>,
 }
 
@@ -73,6 +74,7 @@ impl SoftPresenter {
             surface,
             back,
             size: (0, 0),
+            configured_size: (0, 0),
             key: None,
         })
     }
@@ -87,10 +89,11 @@ impl SoftPresenter {
         let (Some(w), Some(h)) = (NonZeroU32::new(width), NonZeroU32::new(height)) else {
             return Ok(());
         };
-        // Only when a commit follows: on Wayland it asks for a frame
-        // callback, and one asked for without a commit stops every redraw.
-        self.surface.window().pre_present_notify();
-        self.surface.resize(w, h)?;
+        let window = Rc::clone(self.surface.window());
+        if self.configured_size != (width, height) {
+            self.surface.resize(w, h)?;
+            self.configured_size = (width, height);
+        }
         let mut buffer = self.surface.buffer_mut()?;
         let full = PixelRect {
             x: 0,
@@ -105,15 +108,31 @@ impl SoftPresenter {
         let back = self.back.borrow();
         let mut shown = Vec::with_capacity(rects.len());
         for &rect in rects {
+            let x0 = i64::from(rect.x).clamp(0, i64::from(width)) as u32;
+            let y0 = i64::from(rect.y).clamp(0, i64::from(height)) as u32;
+            let x1 = (i64::from(rect.x) + i64::from(rect.w)).clamp(0, i64::from(width)) as u32;
+            let y1 = (i64::from(rect.y) + i64::from(rect.h)).clamp(0, i64::from(height)) as u32;
+            let (Some(rw), Some(rh)) = (
+                NonZeroU32::new(x1.saturating_sub(x0)),
+                NonZeroU32::new(y1.saturating_sub(y0)),
+            ) else {
+                continue;
+            };
             copy_rect(back.pixels(), &mut buffer, width, rect, self.key);
             shown.push(softbuffer::Rect {
-                x: rect.x.max(0) as u32,
-                y: rect.y.max(0) as u32,
-                width: NonZeroU32::new(rect.w).unwrap_or(w),
-                height: NonZeroU32::new(rect.h).unwrap_or(h),
+                x: x0,
+                y: y0,
+                width: rw,
+                height: rh,
             });
         }
         drop(back);
+        if shown.is_empty() {
+            return Ok(());
+        }
+        // Only when a commit follows: on Wayland it asks for a frame
+        // callback, and one asked for without a commit stops every redraw.
+        window.pre_present_notify();
         buffer.present_with_damage(&shown)
     }
 }

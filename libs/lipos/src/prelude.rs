@@ -8,10 +8,13 @@
 
 pub use crate::date::{Date, DateLabels, Time};
 pub use crate::event::{Event, KeyCode, Modifiers, MouseButton};
+pub use crate::insets::{EdgeInsets, SafeEdges};
 pub use crate::layout::Length;
 pub use crate::model::{Model, ModelEvent, ModelNotify, ModelRc, VecModel};
 pub use crate::node::IntoNode;
-pub use crate::platform::CursorIcon;
+pub use crate::platform::{
+    AutoCapitalize, CursorIcon, HapticKind, ReturnKeyAction, TextInputConfig, TextInputKind,
+};
 pub use crate::popup::{Placement, PopupHandle};
 pub use crate::render::{Bitmap, Color, Paint, Texture};
 pub use crate::signal::{Computed, Signal};

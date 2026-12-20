@@ -34,45 +34,56 @@ pub enum Placement {
 /// The top-left corner of a popup of `size` placed by `placement` next to
 /// `anchor` in a window of `window` size.
 pub fn place(anchor: Rect, size: Size, window: Size, placement: Placement) -> Point {
-    // `start` when the popup fits there, else `flipped` when that fits, else
-    // `start` pulled back inside the window.
-    let pick = |start: f32, flipped: f32, len: f32, room: f32| {
-        if start + len <= room || flipped < 0.0 {
-            start.min(room - len).max(0.0)
+    place_in(
+        anchor,
+        size,
+        Rect::from_origin_size(Point::ZERO, window),
+        placement,
+    )
+}
+
+/// Like [`place`], keeping the popup inside `bounds` (the unobstructed safe
+/// area above any virtual keyboard).
+pub fn place_in(anchor: Rect, size: Size, bounds: Rect, placement: Placement) -> Point {
+    let pick = |start: f32, flipped: f32, len: f32, lo: f32, hi: f32| {
+        if start + len <= hi || flipped < lo {
+            start.min(hi - len).max(lo)
         } else {
-            flipped
+            flipped.min(hi - len).max(lo)
         }
     };
-    let clamp = |v: f32, len: f32, room: f32| v.min(room - len).max(0.0);
+    let clamp = |v: f32, len: f32, lo: f32, hi: f32| v.min(hi - len).max(lo);
+    let (min_x, max_x) = (bounds.x, bounds.x + bounds.w);
+    let (min_y, max_y) = (bounds.y, bounds.y + bounds.h);
     let (bottom, right) = (anchor.y + anchor.h, anchor.x + anchor.w);
     let (x, y) = match placement {
         Placement::Below => (
-            clamp(anchor.x, size.w, window.w),
-            pick(bottom, anchor.y - size.h, size.h, window.h),
+            clamp(anchor.x, size.w, min_x, max_x),
+            pick(bottom, anchor.y - size.h, size.h, min_y, max_y),
         ),
         Placement::Above => (
-            clamp(anchor.x, size.w, window.w),
-            if anchor.y - size.h >= 0.0 {
-                anchor.y - size.h
+            clamp(anchor.x, size.w, min_x, max_x),
+            if anchor.y - size.h >= min_y {
+                (anchor.y - size.h).min(max_y - size.h).max(min_y)
             } else {
-                pick(bottom, anchor.y - size.h, size.h, window.h)
+                pick(bottom, anchor.y - size.h, size.h, min_y, max_y)
             },
         ),
         Placement::Right => (
-            pick(right, anchor.x - size.w, size.w, window.w),
-            clamp(anchor.y, size.h, window.h),
+            pick(right, anchor.x - size.w, size.w, min_x, max_x),
+            clamp(anchor.y, size.h, min_y, max_y),
         ),
         Placement::Left => (
-            if anchor.x - size.w >= 0.0 {
-                anchor.x - size.w
+            if anchor.x - size.w >= min_x {
+                (anchor.x - size.w).min(max_x - size.w).max(min_x)
             } else {
-                pick(right, anchor.x - size.w, size.w, window.w)
+                pick(right, anchor.x - size.w, size.w, min_x, max_x)
             },
-            clamp(anchor.y, size.h, window.h),
+            clamp(anchor.y, size.h, min_y, max_y),
         ),
         Placement::At(p) => (
-            pick(p.x, p.x - size.w, size.w, window.w),
-            pick(p.y, p.y - size.h, size.h, window.h),
+            pick(p.x, p.x - size.w, size.w, min_x, max_x),
+            pick(p.y, p.y - size.h, size.h, min_y, max_y),
         ),
     };
     Point::new(x, y)
@@ -136,12 +147,20 @@ impl Placed {
 impl Node for Placed {
     fn layout(&mut self, constraints: Constraints, cx: &mut LayoutCx<'_>) -> Size {
         let window = constraints.max;
-        let size = self
-            .child
-            .measure(Constraints::new(Point::ZERO, window), cx);
-        let size = Size::new(size.w.min(window.w), size.h.min(window.h));
+        let safe = cx.safe_area();
+        let kbd = cx.keyboard_insets();
+        let bottom = safe.bottom.max(kbd.bottom);
+        let usable = Rect::new(
+            safe.left.min(window.w),
+            safe.top.min(window.h),
+            (window.w - safe.left - safe.right).max(0.0),
+            (window.h - safe.top - bottom).max(0.0),
+        );
+        let max = Size::new(usable.w, usable.h);
+        let size = self.child.measure(Constraints::new(Point::ZERO, max), cx);
+        let size = Size::new(size.w.min(usable.w), size.h.min(usable.h));
         let (anchor, placement) = self.target();
-        let at = place(anchor, size, window, placement);
+        let at = place_in(anchor, size, usable, placement);
         self.child.layout(Constraints::new(at, size), cx)
     }
 

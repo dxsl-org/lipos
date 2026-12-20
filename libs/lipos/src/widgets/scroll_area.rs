@@ -19,13 +19,16 @@
 
 extern crate alloc;
 use crate::canvas::Radii;
-use alloc::boxed::Box;
+use alloc::{boxed::Box, rc::Rc, vec::Vec};
 use core::cell::Cell;
 
+use super::touch_scroll::{TouchScrollAction, TouchScroller};
+use crate::dirty::{Clock, DirtyRegion};
 use crate::event::{Event, EventCx};
 use crate::layout::{Constraints, LayoutCx, Point, Rect, Size, UNBOUNDED};
 use crate::node::Node;
 use crate::render_ctx::RenderCtx;
+use crate::signal::SubscriptionHandle;
 
 const SCROLL_SPEED: f32 = 30.0;
 
@@ -50,6 +53,8 @@ pub struct ScrollArea {
     laid_at: Cell<Point>,
     /// Scroll bar width from the theme at the last layout or measure.
     bar_w: Cell<f32>,
+    /// Shared touch-drag and fling physics.
+    touch: Rc<TouchScroller>,
 }
 
 impl ScrollArea {
@@ -67,6 +72,7 @@ impl ScrollArea {
             scrolled: Cell::new(false),
             laid_at: Cell::new(Point::ZERO),
             bar_w: Cell::new(crate::theme::Metrics::DEFAULT.scrollbar_width),
+            touch: Rc::new(TouchScroller::in_place()),
         }
     }
 
@@ -118,6 +124,39 @@ impl ScrollArea {
     fn max_scroll(&self) -> f32 {
         (self.content_height.get() - self.bounds_cache.get().h).max(0.0)
     }
+
+    /// Shift scroll offsets by `delta` (positive moves content down/right,
+    /// reducing scroll offset) and request an in-place layout + repaint.
+    fn apply_scroll_delta(&self, delta: Point, cx: Option<&EventCx<'_>>) -> bool {
+        let old_x = self.scroll_x.get();
+        let old_y = self.scroll_y.get();
+        let new_y = (old_y - delta.y).clamp(0.0, self.max_scroll());
+        let new_x = if self.horizontal {
+            (old_x - delta.x).clamp(0.0, self.max_scroll_x())
+        } else {
+            0.0
+        };
+        if new_y == old_y && new_x == old_x {
+            return false;
+        }
+        let dy = old_y - new_y;
+        let sideways = self.horizontal || new_x != old_x;
+        self.scroll_y.set(new_y);
+        self.scroll_x.set(new_x);
+        self.scrolled.set(true);
+        if let Some(cx) = cx {
+            let b = self.bounds_cache.get();
+            cx.relayout_in_place();
+            if sideways {
+                cx.repaint(b);
+            } else {
+                let bar = self.bar_w.get();
+                cx.repaint_scrolled(Rect::new(b.x, b.y, (b.w - bar).max(0.0), b.h), dy);
+                cx.repaint(Rect::new(b.x + b.w - bar, b.y, bar, b.h));
+            }
+        }
+        true
+    }
 }
 
 impl Node for ScrollArea {
@@ -164,6 +203,12 @@ impl Node for ScrollArea {
     }
 
     fn layout_in_place(&mut self, cx: &mut LayoutCx<'_>) -> bool {
+        if self.touch.has_step() {
+            let step = self.touch.take_step();
+            if !self.apply_scroll_delta(step, None) {
+                self.touch.stop_fling();
+            }
+        }
         let Some(constraints) = self.last.get().filter(|_| self.scrolled.get()) else {
             return false;
         };
@@ -282,6 +327,7 @@ impl Node for ScrollArea {
                 delta_y,
                 unit,
             } if b.contains(*pos) => {
+                self.touch.stop_fling();
                 // The sideways part goes to the content first (a wide code
                 // block or table scrolls inside itself), then to this area.
                 let sideways = *delta_x != 0.0 && {
@@ -295,34 +341,48 @@ impl Node for ScrollArea {
                 };
                 let delta_x = if sideways { 0.0 } else { *delta_x };
                 // delta_y: negative = scroll down (conventional mouse wheel direction)
-                let new_y = (self.scroll_y.get() - unit.to_pixels(*delta_y, SCROLL_SPEED))
-                    .clamp(0.0, self.max_scroll());
-                let new_x = if self.horizontal {
-                    (self.scroll_x.get() - unit.to_pixels(delta_x, SCROLL_SPEED))
-                        .clamp(0.0, self.max_scroll_x())
-                } else {
-                    0.0
-                };
-                if new_y != self.scroll_y.get() || new_x != self.scroll_x.get() {
-                    let dy = self.scroll_y.get() - new_y;
-                    let sideways = self.horizontal || new_x != self.scroll_x.get();
-                    self.scroll_y.set(new_y);
-                    self.scroll_x.set(new_x);
-                    self.scrolled.set(true);
-                    cx.relayout_in_place();
-                    if sideways {
-                        cx.repaint(b);
-                    } else {
-                        // The content moves as drawn; the bar is redrawn.
-                        let bar = self.bar_w.get();
-                        cx.repaint_scrolled(Rect::new(b.x, b.y, (b.w - bar).max(0.0), b.h), dy);
-                        cx.repaint(Rect::new(b.x + b.w - bar, b.y, bar, b.h));
-                    }
-                }
+                let delta = Point::new(
+                    unit.to_pixels(delta_x, SCROLL_SPEED),
+                    unit.to_pixels(*delta_y, SCROLL_SPEED),
+                );
+                self.apply_scroll_delta(delta, Some(cx));
                 true
+            }
+            Event::TouchBegin { .. }
+            | Event::TouchMove { .. }
+            | Event::TouchEnd { .. }
+            | Event::TouchCancel { .. } => {
+                let can_x = self.horizontal && self.max_scroll_x() > 0.0;
+                let can_y = self.max_scroll() > 0.0;
+                match self.touch.on_event(event, b, can_x, can_y) {
+                    TouchScrollAction::PassToChild => {
+                        let consumed = self.child.event(event, cx);
+                        if matches!(event, Event::TouchBegin { .. }) && cx.is_touch_captured() {
+                            self.touch.cancel_finger();
+                        }
+                        consumed
+                    }
+                    TouchScrollAction::CancelChildAndScroll { finger_id, delta } => {
+                        let _ = self.child.event(&Event::TouchCancel { finger_id }, cx);
+                        self.apply_scroll_delta(delta, Some(cx));
+                        true
+                    }
+                    TouchScrollAction::Scroll(delta) => {
+                        self.apply_scroll_delta(delta, Some(cx));
+                        true
+                    }
+                    TouchScrollAction::Consume => true,
+                }
             }
             _ => self.child.event(event, cx),
         }
+    }
+
+    fn collect_dirty_handles(&mut self, region: DirtyRegion) -> Vec<SubscriptionHandle> {
+        let clock: Rc<dyn Clock> = self.touch.clone();
+        region.borrow_mut().add_clock(&clock);
+        self.touch.watch(region, self.bounds_cache.get());
+        Vec::new()
     }
 
     fn child_count(&self) -> usize {

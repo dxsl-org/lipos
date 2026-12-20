@@ -59,6 +59,35 @@ const CURSORS: &[(&str, &str)] = &[
     ("move", "Move"),
     ("not_allowed", "NotAllowed"),
 ];
+const SAFE_EDGES: &[(&str, &str)] = &[
+    ("none", "NONE"),
+    ("top", "TOP"),
+    ("right", "RIGHT"),
+    ("bottom", "BOTTOM"),
+    ("left", "LEFT"),
+    ("horizontal", "HORIZONTAL"),
+    ("vertical", "VERTICAL"),
+    ("all", "ALL"),
+];
+const INPUT_TYPES: &[(&str, &str)] = &[
+    ("text", "Text"),
+    ("multiline", "Multiline"),
+    ("email", "Email"),
+    ("number", "Number"),
+    ("decimal", "Decimal"),
+    ("phone", "Phone"),
+    ("password", "Password"),
+    ("url", "Url"),
+    ("search", "Search"),
+];
+const RETURN_KEYS: &[(&str, &str)] = &[
+    ("default", "Default"),
+    ("done", "Done"),
+    ("go", "Go"),
+    ("next", "Next"),
+    ("search", "Search"),
+    ("send", "Send"),
+];
 
 const STACK: &[PropSpec] = &[
     PADDING,
@@ -351,6 +380,16 @@ pub(crate) const WIDGETS: &[Widget] = &[
             method("placeholder", Slot::Value(Kind::Str), "placeholder"),
             method("multiline", Slot::Fixed(Kind::Bool), "multiline"),
             method("password", Slot::Fixed(Kind::Bool), "password"),
+            method(
+                "input_type",
+                Slot::Enum("TextInputKind", INPUT_TYPES),
+                "input_type",
+            ),
+            method(
+                "return_key",
+                Slot::Enum("ReturnKeyAction", RETURN_KEYS),
+                "return_key",
+            ),
             method("read_only", Slot::Fixed(Kind::Bool), "read_only"),
             method("max_length", Slot::Fixed(Kind::Count), "max_length"),
             FONT_SIZE,
@@ -477,6 +516,17 @@ pub(crate) const WIDGETS: &[Widget] = &[
         "ScrollArea",
         "ui::ScrollArea::new",
         &[method("horizontal", Slot::Flag, "horizontal")],
+        &[],
+        Children::One,
+    ),
+    widget(
+        "SafeArea",
+        "ui::SafeArea::new",
+        &[
+            method("edges", Slot::Enum("SafeEdges", SAFE_EDGES), "edges"),
+            method("avoid_keyboard", Slot::Fixed(Kind::Bool), "avoid_keyboard"),
+            PADDING,
+        ],
         &[],
         Children::One,
     ),
@@ -737,6 +787,7 @@ mod tests {
             include_str!("../../tests/fixtures/data.lipos"),
             include_str!("../../tests/fixtures/pickers.lipos"),
             include_str!("../../tests/fixtures/media.lipos"),
+            include_str!("../../tests/fixtures/mobile.lipos"),
         ]
         .concat();
         let has = |needle: String| fixture.contains(&needle);

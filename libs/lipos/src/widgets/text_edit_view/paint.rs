@@ -8,6 +8,7 @@ use super::View;
 use crate::layout::{Point, Rect};
 use crate::render_ctx::RenderCtx;
 use crate::widgets::text_edit::{inner, TextEdit, PADDING};
+use crate::widgets::text_handles::{paint_handle, HandleEnd};
 
 impl TextEdit {
     /// Placeholder or text, selection, composition and caret.
@@ -42,13 +43,22 @@ impl TextEdit {
             b.y + top - view.scroll.y,
         );
         let lh = view.line_height();
+        let mut tips = None;
         if focused && editor.has_selection() {
             let fill = cx.theme.accent().with_alpha(90);
-            for (row, x0, x1) in view.spans(editor.selection()) {
+            let sel = editor.selection();
+            for (row, x0, x1) in view.spans(sel.clone()) {
                 let r = Rect::new(origin.x + x0, origin.y + row as f32 * lh, x1 - x0, lh);
                 cx.canvas.fill_rect(r, fill);
             }
+            let s_caret = view.caret(sel.start).offset(origin.x, origin.y);
+            let e_caret = view.caret(sel.end).offset(origin.x, origin.y);
+            tips = Some((
+                Point::new(s_caret.x, s_caret.y + s_caret.h),
+                Point::new(e_caret.x, e_caret.y + e_caret.h),
+            ));
         }
+        self.handle_tips.set(tips);
         let color = cx.theme.text_primary();
         for (row, line) in view.layout.lines.iter().enumerate() {
             let at = Point::new(origin.x + view.line_x[row], origin.y + row as f32 * lh);
@@ -71,6 +81,20 @@ impl TextEdit {
         self.caret_area.set(focused.then_some(screen));
         drop(editor);
         *self.view.borrow_mut() = view;
+    }
+
+    /// Paint teardrop touch selection handles (outside the text clip so handles
+    /// hanging below single-line fields stay visible).
+    pub(in crate::widgets) fn paint_touch_handles(&self, cx: &mut RenderCtx<'_>) {
+        if !self.touch_handles.get() || !self.focused.get() {
+            return;
+        }
+        let Some((start, end)) = self.handle_tips.get() else {
+            return;
+        };
+        let accent = cx.theme.accent();
+        paint_handle(cx.canvas, start, HandleEnd::Start, accent);
+        paint_handle(cx.canvas, end, HandleEnd::End, accent);
     }
 
     /// The hint of an empty field, at the side its direction starts from.

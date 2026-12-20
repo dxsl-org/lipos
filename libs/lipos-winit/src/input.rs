@@ -7,7 +7,7 @@
 
 use lipos::event::{Event, KeyCode, Modifiers, MouseButton, ScrollUnit};
 use lipos::layout::Point;
-use winit::event::{ElementState, MouseScrollDelta};
+use winit::event::{ElementState, MouseScrollDelta, Touch, TouchPhase};
 use winit::keyboard::{Key, ModifiersState, NamedKey};
 
 pub fn modifiers(state: ModifiersState) -> Modifiers {
@@ -109,6 +109,18 @@ pub fn scroll(delta: MouseScrollDelta, pos: Point) -> Event {
         delta_x,
         delta_y,
         unit,
+    }
+}
+
+/// A touch contact mapped to Lipos's touch event variants.
+pub fn touch(touch: Touch) -> Event {
+    let pos = Point::new(touch.location.x as f32, touch.location.y as f32);
+    let finger_id = touch.id;
+    match touch.phase {
+        TouchPhase::Started => Event::TouchBegin { pos, finger_id },
+        TouchPhase::Moved => Event::TouchMove { pos, finger_id },
+        TouchPhase::Ended => Event::TouchEnd { pos, finger_id },
+        TouchPhase::Cancelled => Event::TouchCancel { finger_id },
     }
 }
 

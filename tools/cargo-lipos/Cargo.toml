@@ -1,0 +1,12 @@
+[package]
+name = "cargo-lipos"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.89"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Cargo subcommand for Lipos mobile toolchains, Android/iOS project scaffolding, and builds"
+
+[dependencies]
+lipos-android = { path = "../../libs/lipos-android", default-features = false }
+lipos-ios = { path = "../../libs/lipos-ios", default-features = false }

@@ -1,6 +1,6 @@
 [package]
 name = "lipos-designs"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -11,7 +11,7 @@ keywords = ["gui", "theme", "design-system", "no-std", "lipos"]
 categories = ["gui", "no-std", "embedded"]
 
 [dependencies]
-lipos = { path = "../lipos", version = "0.3.0", default-features = false }
+lipos = { path = "../lipos", version = "0.4.0", default-features = false }
 
 [dev-dependencies]
 lipos = { path = "../lipos", features = ["std"] }

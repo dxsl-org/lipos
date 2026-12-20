@@ -74,7 +74,8 @@ impl App {
             Some(theme) => &**theme,
             None => &system_theme,
         };
-        let mut lcx = LayoutCx::with_theme(&mut self.font_ctx, theme);
+        let mut lcx = LayoutCx::with_theme(&mut self.font_ctx, theme)
+            .with_insets(*self.safe_area.get(), *self.keyboard_insets.get());
         let mut done: Vec<NodePath> = Vec::new();
         for path in paths {
             if done.iter().any(|d| path.starts_with(d)) {

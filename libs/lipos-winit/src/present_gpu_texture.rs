@@ -34,10 +34,12 @@ pub fn frame(
     (width, height): (u32, u32),
     surface: wgpu::TextureFormat,
 ) -> Frame {
+    // `Rgba8*` is mandatory across every Vulkan/DX12/Metal/WebGPU device;
+    // the fragment shader swizzles BGRA -> RGB at zero extra cost.
     let format = if surface.has_srgb_suffix() {
-        wgpu::TextureFormat::Bgra8UnormSrgb
+        wgpu::TextureFormat::Rgba8UnormSrgb
     } else {
-        wgpu::TextureFormat::Bgra8Unorm
+        wgpu::TextureFormat::Rgba8Unorm
     };
     let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
         label: Some("lipos frame"),
@@ -78,6 +80,7 @@ pub fn upload(
     let Some((x, y, w, h)) = clip(rect, width, height) else {
         return;
     };
+    let start = (y as usize * width as usize + x as usize) * 4;
     queue.write_texture(
         wgpu::TexelCopyTextureInfo {
             texture,
@@ -85,7 +88,7 @@ pub fn upload(
             origin: wgpu::Origin3d { x, y, z: 0 },
             aspect: wgpu::TextureAspect::All,
         },
-        &pixels[((y * width + x) * 4) as usize..],
+        &pixels[start..],
         wgpu::TexelCopyBufferLayout {
             offset: 0,
             bytes_per_row: Some(width * 4),

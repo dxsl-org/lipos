@@ -33,6 +33,7 @@ pub struct Slider {
     step: f32,
     vertical: bool,
     dragging: Cell<bool>,
+    active_finger: Cell<Option<u64>>,
     /// Bounds cached from the last `layout()` call, used in `event()`.
     bounds_cache: Cell<Rect>,
     /// Thumb half-size from the theme at the last `layout()`.
@@ -53,6 +54,7 @@ impl Slider {
             step: 0.0,
             vertical: false,
             dragging: Cell::new(false),
+            active_finger: Cell::new(None),
             bounds_cache: Cell::new(Rect::ZERO),
             thumb_r: crate::theme::Metrics::DEFAULT.thumb_radius,
             width: Length::Fill,
@@ -247,19 +249,36 @@ impl Node for Slider {
             Event::MousePress {
                 pos,
                 button: MouseButton::Left,
-            }
-            | Event::TouchBegin { pos, finger_id: 0 }
-                if b.contains(*pos) =>
-            {
+            } if b.contains(*pos) => {
+                self.active_finger.set(None);
                 self.dragging.set(true);
                 self.choose(self.at(*pos))
             }
-            Event::MouseMove { pos } | Event::TouchMove { pos, finger_id: 0 }
-                if self.dragging.get() =>
+            Event::TouchBegin { pos, finger_id }
+                if b.contains(*pos) && self.active_finger.get().is_none() =>
+            {
+                self.active_finger.set(Some(*finger_id));
+                self.dragging.set(true);
+                self.choose(self.at(*pos))
+            }
+            Event::MouseMove { pos }
+                if self.dragging.get() && self.active_finger.get().is_none() =>
             {
                 self.choose(self.at(*pos))
             }
-            Event::MouseRelease { .. } | Event::TouchEnd { finger_id: 0, .. } => {
+            Event::TouchMove { pos, finger_id }
+                if self.dragging.get() && self.active_finger.get() == Some(*finger_id) =>
+            {
+                self.choose(self.at(*pos))
+            }
+            Event::MouseRelease { .. } if self.active_finger.get().is_none() => {
+                self.dragging.set(false);
+                false
+            }
+            Event::TouchEnd { finger_id, .. } | Event::TouchCancel { finger_id }
+                if self.active_finger.get() == Some(*finger_id) =>
+            {
+                self.active_finger.set(None);
                 self.dragging.set(false);
                 false
             }

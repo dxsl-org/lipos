@@ -208,6 +208,14 @@ pub trait Node: 'static {
         None
     }
 
+    /// While focused: full input-method configuration (caret rectangle,
+    /// keyboard type, return action, surrounding text). Defaults to wrapping
+    /// [`text_input_area`](Self::text_input_area).
+    fn text_input_config(&self) -> Option<crate::platform::TextInputConfig> {
+        self.text_input_area()
+            .map(crate::platform::TextInputConfig::from_area)
+    }
+
     /// Whether this node's [`FocusHandle`](crate::FocusHandle) asked for the
     /// focus since the last call (clears the request).
     fn take_focus_request(&mut self) -> bool {
@@ -323,8 +331,22 @@ pub fn event_children<'a>(
 ) -> bool {
     let target = event.press_pos();
     for child in children.rev() {
-        if target.is_some_and(|pos| !child.bounds().contains(pos)) {
-            continue;
+        if let Some(pos) = target {
+            let b = child.bounds();
+            let reach = crate::tree::paint_overflow(child);
+            let hit = if reach > 0.0 {
+                Rect::new(
+                    b.x - reach,
+                    b.y - reach,
+                    b.w + reach * 2.0,
+                    b.h + reach * 2.0,
+                )
+            } else {
+                b
+            };
+            if !hit.contains(pos) {
+                continue;
+            }
         }
         if child.event(event, cx) {
             return true;

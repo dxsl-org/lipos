@@ -1,6 +1,6 @@
 [package]
 name = "lipos-macros"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -14,7 +14,7 @@ categories = ["gui", "development-tools::procedural-macro-helpers"]
 proc-macro = true
 
 [dependencies]
-lipos-compiler = { path = "../../tools/lipos-compiler", version = "0.3.0" }
+lipos-compiler = { path = "../../tools/lipos-compiler", version = "0.4.0" }
 syn = { version = "2", default-features = false, features = ["parsing", "printing", "proc-macro"] }
 
 [dev-dependencies]

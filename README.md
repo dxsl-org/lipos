@@ -14,10 +14,14 @@ or in `.lipos` markup compiled to that Rust at build time (or inline with `lipos
 | [`lipos-macros`](libs/lipos-macros) | `lipos!`: `.lipos` markup inline in Rust | MIT OR Apache-2.0 |
 | [`lipos-compiler`](tools/lipos-compiler) | The `.lipos` compiler: source to Rust builder code | MIT OR Apache-2.0 |
 | [`lipos-build`](tools/lipos-build) | `build.rs` helper that compiles `*.lipos` files | MIT OR Apache-2.0 |
-| [`lipos-winit`](libs/lipos-winit) | Desktop adapter: winit window plus softbuffer presentation | MIT OR Apache-2.0 |
+| [`lipos-winit`](libs/lipos-winit) | Desktop adapter: winit window plus softbuffer/wgpu presentation | MIT OR Apache-2.0 |
 | [`lipos-designs`](libs/lipos-designs) | Design systems: Fluent, Material 3, Cupertino, Lipos, Classic | MIT OR Apache-2.0 |
+| [`lipos-webview`](libs/lipos-webview) | Embedded desktop WebView bridge (`wry`) | MIT OR Apache-2.0 |
+| [`lipos-mobile`](libs/lipos-mobile) | Shared mobile runtime: suspendable presenters (`softbuffer`/`wgpu`), AccessKit, OS services | MIT OR Apache-2.0 |
+| [`lipos-android`](libs/lipos-android) | Native Android adapter: `android-activity` (`GameActivity`) + thin Kotlin bridge | MIT OR Apache-2.0 |
+| [`lipos-ios`](libs/lipos-ios) | Native iOS adapter: C-ABI + `accesskit_ios` + thin Swift `UIKit`/`CAMetalLayer` shell | MIT OR Apache-2.0 |
 
-`tools/lipos-eject-tests` is a workspace-only test crate (never published).
+`tools/cargo-lipos` (mobile `doctor`/`init`/`build`/`dev` CLI), `tools/lipos-eject-tests`, and `examples/mobile-showcase` are workspace-only crates (`publish = false`).
 
 ## Quick start
 
@@ -53,10 +57,14 @@ tasks among them) are in [examples](examples/ui). AI agents: start at [llms.txt]
 ## Platforms
 
 `lipos` depends on no OS crate. A platform supplies a `lipos::render::PixelTarget`
-(a CPU pixel buffer plus damage), feeds `lipos::event::Event`s and may report its
+(a CPU pixel buffer plus damage), feeds `lipos::event::Event`s (mouse, keyboard,
+multi-touch, mobile IME, safe-area & keyboard insets) and may report its
 appearance (palette, accent, contrast, motion, text size) through
-`lipos::theme::set_system_appearance`. `lipos-winit` does this on the
-desktop; [Cellos](https://github.com/dxsl-org/cellos) has its own adapter.
+`lipos::theme::set_system_appearance`:
+
+- **Desktop:** `lipos-winit` (Windows, macOS, Linux X11 & Wayland).
+- **Android & iOS (pure native):** `lipos-mobile` + `lipos-android` (`GameActivity` + thin Kotlin bridge) and `lipos-ios` (C-ABI + thin Swift `UIKit`/`CAMetalLayer` shell), scaffolded and built with `cargo run -p cargo-lipos -- mobile doctor | init | build | dev` (see [examples/mobile-showcase](examples/mobile-showcase)).
+- **Bare metal:** [Cellos](https://github.com/dxsl-org/cellos) has its own adapter (`riscv64gc-unknown-none-elf`).
 
 ## Development
 

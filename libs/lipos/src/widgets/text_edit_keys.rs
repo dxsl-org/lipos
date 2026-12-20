@@ -3,12 +3,17 @@
 //! presses, drags and double clicks.
 
 extern crate alloc;
+use alloc::rc::Rc;
 use alloc::string::String;
 
 use super::editor::Motion;
 use super::text_edit::TextEdit;
+use super::text_handles::{
+    hit_handles, push_toolbar, HandleEnd, TextToolbarAction, ToolbarFlags, HANDLE_OVERFLOW,
+};
 use crate::event::{Event, EventCx, KeyCode, Modifiers, MouseButton};
-use crate::layout::Point;
+use crate::layout::{Point, Rect};
+use crate::platform::HapticKind;
 
 /// What an input did to the field.
 enum Outcome {
@@ -22,6 +27,7 @@ enum Outcome {
 
 impl TextEdit {
     pub(super) fn handle(&mut self, event: &Event, cx: &EventCx<'_>) -> bool {
+        let had_handles = self.touch_handles.get();
         let outcome = match event {
             Event::Focus => {
                 self.focused.set(true);
@@ -30,16 +36,53 @@ impl TextEdit {
             Event::Blur => {
                 self.focused.set(false);
                 self.dragging = false;
+                self.dragging_handle = None;
+                self.long_press_finger = None;
+                self.tap_finger = None;
+                self.touch_handles.set(false);
                 self.preedit = None;
                 Outcome::Moved
             }
             Event::Char(c) if self.focused.get() && !c.is_control() => {
+                self.touch_handles.set(false);
                 let mut buf = [0u8; 4];
                 self.edit(|e, t| e.insert(t, c.encode_utf8(&mut buf), true))
             }
             Event::ImeCommit(s) if self.focused.get() => {
+                self.touch_handles.set(false);
                 self.preedit = None;
-                self.edit(|e, t| e.insert(t, s, false))
+                if !self.look.multiline {
+                    if matches!(s.as_str(), "\n" | "\r\n" | "\r") {
+                        if let Some(f) = &self.on_submit {
+                            let text = self.text.get().clone();
+                            f(&text);
+                        }
+                        Outcome::Moved
+                    } else if s.contains(['\n', '\r']) {
+                        let cleaned = s.replace(['\n', '\r'], " ");
+                        self.edit(|e, t| e.insert(t, &cleaned, false))
+                    } else {
+                        self.edit(|e, t| e.insert(t, s, false))
+                    }
+                } else {
+                    self.edit(|e, t| e.insert(t, s, false))
+                }
+            }
+            Event::ImeDeleteSurrounding {
+                before_bytes,
+                after_bytes,
+            } if self.focused.get() => {
+                self.touch_handles.set(false);
+                self.preedit = None;
+                self.edit(|e, t| e.delete_surrounding(t, *before_bytes, *after_bytes))
+            }
+            Event::ImeDeleteSurroundingUtf16 {
+                before_utf16,
+                after_utf16,
+            } if self.focused.get() => {
+                self.touch_handles.set(false);
+                self.preedit = None;
+                self.edit(|e, t| e.delete_surrounding_utf16(t, *before_utf16, *after_utf16))
             }
             Event::Access(crate::access::AccessRequest {
                 action: crate::access::AccessAction::SetValue(value),
@@ -57,7 +100,11 @@ impl TextEdit {
                 })
             }
             Event::ImePreedit { text, cursor } if self.focused.get() => {
-                self.preedit = (!text.is_empty()).then(|| (text.clone(), *cursor));
+                if self.read_only || self.is_password() {
+                    self.preedit = None;
+                } else {
+                    self.preedit = (!text.is_empty()).then(|| (text.clone(), *cursor));
+                }
                 Outcome::Moved
             }
             Event::KeyPress { key, modifiers } if self.focused.get() => {
@@ -67,6 +114,8 @@ impl TextEdit {
                 pos,
                 button: MouseButton::Left,
             } if self.bounds.get().contains(*pos) => {
+                self.touch_handles.set(false);
+                self.dragging_handle = None;
                 let at = self.hit(*pos);
                 self.editor
                     .borrow_mut()
@@ -84,10 +133,146 @@ impl TextEdit {
                 Outcome::Moved
             }
             Event::DoubleClick { pos } if self.bounds.get().contains(*pos) => {
+                self.touch_handles.set(false);
                 let at = self.hit(*pos);
                 self.editor
                     .borrow_mut()
                     .select_word_at(&self.text.get(), at);
+                Outcome::Moved
+            }
+            Event::TouchBegin { pos, finger_id } => {
+                if self.touch_handles.get() && self.focused.get() {
+                    if let Some((start_tip, end_tip)) = self.handle_tips.get() {
+                        if let Some(end) = hit_handles(*pos, start_tip, end_tip) {
+                            self.dragging_handle = Some((*finger_id, end));
+                            self.tap_finger = None;
+                            cx.capture_touch();
+                            Outcome::Moved
+                        } else if self.bounds.get().contains(*pos) {
+                            self.tap_finger = Some(*finger_id);
+                            Outcome::Ignored
+                        } else {
+                            Outcome::Ignored
+                        }
+                    } else if self.bounds.get().contains(*pos) {
+                        self.tap_finger = Some(*finger_id);
+                        Outcome::Ignored
+                    } else {
+                        Outcome::Ignored
+                    }
+                } else if self.bounds.get().contains(*pos) {
+                    self.tap_finger = Some(*finger_id);
+                    Outcome::Ignored
+                } else {
+                    Outcome::Ignored
+                }
+            }
+            Event::TouchMove { pos, finger_id } => {
+                if let Some((fid, mut end)) = self.dragging_handle {
+                    if fid == *finger_id {
+                        let at = self.hit(*pos);
+                        let text = self.text.get();
+                        let mut editor = self.editor.borrow_mut();
+                        editor.clamp(&text);
+                        let sel = editor.selection();
+                        match end {
+                            HandleEnd::Start => {
+                                if at <= sel.end {
+                                    editor.anchor = at;
+                                    editor.cursor = sel.end;
+                                } else {
+                                    editor.anchor = sel.end;
+                                    editor.cursor = at;
+                                    end = HandleEnd::End;
+                                }
+                            }
+                            HandleEnd::End => {
+                                if at >= sel.start {
+                                    editor.anchor = sel.start;
+                                    editor.cursor = at;
+                                } else {
+                                    editor.anchor = at;
+                                    editor.cursor = sel.start;
+                                    end = HandleEnd::Start;
+                                }
+                            }
+                        }
+                        self.dragging_handle = Some((fid, end));
+                        Outcome::Moved
+                    } else {
+                        Outcome::Ignored
+                    }
+                } else {
+                    Outcome::Ignored
+                }
+            }
+            Event::TouchEnd { pos, finger_id } => {
+                if self
+                    .dragging_handle
+                    .is_some_and(|(fid, _)| fid == *finger_id)
+                {
+                    self.dragging_handle = None;
+                    if self.editor.borrow().has_selection() {
+                        self.open_touch_toolbar(cx);
+                    } else {
+                        self.touch_handles.set(false);
+                    }
+                    Outcome::Moved
+                } else if self.long_press_finger == Some(*finger_id) {
+                    self.long_press_finger = None;
+                    Outcome::Moved
+                } else if self.tap_finger == Some(*finger_id) {
+                    self.tap_finger = None;
+                    if self.bounds.get().contains(*pos) && self.focused.get() {
+                        let at = self.hit(*pos);
+                        self.editor
+                            .borrow_mut()
+                            .move_to(&self.text.get(), at, false);
+                        self.touch_handles.set(false);
+                        Outcome::Moved
+                    } else {
+                        Outcome::Ignored
+                    }
+                } else {
+                    Outcome::Ignored
+                }
+            }
+            Event::TouchCancel { finger_id } => {
+                if self.long_press_finger == Some(*finger_id) {
+                    self.long_press_finger = None;
+                }
+                if self.tap_finger == Some(*finger_id) {
+                    self.tap_finger = None;
+                }
+                if self
+                    .dragging_handle
+                    .is_some_and(|(fid, _)| fid == *finger_id)
+                {
+                    self.dragging_handle = None;
+                    Outcome::Moved
+                } else {
+                    Outcome::Ignored
+                }
+            }
+            Event::TouchLongPress { pos, finger_id } if self.bounds.get().contains(*pos) => {
+                self.long_press_finger = Some(*finger_id);
+                self.tap_finger = None;
+                let at = self.hit(*pos);
+                let text = self.text.get().clone();
+                if !self.is_password() && !text.is_empty() {
+                    self.editor.borrow_mut().select_word_at(&text, at);
+                    let has_sel = self.editor.borrow().has_selection();
+                    self.touch_handles.set(has_sel);
+                    if has_sel {
+                        cx.grow_overflow(HANDLE_OVERFLOW);
+                    }
+                } else {
+                    self.editor.borrow_mut().move_to(&text, at, false);
+                    self.touch_handles.set(false);
+                }
+                self.refresh_handle_tips();
+                cx.platform().haptic(HapticKind::Selection);
+                self.open_touch_toolbar(cx);
                 Outcome::Moved
             }
             _ => Outcome::Ignored,
@@ -102,9 +287,150 @@ impl TextEdit {
             }
             Outcome::Moved => {}
         }
-        // Everything stays inside the field.
-        cx.repaint(self.bounds.get());
+        // Include handle overflow so selection teardrops repaint cleanly (including on dismissal).
+        let b = self.bounds.get();
+        let dirty = if had_handles || self.touch_handles.get() {
+            Rect::new(
+                b.x - HANDLE_OVERFLOW,
+                b.y - HANDLE_OVERFLOW,
+                b.w + HANDLE_OVERFLOW * 2.0,
+                b.h + HANDLE_OVERFLOW * 2.0,
+            )
+        } else {
+            b
+        };
+        cx.repaint(dirty);
         true
+    }
+
+    fn refresh_handle_tips(&self) -> Option<Rect> {
+        let origin = self.origin();
+        let editor = self.editor.borrow();
+        let view = self.view.borrow();
+        if editor.has_selection() {
+            let sel = editor.selection();
+            let s_caret = view.caret(sel.start).offset(origin.x, origin.y);
+            let e_caret = view.caret(sel.end).offset(origin.x, origin.y);
+            self.handle_tips.set(Some((
+                Point::new(s_caret.x, s_caret.y + s_caret.h),
+                Point::new(e_caret.x, e_caret.y + e_caret.h),
+            )));
+            let left = s_caret.x.min(e_caret.x);
+            let top = s_caret.y.min(e_caret.y);
+            let right = (s_caret.x + s_caret.w).max(e_caret.x + e_caret.w);
+            let bottom = (s_caret.y + s_caret.h).max(e_caret.y + e_caret.h);
+            Some(Rect::new(
+                left,
+                top,
+                (right - left).max(24.0),
+                (bottom - top).max(16.0),
+            ))
+        } else {
+            self.handle_tips.set(None);
+            Some(view.caret(editor.cursor).offset(origin.x, origin.y))
+        }
+    }
+
+    fn open_touch_toolbar(&self, cx: &EventCx<'_>) {
+        let fresh_anchor = self.refresh_handle_tips();
+        let has_sel = self.editor.borrow().has_selection();
+        let has_text = !self.text.get().is_empty();
+        let password = self.is_password();
+        // Do NOT read `cx.platform().clipboard_text()` eagerly here: on iOS 16+
+        // that triggers a system "Allow Paste" prompt on every long-press even
+        // when the user only wants Copy or Select All. Read clipboard lazily
+        // only when "Paste" is actually tapped.
+        let flags = ToolbarFlags {
+            cut: has_sel && !self.read_only && !password,
+            copy: has_sel && !password,
+            paste: !self.read_only,
+            select_all: has_text && !password,
+        };
+        let anchor = fresh_anchor
+            .or_else(|| self.caret_area.get())
+            .unwrap_or_else(|| self.bounds.get());
+        let text_val = self.text.clone();
+        let editor = Rc::clone(&self.editor);
+        let look = Rc::clone(&self.look);
+        let touch_handles = Rc::clone(&self.touch_handles);
+        let handle_tips = Rc::clone(&self.handle_tips);
+        let view = Rc::clone(&self.view);
+        let origin = self.origin();
+        let on_edit = self.on_edit.clone();
+        let bounds = self.bounds.get();
+        let dirty = Rect::new(
+            bounds.x - HANDLE_OVERFLOW,
+            bounds.y - HANDLE_OVERFLOW,
+            bounds.w + HANDLE_OVERFLOW * 2.0,
+            bounds.h + HANDLE_OVERFLOW * 2.0,
+        );
+        let read_only = self.read_only;
+        push_toolbar(cx, anchor, flags, move |action, cx| {
+            let mut ed = editor.borrow_mut();
+            let mut text = text_val.get().clone();
+            ed.clamp(&text);
+            let mut edited = false;
+            match action {
+                TextToolbarAction::Copy if !password => {
+                    let sel = ed.selected(&text);
+                    if !sel.is_empty() {
+                        cx.platform().set_clipboard_text(sel);
+                    }
+                }
+                TextToolbarAction::Cut if !read_only && !password => {
+                    let sel = ed.selected(&text);
+                    if !sel.is_empty() {
+                        cx.platform().set_clipboard_text(sel);
+                        if ed.delete_selection(&mut text) {
+                            touch_handles.set(false);
+                            handle_tips.set(None);
+                            edited = true;
+                        }
+                    }
+                }
+                TextToolbarAction::Paste if !read_only => {
+                    if let Some(clip) = cx.platform().clipboard_text() {
+                        let clip = if look.multiline {
+                            clip
+                        } else {
+                            clip.replace(['\n', '\r'], " ")
+                        };
+                        if ed.insert(&mut text, &clip, false) {
+                            touch_handles.set(false);
+                            handle_tips.set(None);
+                            edited = true;
+                        }
+                    }
+                }
+                TextToolbarAction::SelectAll if !password => {
+                    ed.select_all(&text);
+                    let has_sel = ed.has_selection();
+                    touch_handles.set(has_sel);
+                    if has_sel {
+                        cx.grow_overflow(HANDLE_OVERFLOW);
+                        let sel = ed.selection();
+                        let v = view.borrow();
+                        let s_caret = v.caret(sel.start).offset(origin.x, origin.y);
+                        let e_caret = v.caret(sel.end).offset(origin.x, origin.y);
+                        handle_tips.set(Some((
+                            Point::new(s_caret.x, s_caret.y + s_caret.h),
+                            Point::new(e_caret.x, e_caret.y + e_caret.h),
+                        )));
+                    } else {
+                        handle_tips.set(None);
+                    }
+                }
+                _ => {}
+            }
+            drop(ed);
+            if edited {
+                text_val.set(text.clone());
+                if let Some(f) = &on_edit {
+                    f(&text);
+                }
+            }
+            cx.repaint(dirty);
+        });
     }
 
     /// The source byte under a screen point.
@@ -207,7 +533,7 @@ impl TextEdit {
                 Outcome::Moved
             }
             KeyCode::Char('c' | 'x') if cmd => {
-                if self.look.password || !editor.has_selection() {
+                if self.is_password() || !editor.has_selection() {
                     return Outcome::Moved;
                 }
                 cx.platform().set_clipboard_text(editor.selected(&text));

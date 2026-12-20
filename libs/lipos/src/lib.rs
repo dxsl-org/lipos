@@ -40,6 +40,7 @@ mod focus;
 mod font_context;
 #[cfg(feature = "image-decode")]
 mod image_decode;
+pub mod insets;
 #[cfg(test)]
 mod interaction_tests;
 pub mod layout;
@@ -98,9 +99,13 @@ pub use channel::{Sender, TrySendError};
 pub use close::CloseHandle;
 pub use component::{Callback, TreeSlot};
 pub use focus::FocusHandle;
+pub use insets::{EdgeInsets, SafeEdges};
 pub use node::IntoNode;
 pub use node::Node;
-pub use platform::{ChromeRegions, LocalPlatform, Platform, ResizeEdge, WindowState};
+pub use platform::{
+    AutoCapitalize, ChromeRegions, HapticKind, LocalPlatform, Platform, ResizeEdge,
+    ReturnKeyAction, TextInputConfig, TextInputKind, WindowState,
+};
 pub use renderer::TargetRenderer;
 pub use signal::{Computed, Signal};
 pub use target::{BufferTarget, PixelTarget};
@@ -134,10 +139,11 @@ pub mod __lipos {
     pub use crate::date::{Date, DateLabels, Time};
     #[cfg(feature = "image-decode")]
     pub use crate::image_decode::image_file;
+    pub use crate::insets::{EdgeInsets, SafeEdges};
     pub use crate::layout::Length;
     pub use crate::math;
     pub use crate::model::ModelRc;
-    pub use crate::platform::CursorIcon;
+    pub use crate::platform::{CursorIcon, ReturnKeyAction, TextInputKind};
     pub use crate::popup::PopupHandle;
     pub use crate::render::{Color, Paint};
     pub use crate::text::{

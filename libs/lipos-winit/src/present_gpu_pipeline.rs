@@ -15,7 +15,8 @@ fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
 @fragment
 fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
     let c = textureLoad(frame, vec2<i32>(at.xy), 0);
-    return vec4<f32>(c.rgb, 1.0);
+    // Back buffer pixels are BGRA8888 uploaded verbatim into an Rgba8* texture.
+    return vec4<f32>(c.bgr, 1.0);
 }
 ";
 

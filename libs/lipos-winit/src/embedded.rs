@@ -311,6 +311,9 @@ impl Embedded {
             WindowEvent::MouseWheel { delta, .. } => {
                 self.pending.push(input::scroll(*delta, self.cursor));
             }
+            WindowEvent::Touch(touch) => {
+                self.pending.push(input::touch(*touch));
+            }
             WindowEvent::KeyboardInput { event, .. } => {
                 let text = match event.state {
                     ElementState::Pressed => self.ime.key_text(event.text.as_deref()),

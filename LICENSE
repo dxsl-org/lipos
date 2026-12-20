@@ -5,8 +5,9 @@ Copyright (c) 2025-2026 DXSL
 
 MIT License OR Apache License 2.0, at your option
 (each crate ships LICENSE-MIT and LICENSE-APACHE):
-  libs/lipos/  libs/lipos-macros/  libs/lipos-winit/
-  tools/lipos-compiler/  tools/lipos-build/  tools/lipos-eject-tests/
+  libs/lipos/  libs/lipos-macros/  libs/lipos-winit/  libs/lipos-designs/
+  libs/lipos-webview/  libs/lipos-mobile/  libs/lipos-android/  libs/lipos-ios/
+  tools/lipos-compiler/  tools/lipos-build/  tools/lipos-eject-tests/  tools/cargo-lipos/
 
 Mozilla Public License 2.0 (file-level copyleft; see each crate's LICENSE):
   libs/lipos-raster/  libs/lipos-text/

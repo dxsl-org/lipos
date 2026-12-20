@@ -1,0 +1,14 @@
+component MobileFixture {
+    pub property <string> email: "";
+
+    SafeArea {
+        edges: vertical;
+        avoid_keyboard: true;
+        padding: 8px;
+        TextEdit {
+            text @= email;
+            input_type: email;
+            return_key: send;
+        }
+    }
+}

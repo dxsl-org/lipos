@@ -198,6 +198,88 @@ impl Editor {
         true
     }
 
+    /// Delete up to `before_bytes` before the selection start and `after_bytes`
+    /// after the selection end, snapping to valid UTF-8 character boundaries.
+    pub fn delete_surrounding(
+        &mut self,
+        text: &mut String,
+        before_bytes: usize,
+        after_bytes: usize,
+    ) -> bool {
+        self.clamp(text);
+        let sel = self.selection();
+        let start = floor(text, sel.start.saturating_sub(before_bytes));
+        let end = ceil(text, sel.end.saturating_add(after_bytes));
+        if start == end {
+            return false;
+        }
+        self.record(text, false);
+        text.replace_range(start..end, "");
+        self.cursor = start;
+        self.anchor = start;
+        true
+    }
+
+    /// Delete up to `before_utf16` UTF-16 code units before the selection start
+    /// and `after_utf16` UTF-16 code units after the selection end (matching
+    /// Android's `InputConnection.deleteSurroundingText` semantics on multi-byte
+    /// Vietnamese and surrogate-pair emoji text).
+    pub fn delete_surrounding_utf16(
+        &mut self,
+        text: &mut String,
+        before_utf16: usize,
+        after_utf16: usize,
+    ) -> bool {
+        self.clamp(text);
+        let sel = self.selection();
+        let mut start = sel.start;
+        let mut rem_before = before_utf16;
+        for (idx, ch) in text[..sel.start].char_indices().rev() {
+            if rem_before == 0 {
+                break;
+            }
+            start = idx;
+            rem_before = rem_before.saturating_sub(ch.len_utf16());
+        }
+        let mut end = sel.end;
+        let mut rem_after = after_utf16;
+        for ch in text[sel.end..].chars() {
+            if rem_after == 0 {
+                break;
+            }
+            end += ch.len_utf8();
+            rem_after = rem_after.saturating_sub(ch.len_utf16());
+        }
+        if start == end {
+            return false;
+        }
+        self.record(text, false);
+        text.replace_range(start..end, "");
+        self.cursor = start;
+        self.anchor = start;
+        true
+    }
+
+    /// Bounded UTF-8 slice surrounding the current selection (at most `max_bytes`),
+    /// along with the selection `(start, end)` relative to that slice.
+    pub fn surrounding_slice(&self, text: &str, max_bytes: usize) -> (String, (usize, usize)) {
+        let len = text.len();
+        let sel_start = floor(text, self.cursor.min(self.anchor));
+        let sel_end = floor(text, self.cursor.max(self.anchor));
+        if len <= max_bytes {
+            return (String::from(text), (sel_start, sel_end));
+        }
+        let half = max_bytes / 2;
+        let win_start = floor(text, sel_start.saturating_sub(half));
+        let win_end = floor(text, (win_start.saturating_add(max_bytes)).min(len));
+        let rel_start = sel_start.saturating_sub(win_start).min(win_end - win_start);
+        let rel_end = sel_end.saturating_sub(win_start).min(win_end - win_start);
+        (
+            String::from(&text[win_start..win_end]),
+            (rel_start, rel_end),
+        )
+    }
+
     /// Undo the last edit; `false` with nothing to undo.
     pub fn undo(&mut self, text: &mut String) -> bool {
         let Some(before) = self.undo.pop_back() else {
@@ -236,6 +318,15 @@ pub(crate) fn floor(text: &str, pos: usize) -> usize {
     let mut pos = pos.min(text.len());
     while !text.is_char_boundary(pos) {
         pos -= 1;
+    }
+    pos
+}
+
+/// The first character boundary at or after `pos`, within `text`.
+pub(crate) fn ceil(text: &str, pos: usize) -> usize {
+    let mut pos = pos.min(text.len());
+    while pos < text.len() && !text.is_char_boundary(pos) {
+        pos += 1;
     }
     pos
 }

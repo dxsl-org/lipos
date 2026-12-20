@@ -207,14 +207,19 @@ impl App {
         }
     }
 
-    /// Focus the focusable node under a press, or clear focus on empty space.
-    /// Presses inside a non-blocking overlay above the focus layer leave focus.
-    pub(super) fn focus_at(&mut self, pos: Point) {
+    /// Whether `pos` lies inside a non-blocking overlay above the active focus layer.
+    pub(super) fn is_in_overlay_above(&self, pos: Point) -> bool {
         let above = match self.focus.layer {
             Layer::Root => &self.overlays[..],
             Layer::Overlay(i) => self.overlays.get(i + 1..).unwrap_or(&[]),
         };
-        if above.iter().any(|o| o.widget.bounds().contains(pos)) {
+        above.iter().any(|o| o.widget.bounds().contains(pos))
+    }
+
+    /// Focus the focusable node under a press, or clear focus on empty space.
+    /// Presses inside a non-blocking overlay above the focus layer leave focus.
+    pub(super) fn focus_at(&mut self, pos: Point) {
+        if self.is_in_overlay_above(pos) {
             return;
         }
         let hit = self

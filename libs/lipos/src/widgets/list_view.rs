@@ -18,10 +18,11 @@
 
 extern crate alloc;
 use crate::canvas::Radii;
-use alloc::{boxed::Box, vec::Vec};
+use alloc::{boxed::Box, rc::Rc, vec::Vec};
 use core::cell::Cell;
 
-use crate::dirty::DirtyRegion;
+use super::touch_scroll::{TouchScrollAction, TouchScroller};
+use crate::dirty::{Clock, DirtyRegion};
 use crate::event::{Event, EventCx, MouseButton};
 use crate::layout::{Constraints, Length, Point, Rect, Size};
 use crate::node::Node;
@@ -86,10 +87,10 @@ pub struct ListView {
     item_heights: Option<Signal<Vec<f32>>>,
     /// Row index currently under the mouse pointer, for hover highlight.
     hovered_index: Cell<Option<usize>>,
-    /// Current fling velocity in pixels-per-event; decays at 0.85× each event.
-    touch_velocity: Cell<f32>,
-    /// Y coordinate of the previous `TouchMove` event; used for delta/velocity calc.
-    last_touch_y: Cell<f32>,
+    /// Shared touch-drag and `dt_ms`-driven fling physics.
+    touch: Rc<TouchScroller>,
+    /// Touch finger that began inside bounds (prevents stray `TouchEnd` row taps).
+    tap_finger: Cell<Option<u64>>,
     /// Width (natural: 200 px).
     width: Length,
     /// Height (natural: every row).
@@ -123,8 +124,8 @@ impl ListView {
             height: Length::Fixed(200.0),
             item_heights: None,
             hovered_index: Cell::new(None),
-            touch_velocity: Cell::new(0.0),
-            last_touch_y: Cell::new(0.0),
+            touch: Rc::new(TouchScroller::repaint_only()),
+            tap_finger: Cell::new(None),
         }
     }
 
@@ -227,6 +228,15 @@ impl Node for ListView {
     }
 
     fn paint(&self, cx: &mut RenderCtx<'_>) {
+        if self.touch.has_step() {
+            let step = self.touch.take_step().y;
+            let before = self.scroll_offset.get();
+            let after = (before - step).clamp(0.0, self.max_scroll());
+            self.scroll_offset.set(after);
+            if after == before && self.touch.is_flinging() {
+                self.touch.stop_fling();
+            }
+        }
         let b = self.bounds_cache.get();
         let scroll = self.scroll_offset.get();
 
@@ -371,13 +381,14 @@ impl Node for ListView {
 
     fn event(&mut self, event: &Event, cx: &EventCx<'_>) -> bool {
         let before = (self.scroll_offset.get(), self.hovered_index.get());
-        // Apply touch fling decay at the start of every event call.
-        // This approximates per-frame decay without requiring a timer.
-        let v = self.touch_velocity.get();
-        if v.abs() > 0.5 {
-            let new_off = (self.scroll_offset.get() + v).clamp(0.0, self.max_scroll());
-            self.scroll_offset.set(new_off);
-            self.touch_velocity.set((v * 0.85).clamp(-50.0, 50.0));
+        if self.touch.has_step() {
+            let step = self.touch.take_step().y;
+            let cur = self.scroll_offset.get();
+            let after = (cur - step).clamp(0.0, self.max_scroll());
+            self.scroll_offset.set(after);
+            if after == cur && self.touch.is_flinging() {
+                self.touch.stop_fling();
+            }
         }
 
         let b = self.bounds_cache.get();
@@ -385,6 +396,7 @@ impl Node for ListView {
             Event::Scroll {
                 pos, delta_y, unit, ..
             } if b.contains(*pos) => {
+                self.touch.stop_fling();
                 let new_off = (self.scroll_offset.get() - unit.to_pixels(*delta_y, SCROLL_SPEED))
                     .clamp(0.0, self.max_scroll());
                 self.scroll_offset.set(new_off);
@@ -410,36 +422,55 @@ impl Node for ListView {
                     false
                 }
             }
-            Event::TouchBegin { pos, .. } => {
-                // Reset fling state on a new touch contact.
-                self.touch_velocity.set(0.0);
-                self.last_touch_y.set(pos.y);
-
-                if let Some(idx) = self.item_at(*pos) {
-                    self.selected.set(Some(idx));
-                    if let Some(cb) = &self.on_select {
-                        cb(idx);
+            Event::TouchBegin { .. }
+            | Event::TouchMove { .. }
+            | Event::TouchEnd { .. }
+            | Event::TouchCancel { .. } => {
+                self.hovered_index.set(None);
+                let can_y = self.max_scroll() > 0.0;
+                match self.touch.on_event(event, b, false, can_y) {
+                    TouchScrollAction::PassToChild => match *event {
+                        Event::TouchBegin { pos, finger_id } if b.contains(pos) => {
+                            if self.tap_finger.get().is_none() {
+                                self.tap_finger.set(Some(finger_id));
+                            }
+                            true
+                        }
+                        Event::TouchEnd { pos, finger_id }
+                            if self.tap_finger.get() == Some(finger_id) =>
+                        {
+                            self.tap_finger.set(None);
+                            if let Some(idx) = self.item_at(pos) {
+                                self.selected.set(Some(idx));
+                                if let Some(cb) = &self.on_select {
+                                    cb(idx);
+                                }
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                        Event::TouchCancel { finger_id }
+                            if self.tap_finger.get() == Some(finger_id) =>
+                        {
+                            self.tap_finger.set(None);
+                            false
+                        }
+                        _ => false,
+                    },
+                    TouchScrollAction::CancelChildAndScroll { delta, .. }
+                    | TouchScrollAction::Scroll(delta) => {
+                        self.tap_finger.set(None);
+                        let new_off =
+                            (self.scroll_offset.get() - delta.y).clamp(0.0, self.max_scroll());
+                        self.scroll_offset.set(new_off);
+                        true
                     }
-                    true
-                } else {
-                    false
+                    TouchScrollAction::Consume => {
+                        self.tap_finger.set(None);
+                        true
+                    }
                 }
-            }
-            Event::TouchMove { pos, finger_id: 0 } => {
-                let last_y = self.last_touch_y.get();
-                let delta = pos.y - last_y;
-                self.last_touch_y.set(pos.y);
-
-                // Exponential moving average keeps velocity smooth across jittery input.
-                // Only update velocity after the first sample (last_y != 0.0).
-                if last_y != 0.0 {
-                    let new_v = (-delta * 0.6 + self.touch_velocity.get() * 0.4).clamp(-50.0, 50.0);
-                    self.touch_velocity.set(new_v);
-                }
-
-                let new_off = (self.scroll_offset.get() - delta).clamp(0.0, self.max_scroll());
-                self.scroll_offset.set(new_off);
-                true
             }
             _ => false,
         };
@@ -453,9 +484,12 @@ impl Node for ListView {
 
     /// Subscribe items + selected + (optionally) heights signals; mark bounds dirty on any change.
     fn collect_dirty_handles(&mut self, region: DirtyRegion) -> Vec<SubscriptionHandle> {
+        let clock: Rc<dyn Clock> = self.touch.clone();
+        region.borrow_mut().add_clock(&clock);
+        let bounds = self.bounds_cache.get();
+        self.touch.watch(region.clone(), bounds);
         // Clone region *before* any move into closures so each subscription gets
         // its own independent reference.
-        let bounds = self.bounds_cache.get();
         let r1 = region.clone();
         let r2 = region.clone();
 
@@ -576,8 +610,8 @@ struct VirtualSlot {
 pub struct VirtualListView {
     provider: Box<dyn ListDataProvider>,
     scroll_y: f32,
-    scroll_vel: f32,
-    last_touch_y: f32,
+    touch: Rc<TouchScroller>,
+    tap_finger: Cell<Option<u64>>,
     slot_count: usize,
     slots: Vec<VirtualSlot>,
     selected: Signal<Option<usize>>,
@@ -620,8 +654,8 @@ impl VirtualListView {
         Self {
             provider: Box::new(provider),
             scroll_y: 0.0,
-            scroll_vel: 0.0,
-            last_touch_y: 0.0,
+            touch: Rc::new(TouchScroller::in_place()),
+            tap_finger: Cell::new(None),
             slot_count: 0,
             slots: Vec::new(),
             selected: Signal::new(None),
@@ -792,6 +826,16 @@ impl crate::node::Node for VirtualListView {
     }
 
     fn layout_in_place(&mut self, cx: &mut crate::layout::LayoutCx<'_>) -> bool {
+        if self.touch.has_step() {
+            let before = self.scroll_y;
+            self.scroll_y -= self.touch.take_step().y;
+            self.clamp_scroll();
+            if self.scroll_y != before {
+                self.scrolled = true;
+            } else if self.touch.is_flinging() {
+                self.touch.stop_fling();
+            }
+        }
         match self.last.get() {
             Some(constraints) if self.scrolled => {
                 self.layout(constraints, cx);
@@ -872,11 +916,9 @@ impl crate::node::Node for VirtualListView {
 
     fn event(&mut self, event: &crate::event::Event, cx: &EventCx<'_>) -> bool {
         let scroll_before = self.scroll_y;
-        // Decay touch fling at the start of every event call.
-        let v = self.scroll_vel;
-        if v.abs() > 0.5 {
-            self.scroll_y = (self.scroll_y + v).clamp(0.0, self.max_scroll());
-            self.scroll_vel = (v * 0.85).clamp(-50.0, 50.0);
+        if self.touch.has_step() {
+            self.scroll_y -= self.touch.take_step().y;
+            self.clamp_scroll();
             self.rebind_slots();
         }
 
@@ -886,6 +928,7 @@ impl crate::node::Node for VirtualListView {
                 crate::event::Event::Scroll {
                     pos, delta_y, unit, ..
                 } if b.contains(*pos) => {
+                    self.touch.stop_fling();
                     self.scroll_y -= unit.to_pixels(*delta_y, SCROLL_SPEED);
                     self.clamp_scroll();
                     self.rebind_slots();
@@ -910,38 +953,93 @@ impl crate::node::Node for VirtualListView {
                     }
                     true
                 }
-                crate::event::Event::TouchBegin { pos, .. } => {
-                    if !b.contains(*pos) {
-                        break 'handled false;
-                    }
-                    self.scroll_vel = 0.0;
-                    self.last_touch_y = pos.y;
-                    let item_h = self.provider.item_height();
-                    if item_h > 0.0 {
-                        let clicked = ((pos.y - b.y + self.scroll_y) / item_h) as usize;
-                        if clicked < self.provider.item_count() {
-                            self.selected.set(Some(clicked));
-                            if let Some(cb) = &self.on_select {
-                                cb(clicked);
+                crate::event::Event::TouchBegin { .. }
+                | crate::event::Event::TouchMove { .. }
+                | crate::event::Event::TouchEnd { .. }
+                | crate::event::Event::TouchCancel { .. } => {
+                    let can_y = self.max_scroll() > 0.0;
+                    match self.touch.on_event(event, b, false, can_y) {
+                        TouchScrollAction::PassToChild => {
+                            let mut child_handled = false;
+                            for slot in &mut self.slots {
+                                if let Some((_, w)) = slot.bound.as_mut() {
+                                    if w.event(event, cx) {
+                                        child_handled = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            if matches!(event, crate::event::Event::TouchBegin { .. })
+                                && cx.is_touch_captured()
+                            {
+                                self.touch.cancel_finger();
+                            }
+                            match *event {
+                                crate::event::Event::TouchBegin { pos, finger_id }
+                                    if b.contains(pos) =>
+                                {
+                                    if !child_handled && self.tap_finger.get().is_none() {
+                                        self.tap_finger.set(Some(finger_id));
+                                    }
+                                    true
+                                }
+                                crate::event::Event::TouchEnd { pos, finger_id }
+                                    if self.tap_finger.get() == Some(finger_id) =>
+                                {
+                                    self.tap_finger.set(None);
+                                    if child_handled {
+                                        true
+                                    } else if b.contains(pos) {
+                                        let item_h = self.provider.item_height();
+                                        if item_h > 0.0 {
+                                            let clicked =
+                                                ((pos.y - b.y + self.scroll_y) / item_h) as usize;
+                                            if clicked < self.provider.item_count() {
+                                                self.selected.set(Some(clicked));
+                                                if let Some(cb) = &self.on_select {
+                                                    cb(clicked);
+                                                }
+                                            }
+                                        }
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
+                                crate::event::Event::TouchCancel { finger_id }
+                                    if self.tap_finger.get() == Some(finger_id) =>
+                                {
+                                    self.tap_finger.set(None);
+                                    child_handled
+                                }
+                                _ => child_handled,
                             }
                         }
+                        TouchScrollAction::CancelChildAndScroll { finger_id, delta } => {
+                            self.tap_finger.set(None);
+                            let cancel = crate::event::Event::TouchCancel { finger_id };
+                            for slot in &mut self.slots {
+                                if let Some((_, w)) = slot.bound.as_mut() {
+                                    w.event(&cancel, cx);
+                                }
+                            }
+                            self.scroll_y -= delta.y;
+                            self.clamp_scroll();
+                            self.rebind_slots();
+                            true
+                        }
+                        TouchScrollAction::Scroll(delta) => {
+                            self.tap_finger.set(None);
+                            self.scroll_y -= delta.y;
+                            self.clamp_scroll();
+                            self.rebind_slots();
+                            true
+                        }
+                        TouchScrollAction::Consume => {
+                            self.tap_finger.set(None);
+                            true
+                        }
                     }
-                    true
-                }
-                crate::event::Event::TouchMove { pos, finger_id: 0 } => {
-                    if !b.contains(*pos) {
-                        break 'handled false;
-                    }
-                    let last_y = self.last_touch_y;
-                    let delta = pos.y - last_y;
-                    self.last_touch_y = pos.y;
-                    if last_y != 0.0 {
-                        self.scroll_vel = (-delta * 0.6 + self.scroll_vel * 0.4).clamp(-50.0, 50.0);
-                    }
-                    self.scroll_y -= delta;
-                    self.clamp_scroll();
-                    self.rebind_slots();
-                    true
                 }
                 _ => false,
             }
@@ -957,8 +1055,11 @@ impl crate::node::Node for VirtualListView {
     }
 
     fn collect_dirty_handles(&mut self, region: DirtyRegion) -> Vec<SubscriptionHandle> {
-        self.provider.watch(region.clone());
+        let clock: Rc<dyn Clock> = self.touch.clone();
+        region.borrow_mut().add_clock(&clock);
         let bounds = self.bounds_cache.get();
+        self.touch.watch(region.clone(), bounds);
+        self.provider.watch(region.clone());
         let r = region.clone();
         let sub = self.selected.subscribe(move || {
             r.borrow_mut().mark(bounds);

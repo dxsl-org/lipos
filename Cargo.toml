@@ -9,8 +9,13 @@ members = [
     "libs/lipos-winit",
     "libs/lipos-designs",
     "libs/lipos-webview",
+    "libs/lipos-mobile",
+    "libs/lipos-android",
+    "libs/lipos-ios",
     "tools/lipos-compiler",
     "tools/lipos-build",
     "tools/lipos-eject-tests",
+    "tools/cargo-lipos",
     "examples",
+    "examples/mobile-showcase",
 ]

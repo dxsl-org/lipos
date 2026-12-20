@@ -1,6 +1,7 @@
 # Platform matrix
 
-Where Lipos's desktop adapter (`lipos-winit`) is checked, and how.
+Where Lipos's desktop (`lipos-winit`) and mobile (`lipos-mobile`, `lipos-android`,
+`lipos-ios`) adapters are checked, and how.
 
 ## Automated (CI: pull requests and pushes to `main`)
 
@@ -11,6 +12,8 @@ Where Lipos's desktop adapter (`lipos-winit`) is checked, and how.
 | macOS Intel | `macos-15-intel` | the same (paravirtual Metal GPU) |
 | Linux X11 | `ubuntu-24.04`, Xvfb | the same, GPU present on lavapipe (forced), self-drawn frame dragged and resized under openbox (`scripts/x11-frame.sh`) |
 | Linux Wayland | `ubuntu-24.04`, headless sway | smoke, two_windows, composer (data-control clipboard), tokio_events, screencast, skill_ui |
+| Android API 34 (`arm64-v8a`, `x86_64`) | `ubuntu-24.04` | `cargo check` on every PR (`aarch64-linux-android`, `x86_64-linux-android`); `mobile-android-smoke` builds `examples/mobile-showcase` via `cargo-lipos` (`cargo-ndk` + Gradle) and runs headless API 34 x86_64 emulator `LIPOS_SMOKE=4000` when `/dev/kvm` is present |
+| iOS 17+ Simulator (`arm64`) | `macos-latest` | `cargo check` on every PR (`aarch64-apple-ios`, `aarch64-apple-ios-sim`); `mobile-ios-smoke` builds `examples/mobile-showcase` via `cargo-lipos` (`XcodeGen` + `xcodebuild`), launches iPhone Simulator with `SIMCTL_CHILD_LIPOS_SMOKE=4000`, verifies `smoke: painted` + `smoke: closing`, and uploads `ios-smoke.png` |
 
 ## Windows 11 desktop (2026-12-15, RTX 4070, 4K at 60 Hz)
 
@@ -49,6 +52,9 @@ always delivered (winit never sends one keystroke as both).
 | Linux X11 | fcitx5-unikey | not run yet |
 | Linux Wayland | IBus-Bamboo | not run yet |
 | Linux Wayland | fcitx5-unikey | not run yet |
+| Android 14+ | Gboard (Telex / VNI) | not run yet (covered by `InputConnection` `setComposingText` / `deleteSurroundingText` / `commitText` unit & integration tests) |
+| Android 14+ | Laban Key (Telex) | not run yet |
+| iOS 17+ | Vietnamese – Telex | not run yet (covered by `lipos_ios_ime_preedit` / `lipos_ios_ime_delete_surrounding` / `lipos_ios_ime_commit` C-ABI tests) |
 
 Record "OK", or what arrived instead with the `LIPOS_LOG_INPUT` lines and an
 issue link.
@@ -73,3 +79,16 @@ button, focus the field, press Send):
 | Windows 11 | NVDA | not run yet |
 | macOS | VoiceOver | not run yet |
 | Ubuntu 24.04 (X11, Wayland) | Orca | not run yet |
+| Android 14+ | TalkBack | not run yet (`lipos-mobile::access::ConsumerTree` unit-tested on host) |
+| iOS 17+ | VoiceOver | not run yet (`accesskit_ios::SubclassingAdapter` attached in `lipos-ios`) |
+
+## Mobile 120 Hz & `frame_bench` gate
+
+Physical ARM device checklist comparing `SoftPresenter` (`LIPOS_BACKEND=cpu`)
+and dirty-row `GpuPresenter` (`LIPOS_BACKEND=gpu`) against the 120 Hz half-frame
+budget (`4.2 ms` p95; see [docs/canvas-gpu-mapping.md](canvas-gpu-mapping.md)):
+
+| Device | Refresh / Scale | Presenter | Chat full p95 | Chat scroll p95 | Idle draws |
+|---|---|---|---|---|---|
+| Android mid-range (API 34, Vulkan) | 120 Hz, 3× | Soft / GPU | not run yet | not run yet | 0 |
+| iPhone ProMotion (iOS 17+, Metal) | 120 Hz, 3× | Soft / GPU | not run yet | not run yet | 0 |

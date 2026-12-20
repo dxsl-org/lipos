@@ -123,6 +123,13 @@ impl GlyphAtlas {
         })
     }
 
+    /// Drop all cached rasterized glyph bitmaps (e.g. on a mobile low-memory
+    /// warning); future draws re-rasterize on demand.
+    pub fn clear_cache(&mut self) {
+        self.cache.clear();
+        self.cache_bytes = 0;
+    }
+
     /// The font file's bytes, for the shaper.
     pub(crate) fn font_data(&self) -> &[u8] {
         self.font.font_data()

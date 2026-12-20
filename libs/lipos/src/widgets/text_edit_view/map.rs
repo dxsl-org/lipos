@@ -73,8 +73,26 @@ pub(super) fn displayed(
     };
     if let Some((p, at)) = preedit.filter(|(p, _)| !p.is_empty()) {
         let at_display = map.display(at);
-        shown.insert_str(at_display, p);
-        map.preedit = Some((at_display, p.len()));
+        if password {
+            let masked: String = core::iter::repeat_n(MASK, p.chars().count()).collect();
+            shown.insert_str(at_display, &masked);
+            map.preedit = Some((at_display, masked.len()));
+        } else {
+            shown.insert_str(at_display, p);
+            map.preedit = Some((at_display, p.len()));
+        }
     }
     (shown, map)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn password_mode_masks_preedit_characters() {
+        let (shown, _) = displayed("ab", Some(("xy", 2)), true);
+        assert!(!shown.contains('x') && !shown.contains('y'));
+        assert_eq!(shown.chars().count(), 4);
+    }
 }

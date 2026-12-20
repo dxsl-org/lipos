@@ -1,0 +1,28 @@
+name: "{{project_slug}}"
+options:
+  bundleIdPrefix: "{{bundle_prefix}}"
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  {{project_slug}}:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    info:
+      path: Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "{{app_id}}"
+        SWIFT_VERSION: "5.9"
+        SWIFT_OBJC_BRIDGING_HEADER: "Sources/Bridging-Header.h"
+        LIBRARY_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(PROJECT_DIR)/libs"
+        OTHER_LDFLAGS:
+          - "$(inherited)"
+          - "-l{{lib_name}}"
+    dependencies:
+      - sdk: UIKit.framework
+      - sdk: Metal.framework
+      - sdk: QuartzCore.framework

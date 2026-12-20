@@ -15,6 +15,7 @@ extern crate alloc;
 use alloc::{boxed::Box, collections::BTreeMap, rc::Rc, vec::Vec};
 use core::cell::{Cell, RefCell};
 
+use super::touch_scroll::{TouchScrollAction, TouchScroller};
 use crate::dirty::{Clock, DirtyRegion};
 use crate::event::{Event, EventCx, ScrollUnit};
 use crate::layout::{Constraints, LayoutCx, Point, Rect, Size};
@@ -85,6 +86,7 @@ pub struct MessageList {
     /// Keys to lay out again (handle `invalidate`).
     remeasure: Vec<u64>,
     motion: Rc<Motion>,
+    touch: Rc<TouchScroller>,
     shared: Rc<RefCell<Shared>>,
     at_bottom: Signal<bool>,
     /// Rows built so far (tests count them).
@@ -118,6 +120,7 @@ impl MessageList {
             })),
             remeasure: Vec::new(),
             motion: Rc::new(Motion::default()),
+            touch: Rc::new(TouchScroller::in_place()),
             shared: Rc::new(RefCell::new(Shared::default())),
             at_bottom: Signal::new(true),
             builds: Rc::new(Cell::new(0)),
@@ -159,6 +162,7 @@ impl MessageList {
             || changes.all_stale
             || !changes.stale.is_empty()
             || self.motion.moving()
+            || self.touch.has_step()
             || !self.remeasure.is_empty()
             || !self.shared.borrow().commands.is_empty()
     }
@@ -287,6 +291,7 @@ impl Node for MessageList {
                 if event_children(self.rows_mut(), event, cx) {
                     return true;
                 }
+                self.touch.stop_fling();
                 if delta_y > 0.0 && self.max_scroll() > 0.0 {
                     self.stick = false;
                 }
@@ -299,12 +304,51 @@ impl Node for MessageList {
                 return true;
             }
         }
+        if matches!(
+            event,
+            Event::TouchBegin { .. }
+                | Event::TouchMove { .. }
+                | Event::TouchEnd { .. }
+                | Event::TouchCancel { .. }
+        ) {
+            let can_y = self.max_scroll() > 0.0;
+            match self.touch.on_event(event, self.bounds, false, can_y) {
+                TouchScrollAction::PassToChild => {
+                    let consumed = event_children(self.rows_mut(), event, cx);
+                    if matches!(event, Event::TouchBegin { .. }) && cx.is_touch_captured() {
+                        self.touch.cancel_finger();
+                    }
+                    return consumed;
+                }
+                TouchScrollAction::CancelChildAndScroll { finger_id, delta } => {
+                    let _ = event_children(self.rows_mut(), &Event::TouchCancel { finger_id }, cx);
+                    if delta.y > 0.0 && can_y {
+                        self.stick = false;
+                    }
+                    self.motion.jump(delta.y);
+                    cx.relayout_in_place();
+                    return true;
+                }
+                TouchScrollAction::Scroll(delta) => {
+                    if delta.y > 0.0 && can_y {
+                        self.stick = false;
+                    }
+                    self.motion.jump(delta.y);
+                    cx.relayout_in_place();
+                    return true;
+                }
+                TouchScrollAction::Consume => return true,
+            }
+        }
         event_children(self.rows_mut(), event, cx)
     }
 
     fn collect_dirty_handles(&mut self, region: DirtyRegion) -> Vec<SubscriptionHandle> {
         let clock: Rc<dyn Clock> = self.motion.clone();
         region.borrow_mut().add_clock(&clock);
+        let touch_clock: Rc<dyn Clock> = self.touch.clone();
+        region.borrow_mut().add_clock(&touch_clock);
+        self.touch.watch(region.clone(), self.bounds);
         self.motion.watch(region.clone());
         self.shared.borrow_mut().region = Some((region.clone(), self.bounds));
         let Some(notify) = self.provider.notify() else {

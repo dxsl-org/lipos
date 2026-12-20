@@ -221,3 +221,161 @@ fn a_focus_handle_moves_the_focus() {
     ui.type_text("x");
     assert_eq!((a.get().as_str(), b.get().as_str()), ("", "x"));
 }
+
+#[test]
+fn password_and_read_only_ignore_ime_preedit_and_map_masks_preedit() {
+    let secret = Signal::new(String::from("ab"));
+    let mut ui = Harness::new(TextEdit::new(&secret).password(true), (200, 60));
+    ui.click(10.0, 10.0);
+    let before = ui.frame();
+    ui.send(&[Event::ImePreedit {
+        text: String::from("cleartext"),
+        cursor: Some((9, 9)),
+    }]);
+    assert_eq!(
+        ui.frame(),
+        before,
+        "password field must ignore ImePreedit without rendering cleartext"
+    );
+
+    let ro = Signal::new(String::from("fixed"));
+    let mut ui_ro = Harness::new(TextEdit::new(&ro).read_only(true), (200, 60));
+    ui_ro.click(10.0, 10.0);
+    let ro_before = ui_ro.frame();
+    ui_ro.send(&[Event::ImePreedit {
+        text: String::from("draft"),
+        cursor: Some((5, 5)),
+    }]);
+    assert_eq!(
+        ui_ro.frame(),
+        ro_before,
+        "read_only field must ignore ImePreedit"
+    );
+}
+
+#[test]
+fn container_wrapped_text_edit_handles_and_toolbar_preserve_focus() {
+    use crate::node::IntoNode;
+    use crate::widgets::{FlexBox, ScrollArea};
+    use crate::{App, BufferTarget, TargetRenderer};
+    use alloc::boxed::Box;
+
+    let text = Signal::new(String::from("alpha beta gamma"));
+    let other = Signal::new(String::from("below"));
+    let root = ScrollArea::new(FlexBox::column().gap(8.0).with_children(alloc::vec![
+        TextEdit::new(&text).into_node(),
+        TextEdit::new(&other).into_node(),
+    ]));
+    let mut app = App::new(
+        root,
+        Box::new(TargetRenderer::new(BufferTarget::new(320, 240))),
+    );
+    app.tick(&[]);
+
+    let pos = Point::new(24.0, 14.0);
+    // Long-press selects "alpha", shows teardrop handles, and opens the floating toolbar.
+    app.tick_with_dt(&[Event::TouchBegin { pos, finger_id: 1 }], 16);
+    app.tick_with_dt(&[], 520);
+    app.tick_with_dt(&[Event::TouchEnd { pos, finger_id: 1 }], 16);
+    app.tick(&[]);
+
+    // Touching the teardrop handle below TextEdit's bounds must reach TextEdit
+    // through FlexBox + ScrollArea and NOT blur TextEdit on release.
+    let below_bounds = Point::new(24.0, 42.0);
+    app.tick_with_dt(
+        &[Event::TouchBegin {
+            pos: below_bounds,
+            finger_id: 2,
+        }],
+        16,
+    );
+    app.tick_with_dt(
+        &[Event::TouchMove {
+            pos: Point::new(90.0, 42.0),
+            finger_id: 2,
+        }],
+        16,
+    );
+    app.tick_with_dt(
+        &[Event::TouchEnd {
+            pos: Point::new(90.0, 42.0),
+            finger_id: 2,
+        }],
+        16,
+    );
+    app.tick(&[]);
+
+    // TextEdit must still hold focus (typing replaces selection in `text`, not `other`).
+    app.tick(&[Event::Char('Z')]);
+    assert!(
+        text.get().contains('Z'),
+        "TextEdit should retain focus after dragging its overflow teardrop handle"
+    );
+    assert_eq!(&*other.get(), "below");
+}
+
+#[test]
+fn reveal_focused_above_keyboard_handles_full_height_and_safe_area_scroll() {
+    use crate::insets::EdgeInsets;
+    use crate::node::IntoNode;
+    use crate::widgets::{FlexBox, SafeArea, ScrollArea, Text};
+    use crate::{App, BufferTarget, TargetRenderer};
+    use alloc::boxed::Box;
+
+    // Case 1: Full-height ScrollArea (800px) with 300px keyboard (visible_bottom = 500px).
+    // Place a TextEdit around y ~ 530..570 (occluded by keyboard, yet above 800px).
+    let make_col = |sig: &Signal<String>, focus: &FocusHandle| {
+        let mut children = alloc::vec::Vec::new();
+        for _ in 0..18 {
+            children.push(Text::new("spacer line").font_size(20.0).into_node());
+        }
+        children.push(TextEdit::new(sig).focus_handle(focus).into_node());
+        for _ in 0..25 {
+            children.push(Text::new("tail line").font_size(20.0).into_node());
+        }
+        FlexBox::column().gap(4.0).with_children(children)
+    };
+
+    let sig1 = Signal::new(String::from("bottom field"));
+    let focus1 = FocusHandle::new();
+    let mut app1 = App::new(
+        ScrollArea::new(make_col(&sig1, &focus1)),
+        Box::new(TargetRenderer::new(BufferTarget::new(360, 800))),
+    );
+    app1.tick(&[]);
+    focus1.focus();
+    app1.tick(&[]);
+    let before = app1.text_area().expect("focused field area");
+    assert!(
+        before.y + before.h > 500.0 && before.y + before.h < 800.0,
+        "precondition: field bottom {} should sit between 500 and 800",
+        before.y + before.h
+    );
+    app1.set_keyboard_insets(EdgeInsets::new(0.0, 0.0, 300.0, 0.0));
+    app1.tick(&[]);
+    let after = app1.text_area().expect("revealed field area");
+    assert!(
+        after.y + after.h <= 500.0,
+        "full-height ScrollArea must scroll field bottom ({}) above 500px keyboard line",
+        after.y + after.h
+    );
+
+    // Case 2: SafeArea::avoid_keyboard wrapping ScrollArea must also reveal cleanly without overshooting top.
+    let sig2 = Signal::new(String::from("safe field"));
+    let focus2 = FocusHandle::new();
+    let mut app2 = App::new(
+        SafeArea::new(ScrollArea::new(make_col(&sig2, &focus2))).avoid_keyboard(true),
+        Box::new(TargetRenderer::new(BufferTarget::new(360, 800))),
+    );
+    app2.tick(&[]);
+    focus2.focus();
+    app2.tick(&[]);
+    app2.set_keyboard_insets(EdgeInsets::new(0.0, 0.0, 300.0, 0.0));
+    app2.tick(&[]);
+    let after2 = app2.text_area().expect("safe area revealed field");
+    assert!(
+        after2.y >= 0.0 && after2.y + after2.h <= 500.0,
+        "SafeArea::avoid_keyboard ScrollArea must keep field ({:?}) cleanly visible above 500px",
+        after2
+    );
+}
