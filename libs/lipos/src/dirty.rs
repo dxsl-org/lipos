@@ -108,6 +108,9 @@ pub struct DirtyRect {
     /// How far past its bounds a node now paints, when more than at the last
     /// layout; the app widens its culling to it.
     overflow: f32,
+    /// A child widget captured the active `TouchBegin` (e.g. a selection
+    /// handle drag), so enclosing touch scrollers and tap-focus must yield.
+    touch_captured: bool,
 }
 
 /// Where a forwarding region sends what it is told, and how its
@@ -136,6 +139,7 @@ impl DirtyRect {
             forward: None,
             shortcuts: None,
             overflow: 0.0,
+            touch_captured: false,
         }
     }
 
@@ -348,6 +352,26 @@ impl DirtyRect {
 
     pub(crate) fn take_overflow(&mut self) -> f32 {
         core::mem::take(&mut self.overflow)
+    }
+
+    /// Mark that a descendant widget captured the current `TouchBegin` gesture.
+    pub(crate) fn capture_touch(&mut self) {
+        if let Some(mut to) = self.target() {
+            return to.capture_touch();
+        }
+        self.touch_captured = true;
+    }
+
+    /// Whether a descendant widget captured the current `TouchBegin` gesture.
+    pub(crate) fn is_touch_captured(&self) -> bool {
+        if let Some(to) = self.target() {
+            return to.is_touch_captured();
+        }
+        self.touch_captured
+    }
+
+    pub(crate) fn take_touch_captured(&mut self) -> bool {
+        core::mem::replace(&mut self.touch_captured, false)
     }
 
     /// Ask for a full layout (and full repaint) before the next frame.

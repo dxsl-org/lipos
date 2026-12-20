@@ -7,6 +7,8 @@ version may break the API).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-20
+
 ### Breaking
 
 - `Event::Scroll` has a `unit: ScrollUnit` field (`Lines` for wheel notches,
@@ -52,6 +54,35 @@ version may break the API).
 
 ### Added
 
+- Native mobile core primitives (`lipos`, `no_std` + `alloc`): multi-touch
+  events (`TouchBegin`, `TouchMove`, `TouchEnd`, `TouchCancel`,
+  `TouchLongPress`), surrounding-text IME deletion (`ImeDeleteSurrounding`
+  and `ImeDeleteSurroundingUtf16`), rich IME metadata (`TextInputConfig`,
+  `TextInputKind`, `ReturnKeyAction`, `AutoCapitalize`), `HapticKind`,
+  `EdgeInsets` and `SafeArea` (`.avoid_keyboard(true)`), `App::back_requested`,
+  `App::purge_caches`, inertial `TouchScroller` kinetic scrolling and fling
+  physics on `ScrollArea`, `ListView`, `VirtualListView`, and `MessageList`,
+  teardrop selection handles and floating Cut/Copy/Paste/Select All toolbar on
+  `TextEdit` and `SelectableArea`, and `.lipos` support for `SafeArea` plus
+  `TextEdit` mobile properties (`input_type`, `return_key`, `autocorrect`).
+- New crate `lipos-mobile`: shared pure-Rust mobile runtime with
+  `MobileSession`, suspendable dirty-row `GpuPresenter` (`wgpu` Vulkan on
+  Android and Metal on iOS) with automatic `SoftPresenter` (`softbuffer`)
+  fallback, `ConsumerTree` (`accesskit_consumer`), and hardened
+  `validate_external_url`, `app_data_dir`, and `app_cache_dir` OS services.
+- New crate `lipos-android`: native Android adapter built on `android-activity`
+  (`GameActivity`) with an embedded thin Kotlin `LiposActivity.kt` bridge
+  (edge-to-edge `WindowInsetsAnimation`, Vietnamese Telex/VNI `InputConnection`,
+  synchronous Predictive Back, Material You palette and font scale,
+  deadlock-free clipboard cache, haptics, and `logcat` diagnostics).
+- New crate `lipos-ios`: native iOS C-ABI adapter (`lipos_ios.h`),
+  `accesskit_ios` VoiceOver integration, and an embedded thin Swift
+  `LiposShell.swift` (`UIView` + `CAMetalLayer`, `UITextInput` marked-text
+  composition, ProMotion 120 Hz auto-sleeping `CADisplayLink`, SafeArea and
+  keyboard insets, and synchronous background GPU suspend).
+- Mobile developer CLI (`tools/cargo-lipos`: `mobile doctor`, `init`, `build`,
+  `dev`) and `examples/mobile-showcase` sharing one `.lipos` UI natively across
+  Desktop, Android, and iOS.
 - `Button::on_clicked_cx(|cx, bounds| ..)`: an action with the event context
   and the button's bounds (a modal, a popup beside the button, a toast, the
   clipboard), run on a click, Enter, the access key or an assistive
@@ -361,6 +392,13 @@ version may break the API).
 
 ### Fixed
 
+- Desktop (`lipos-winit`) and mobile (`lipos-mobile`) GPU/software presenter
+  hardening: drop lost `wgpu::Surface` before recreating `VkSurfaceKHR`, use
+  universally supported `Rgba8*` upload textures with shader BGRA swizzle and
+  `usize` pixel offsets, guard `resize` against GPU texture limits with
+  automatic CPU fallback, resize `softbuffer` surfaces only on dimension
+  changes with clamped damage rects, and keep `Event::ImePreedit` blocked and
+  masked on password and `read_only` fields.
 - Lipos design: an empty check box or radio has a border that stands out
   (3:1) on the light and the dark palette.
 
@@ -496,4 +534,5 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
 - `examples/`: 21 feature examples, the 7GUIs tasks and four demo apps, each
   frame-checked and tested in CI.
 
+[0.4.0]: https://github.com/dxsl-org/lipos/releases/tag/v0.4.0
 [0.3.0]: https://github.com/dxsl-org/lipos/releases/tag/v0.3.0

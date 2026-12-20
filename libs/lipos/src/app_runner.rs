@@ -59,6 +59,22 @@ const KEY_REPEAT_DELAY_MS: u64 = 500;
 /// Interval between subsequent software repeat events (milliseconds).
 const KEY_REPEAT_INTERVAL_MS: u64 = 50;
 
+/// Stationary touch hold duration before [`Event::TouchLongPress`] fires (ms).
+const LONG_PRESS_MS: u32 = 500;
+
+/// Distance (logical px) a stationary touch may move before cancelling tap / long-press.
+const TOUCH_TAP_SLOP: f32 = 8.0;
+
+/// Tracks a single stationary touch contact for tap-focus and long-press.
+#[derive(Clone, Copy)]
+struct TouchHold {
+    finger_id: u64,
+    start: crate::layout::Point,
+    elapsed_ms: u32,
+    long_pressed: bool,
+    started_in_overlay: bool,
+}
+
 /// Tracks which key is currently held for software key-repeat injection.
 ///
 /// # Hardware vs software repeat
@@ -156,12 +172,24 @@ pub struct App {
     platform_slot: Rc<RefCell<Rc<dyn crate::platform::Platform>>>,
     /// Where text was last reported typed.
     text_input: Option<crate::layout::Rect>,
+    /// Rich IME metadata last reported to the platform.
+    text_input_config: Option<crate::platform::TextInputConfig>,
     /// The last left press, for double clicks.
     clicks: app_input::Clicks,
+    /// Active stationary touch for tap-focus and long-press recognition.
+    touch_hold: Option<TouchHold>,
+    /// Currently active touch contact IDs (prevents 3rd-finger tap/long-press).
+    active_touches: Vec<u64>,
     /// The mouse cursor last shown.
     cursor: crate::platform::CursorIcon,
     /// Minimised / maximised / restored, as the adapter last reported it.
     window_state: crate::signal::Signal<crate::platform::WindowState>,
+    /// Safe-area insets (notches, status bar, home indicator), logical px.
+    safe_area: crate::signal::Signal<crate::insets::EdgeInsets>,
+    /// Virtual keyboard occlusion insets, logical px.
+    keyboard_insets: crate::signal::Signal<crate::insets::EdgeInsets>,
+    /// Scroll the focused text field above the virtual keyboard after layout.
+    reveal_keyboard_pending: bool,
     /// The window's keyboard shortcuts.
     shortcuts: crate::shortcuts::Shortcuts,
     /// Closed overlays fading out.
@@ -229,9 +257,15 @@ impl App {
                 crate::platform::LocalPlatform::default(),
             ))),
             text_input: None,
+            text_input_config: None,
             clicks: app_input::Clicks::default(),
+            touch_hold: None,
+            active_touches: Vec::new(),
             cursor: crate::platform::CursorIcon::Default,
             window_state,
+            safe_area: crate::signal::Signal::new(crate::insets::EdgeInsets::ZERO),
+            keyboard_insets: crate::signal::Signal::new(crate::insets::EdgeInsets::ZERO),
+            reveal_keyboard_pending: false,
             shortcuts,
             fading: Vec::new(),
             cues: app_keys::InputCues::default(),
@@ -266,11 +300,35 @@ impl App {
         // scrolled anchor) needs the next tick at once.
         let pending =
             (self.layout_dirty || self.dirty_region.borrow().layout_pending()).then_some(0);
+        let long_press = self
+            .touch_hold
+            .filter(|h| !h.long_pressed)
+            .map(|h| LONG_PRESS_MS.saturating_sub(h.elapsed_ms));
         let motion = self.motion_running().then_some(0).or(pending);
         toasts
             .chain(clocks.iter().filter_map(|c| c.next_deadline()))
             .chain(motion)
+            .chain(long_press)
             .min()
+    }
+
+    /// Handle a system back gesture or Android Back button.
+    ///
+    /// Dismisses the topmost overlay first, else sends [`Event::BackRequested`]
+    /// to the root tree (where [`StackNavigator`](crate::navigation::StackNavigator)
+    /// pops its history). Returns `true` when the app handled it, `false` when
+    /// the host OS should handle it (e.g. minimise or close).
+    pub fn back_requested(&mut self) -> bool {
+        if !self.overlays.is_empty() {
+            self.pop_top();
+            self.drain_action_queue();
+            return true;
+        }
+        let platform = Rc::clone(&self.platform);
+        let cx = EventCx::new(&self.dirty_region, &self.action_queue).with_platform(&*platform);
+        let handled = self.root.event(&Event::BackRequested, &cx);
+        self.drain_action_queue();
+        handled
     }
 
     /// Show `widget` as a modal overlay: it takes every input and the
@@ -453,10 +511,25 @@ impl App {
                     | Event::Char(_)
                     | Event::ImePreedit { .. }
                     | Event::ImeCommit(_)
+                    | Event::ImeDeleteSurrounding { .. }
+                    | Event::ImeDeleteSurroundingUtf16 { .. }
             ) {
                 self.route_key(ev);
                 continue;
             }
+
+            // Window/session blur cancels active touches and software key repeat
+            // so suspended/interrupted gestures never leak `active_touches`.
+            if matches!(ev, Event::Blur) {
+                self.active_touches.clear();
+                self.touch_hold = None;
+                self.key_repeat.held_key = None;
+            }
+
+            let started_in_overlay = match ev {
+                Event::TouchBegin { pos, .. } => self.is_in_overlay_above(*pos),
+                _ => false,
+            };
 
             // A press outside the topmost dismissable (non-blocking) overlay closes
             // it *before* the press is routed, so the press reaches what is under
@@ -477,6 +550,74 @@ impl App {
                 self.pop_top();
             }
 
+            // Track stationary single-finger touches for tap-focus (so scrolling
+            // over text fields never opens the keyboard) and 500 ms long-press.
+            match ev {
+                Event::TouchBegin { pos, finger_id } => {
+                    if !pos.x.is_finite() || !pos.y.is_finite() {
+                        self.touch_hold = None;
+                    } else {
+                        if !self.active_touches.contains(finger_id) {
+                            self.active_touches.push(*finger_id);
+                        }
+                        if self.active_touches.len() == 1 {
+                            self.touch_hold = Some(TouchHold {
+                                finger_id: *finger_id,
+                                start: *pos,
+                                elapsed_ms: 0,
+                                long_pressed: false,
+                                started_in_overlay,
+                            });
+                        } else {
+                            // Multi-touch cancels tap/long-press recognition.
+                            self.touch_hold = None;
+                        }
+                    }
+                }
+                Event::TouchMove { pos, finger_id } => {
+                    if let Some(hold) = self.touch_hold {
+                        if hold.finger_id == *finger_id {
+                            if !pos.x.is_finite() || !pos.y.is_finite() {
+                                self.touch_hold = None;
+                            } else {
+                                let dx = pos.x - hold.start.x;
+                                let dy = pos.y - hold.start.y;
+                                if dx * dx + dy * dy >= TOUCH_TAP_SLOP * TOUCH_TAP_SLOP {
+                                    self.touch_hold = None;
+                                }
+                            }
+                        }
+                    }
+                }
+                Event::TouchCancel { finger_id } => {
+                    self.active_touches.retain(|id| id != finger_id);
+                    if self.touch_hold.is_some_and(|h| h.finger_id == *finger_id) {
+                        self.touch_hold = None;
+                    }
+                }
+                Event::TouchEnd { pos, finger_id } => {
+                    self.active_touches.retain(|id| id != finger_id);
+                    if let Some(hold) = self.touch_hold.filter(|h| h.finger_id == *finger_id) {
+                        self.touch_hold = None;
+                        if pos.x.is_finite() && pos.y.is_finite() {
+                            let dx = pos.x - hold.start.x;
+                            let dy = pos.y - hold.start.y;
+                            if !hold.long_pressed
+                                && !hold.started_in_overlay
+                                && !self.is_in_overlay_above(*pos)
+                                && dx * dx + dy * dy < TOUCH_TAP_SLOP * TOUCH_TAP_SLOP
+                            {
+                                self.focus_at(hold.start);
+                                if self.keyboard_insets.get().bottom > 0.0 {
+                                    self.reveal_keyboard_pending = true;
+                                }
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+
             // A press focuses what is under it before that widget sees it.
             if let Event::MousePress {
                 pos,
@@ -487,9 +628,36 @@ impl App {
             }
 
             // Route event: topmost overlay wins, then falls through if non-blocking.
+            if matches!(ev, Event::TouchBegin { .. }) {
+                self.dirty_region.borrow_mut().take_touch_captured();
+            }
             self.dispatch(ev);
+            if matches!(ev, Event::TouchBegin { .. })
+                && self.dirty_region.borrow_mut().take_touch_captured()
+            {
+                // A widget (e.g. a selection handle) claimed this touch: do not
+                // treat release as a tap-focus change or synthesize long-press.
+                self.touch_hold = None;
+            }
             self.after_press(ev);
             self.after_move(ev);
+        }
+
+        // ── Stationary touch long-press synthesis ─────────────────────────────
+        let touched_now = events.iter().any(|e| matches!(e, Event::TouchBegin { .. }));
+        if dt_ms > 0 && !touched_now {
+            if let Some(hold) = self.touch_hold.as_mut() {
+                if !hold.long_pressed {
+                    hold.elapsed_ms = hold.elapsed_ms.saturating_add(dt_ms);
+                    if hold.elapsed_ms >= LONG_PRESS_MS {
+                        hold.long_pressed = true;
+                        let (pos, finger_id) = (hold.start, hold.finger_id);
+                        self.focus_at(pos);
+                        let ev = Event::TouchLongPress { pos, finger_id };
+                        self.dispatch(&ev);
+                    }
+                }
+            }
         }
 
         // ── Software key-repeat injection ─────────────────────────────────────
@@ -547,7 +715,8 @@ impl App {
                 Some(theme) => &**theme,
                 None => &system_theme,
             };
-            let mut lcx = crate::layout::LayoutCx::with_theme(&mut self.font_ctx, theme);
+            let mut lcx = crate::layout::LayoutCx::with_theme(&mut self.font_ctx, theme)
+                .with_insets(*self.safe_area.get(), *self.keyboard_insets.get());
             self.root.layout(screen, &mut lcx);
 
             // Layout all overlay widgets (they need fresh screen constraints).
@@ -565,7 +734,14 @@ impl App {
             self.dirty_region.borrow_mut().take_layout_in_place();
             self.cull_margin = self.overflow();
             self.dirty_region.borrow_mut().mark_all(w, h);
-        } else if self.dirty_region.borrow_mut().take_layout_in_place() {
+        }
+
+        self.serve_focus_requests();
+        if self.reveal_keyboard_pending {
+            self.reveal_focused_above_keyboard();
+        }
+
+        if self.dirty_region.borrow_mut().take_layout_in_place() {
             // ── Path A': nodes moved content inside themselves (scrolling) ──
             // Only they lay out again; their own repaint requests are the damage.
             let system_theme = self.palette.theme();
@@ -573,7 +749,8 @@ impl App {
                 Some(theme) => &**theme,
                 None => &system_theme,
             };
-            let mut lcx = crate::layout::LayoutCx::with_theme(&mut self.font_ctx, theme);
+            let mut lcx = crate::layout::LayoutCx::with_theme(&mut self.font_ctx, theme)
+                .with_insets(*self.safe_area.get(), *self.keyboard_insets.get());
             let mut moved = Vec::new();
             crate::tree::layout_in_place(&mut *self.root, &mut lcx, &mut Vec::new(), &mut moved);
             let mut overlay_moved = Vec::new();
@@ -603,7 +780,6 @@ impl App {
             self.scrolled_paths = moved;
         }
 
-        self.serve_focus_requests();
         self.follow_focused_bounds();
         self.report_text_input();
         // Content drawn farther out than at the last layout (a transform).
@@ -736,6 +912,7 @@ impl App {
                 cx.canvas.pop_clip();
             });
         }
+        self.report_text_input();
         true
     }
 

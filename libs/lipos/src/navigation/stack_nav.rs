@@ -186,6 +186,9 @@ impl<K: Clone + PartialEq + 'static> Node for StackNavigator<K> {
     }
 
     fn event(&mut self, event: &Event, cx: &EventCx<'_>) -> bool {
+        if matches!(event, Event::BackRequested) {
+            return self.current.event(event, cx) || self.navigator().pop();
+        }
         // Input waits for the slide: a press must not land on either page
         // while both move.
         if self.sliding().is_some() {

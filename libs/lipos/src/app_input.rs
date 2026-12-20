@@ -8,7 +8,7 @@ use alloc::{boxed::Box, rc::Rc};
 use super::App;
 use crate::event::{Event, MouseButton};
 use crate::layout::{Point, Rect};
-use crate::platform::Platform;
+use crate::platform::{HapticKind, Platform, TextInputConfig};
 
 /// Two left presses this close in time make a double click.
 const DOUBLE_CLICK_MS: u32 = 500;
@@ -57,6 +57,7 @@ impl App {
         self.platform = Rc::from(platform);
         *self.platform_slot.borrow_mut() = Rc::clone(&self.platform);
         self.text_input = None;
+        self.text_input_config = None;
         // The new platform hears where the chrome is at the next layout.
         self.chrome = crate::platform::ChromeRegions::default();
         self.layout_dirty = true;
@@ -103,21 +104,63 @@ impl App {
         }
     }
 
-    /// Tell the platform where text is typed when that changed.
+    /// Tell the platform where text is typed and its IME metadata when changed.
     pub(super) fn report_text_input(&mut self) {
-        let area = self.focused_text_area();
-        if area != self.text_input {
+        let config = self.focused_text_config();
+        let area = config.as_ref().map(|c| c.area);
+        if config != self.text_input_config {
             self.text_input = area;
+            self.text_input_config = config.clone();
             let scale = self.scale;
-            self.platform
-                .set_text_input(area.map(|r| super::app_scale::physical_rect(r, scale)));
+            let physical = config.map(|mut c| {
+                c.area = super::app_scale::physical_rect(c.area, scale);
+                c
+            });
+            self.platform.set_text_input_config(physical.as_ref());
         }
+    }
+
+    pub(super) fn focused_text_config(&self) -> Option<TextInputConfig> {
+        let (layer, path) = self.focused_path()?;
+        let mut config = crate::tree::node_at(layer, path)?.text_input_config()?;
+        config.area = crate::tree::to_root(layer, path).map_rect(config.area);
+        Some(config)
     }
 
     pub(super) fn focused_text_area(&self) -> Option<Rect> {
         let (layer, path) = self.focused_path()?;
         let area = crate::tree::node_at(layer, path)?.text_input_area()?;
         Some(crate::tree::to_root(layer, path).map_rect(area))
+    }
+
+    /// Scroll enclosing scroll areas so a focused text field stays above the
+    /// virtual keyboard when `keyboard_insets.bottom > 0`.
+    pub(super) fn reveal_focused_above_keyboard(&mut self) {
+        let kbd = self.keyboard_insets.get().bottom;
+        if kbd <= 0.0 {
+            self.reveal_keyboard_pending = false;
+            return;
+        }
+        let Some((layer, path)) = self
+            .focused_path()
+            .map(|(_, p)| (self.focus.layer, p.to_vec()))
+        else {
+            self.reveal_keyboard_pending = false;
+            return;
+        };
+        let Some(area) = self
+            .focused_text_area()
+            .or_else(|| self.focused_text_config().map(|c| c.area))
+        else {
+            self.reveal_keyboard_pending = false;
+            return;
+        };
+        let (_, vh) = self.logical_size();
+        let visible_bottom = (vh - kbd).max(0.0);
+        if area.y + area.h + 12.0 > visible_bottom {
+            self.reveal_above(layer, &path, area, visible_bottom);
+        }
+        self.reveal_keyboard_pending = false;
     }
 }
 
@@ -172,6 +215,12 @@ impl Platform for PlatformHandle {
     }
     fn set_text_input(&self, area: Option<Rect>) {
         self.now().set_text_input(area)
+    }
+    fn set_text_input_config(&self, config: Option<&TextInputConfig>) {
+        self.now().set_text_input_config(config)
+    }
+    fn haptic(&self, kind: HapticKind) {
+        self.now().haptic(kind)
     }
     fn set_cursor(&self, cursor: crate::platform::CursorIcon) {
         self.now().set_cursor(cursor)

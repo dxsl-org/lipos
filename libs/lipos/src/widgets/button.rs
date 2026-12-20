@@ -226,6 +226,10 @@ impl Node for Button {
                     false
                 }
             }
+            Event::TouchCancel { .. } => {
+                self.pressed = false;
+                false
+            }
             _ => false,
         };
         if before != (self.hovered, self.pressed) {

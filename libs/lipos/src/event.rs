@@ -139,23 +139,39 @@ pub enum Event {
     TouchBegin {
         /// Contact position, screen-space pixels.
         pos: Point,
-        /// Identifier of this contact, stable until its `TouchEnd`.
-        finger_id: u32,
+        /// Identifier of this contact, stable until its `TouchEnd` or `TouchCancel`.
+        finger_id: u64,
     },
     /// Contact moved while touching (maps to MouseMove for non-touch widgets).
     TouchMove {
         /// Contact position, screen-space pixels.
         pos: Point,
         /// Identifier of the moving contact.
-        finger_id: u32,
+        finger_id: u64,
     },
     /// Contact lifted (maps to MouseRelease for non-touch widgets).
     TouchEnd {
         /// Last contact position, screen-space pixels.
         pos: Point,
         /// Identifier of the lifted contact.
-        finger_id: u32,
+        finger_id: u64,
     },
+    /// Contact cancelled by the OS or captured by an ancestor gesture (scroll);
+    /// widgets clear pressed/dragged state without firing tap actions.
+    TouchCancel {
+        /// Identifier of the cancelled contact.
+        finger_id: u64,
+    },
+    /// A stationary touch held past the long-press threshold (~500 ms).
+    TouchLongPress {
+        /// Contact position, screen-space pixels.
+        pos: Point,
+        /// Identifier of the held contact.
+        finger_id: u64,
+    },
+    /// System back gesture or hardware back button; handled by overlays and
+    /// `StackNavigator` before returning control to the OS.
+    BackRequested,
 
     // Direct — dispatched only to the focused widget
     /// Key pressed; sent to the focused widget.
@@ -182,6 +198,23 @@ pub enum Event {
     },
     /// Text an input method committed; sent to the focused widget.
     ImeCommit(alloc::string::String),
+    /// Input method asked to delete UTF-8 bytes around the caret/selection
+    /// (clamped to character boundaries); sent to the focused widget.
+    ImeDeleteSurrounding {
+        /// Bytes to delete before the caret/selection start.
+        before_bytes: usize,
+        /// Bytes to delete after the caret/selection end.
+        after_bytes: usize,
+    },
+    /// Input method asked to delete UTF-16 code units around the caret/selection
+    /// (e.g. Android `InputConnection.deleteSurroundingText`); sent to the
+    /// focused widget.
+    ImeDeleteSurroundingUtf16 {
+        /// UTF-16 code units to delete before the caret/selection start.
+        before_utf16: usize,
+        /// UTF-16 code units to delete after the caret/selection end.
+        after_utf16: usize,
+    },
     /// A second left press close in time and place to the first; follows that
     /// press, to the widgets under it.
     DoubleClick {
@@ -274,6 +307,7 @@ impl Event {
             | Self::TouchBegin { pos, .. }
             | Self::TouchMove { pos, .. }
             | Self::TouchEnd { pos, .. }
+            | Self::TouchLongPress { pos, .. }
             | Self::DoubleClick { pos }
             | Self::TripleClick { pos } => Some(*pos),
             Self::FileHover { pos, .. } | Self::FileDrop { pos, .. } => *pos,
@@ -283,7 +317,10 @@ impl Event {
 
     /// True if this event should be dispatched globally (not just to the hit-target).
     pub fn is_global_release(&self) -> bool {
-        matches!(self, Self::MouseRelease { .. } | Self::TouchEnd { .. })
+        matches!(
+            self,
+            Self::MouseRelease { .. } | Self::TouchEnd { .. } | Self::TouchCancel { .. }
+        )
     }
 
     /// The event with every position mapped by `map` and pixel scroll
@@ -340,6 +377,13 @@ impl Event {
                 pos: p(pos),
                 finger_id: *finger_id,
             },
+            Event::TouchCancel { finger_id } => Event::TouchCancel {
+                finger_id: *finger_id,
+            },
+            Event::TouchLongPress { pos, finger_id } => Event::TouchLongPress {
+                pos: p(pos),
+                finger_id: *finger_id,
+            },
             other => other.clone(),
         }
     }
@@ -352,6 +396,7 @@ impl Event {
         match self {
             Self::MousePress { pos, .. }
             | Self::TouchBegin { pos, .. }
+            | Self::TouchLongPress { pos, .. }
             | Self::Scroll { pos, .. }
             | Self::DoubleClick { pos }
             | Self::TripleClick { pos } => Some(*pos),
@@ -431,6 +476,23 @@ impl<'a> EventCx<'a> {
     /// still asks for the repaint it needs.
     pub fn relayout_in_place(&self) {
         self.region.borrow_mut().request_layout_in_place();
+    }
+
+    /// Claim the current `TouchBegin` gesture (e.g. a selection handle drag) so
+    /// enclosing touch scrollers and tap-focus yield to this widget.
+    pub(crate) fn capture_touch(&self) {
+        self.region.borrow_mut().capture_touch();
+    }
+
+    /// Whether a child widget claimed the current `TouchBegin` gesture.
+    pub(crate) fn is_touch_captured(&self) -> bool {
+        self.region.borrow().is_touch_captured()
+    }
+
+    /// Widen the app's culling margin so handles painted outside `bounds` stay
+    /// visible immediately without requiring a full layout.
+    pub(crate) fn grow_overflow(&self, reach: f32) {
+        self.region.borrow_mut().grow_overflow(reach);
     }
 
     /// Show `widget` as a modal overlay after this event pass: it takes every

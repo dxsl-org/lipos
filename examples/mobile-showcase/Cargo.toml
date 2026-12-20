@@ -1,0 +1,30 @@
+[package]
+name = "lipos-mobile-showcase"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.89"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Shared .lipos mobile showcase running natively on Desktop, Android, and iOS"
+
+[lib]
+name = "lipos_mobile_showcase"
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[[bin]]
+name = "mobile_showcase"
+path = "src/main.rs"
+
+[dependencies]
+lipos = { path = "../../libs/lipos", features = ["std"] }
+lipos-fonts = { path = "../../libs/lipos-fonts" }
+lipos-designs = { path = "../../libs/lipos-designs" }
+lipos-mobile = { path = "../../libs/lipos-mobile" }
+lipos-android = { path = "../../libs/lipos-android" }
+lipos-ios = { path = "../../libs/lipos-ios" }
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+lipos-winit = { path = "../../libs/lipos-winit" }
+
+[build-dependencies]
+lipos-build = { path = "../../tools/lipos-build" }

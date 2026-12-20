@@ -187,3 +187,24 @@ fn a_project_compiles_with_its_imports() {
         );
     }
 }
+
+#[test]
+fn mobile_safe_area_and_text_edit_ime_props_lower() {
+    let rust = gen_in(
+        r#"SafeArea {
+               edges: vertical;
+               avoid_keyboard: true;
+               padding: 8px;
+               TextEdit {
+                   text @= s;
+                   input_type: email;
+                   return_key: send;
+               }
+           }"#,
+    );
+    assert_has(&rust, "ui::SafeArea::new");
+    assert_has(&rust, ".edges(SafeEdges::VERTICAL)");
+    assert_has(&rust, ".avoid_keyboard(true)");
+    assert_has(&rust, ".input_type(TextInputKind::Email)");
+    assert_has(&rust, ".return_key(ReturnKeyAction::Send)");
+}

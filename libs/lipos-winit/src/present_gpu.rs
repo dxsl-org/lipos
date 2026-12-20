@@ -19,7 +19,7 @@ use crate::present_gpu_texture::{frame, pick_format, upload, Frame};
 /// Presents through a GPU surface. Fields drop in order: the surface goes
 /// before the window it was made for.
 pub struct GpuPresenter {
-    surface: wgpu::Surface<'static>,
+    surface: Option<wgpu::Surface<'static>>,
     config: wgpu::SurfaceConfiguration,
     frame: Frame,
     pipeline: wgpu::RenderPipeline,
@@ -78,7 +78,7 @@ impl GpuPresenter {
         let pipeline = crate::present_gpu_pipeline::pipeline(&gpu.device, format);
         let frame = frame(&gpu, &pipeline, (1, 1), format);
         Ok(Self {
-            surface,
+            surface: Some(surface),
             config,
             frame,
             pipeline,
@@ -123,16 +123,29 @@ impl GpuPresenter {
     /// no image to give (the frame is drawn again later).
     fn draw(&mut self) -> Result<bool, String> {
         use wgpu::CurrentSurfaceTexture as Got;
-        let mut got = self.surface.get_current_texture();
+        if self.surface.is_none() {
+            let s = make_surface(&self.gpu.instance, &self.window)?;
+            s.configure(&self.gpu.device, &self.config);
+            self.surface = Some(s);
+        }
+        let mut got = self
+            .surface
+            .as_ref()
+            .expect("surface present")
+            .get_current_texture();
         if matches!(got, Got::Outdated | Got::Lost) {
-            self.surface.configure(&self.gpu.device, &self.config);
-            got = self.surface.get_current_texture();
+            if let Some(s) = &self.surface {
+                s.configure(&self.gpu.device, &self.config);
+                got = s.get_current_texture();
+            }
         }
         if matches!(got, Got::Lost) {
-            // Reconfiguring does not bring a lost surface back: make anew.
-            self.surface = make_surface(&self.gpu.instance, &self.window)?;
-            self.surface.configure(&self.gpu.device, &self.config);
-            got = self.surface.get_current_texture();
+            // Drop the old VkSurfaceKHR / swapchain BEFORE creating a new one.
+            self.surface = None;
+            let s = make_surface(&self.gpu.instance, &self.window)?;
+            s.configure(&self.gpu.device, &self.config);
+            got = s.get_current_texture();
+            self.surface = Some(s);
         }
         let (texture, suboptimal) = match got {
             Got::Success(t) => (t, false),
@@ -174,7 +187,9 @@ impl GpuPresenter {
         self.window.pre_present_notify();
         self.gpu.queue.present(texture);
         if suboptimal {
-            self.surface.configure(&self.gpu.device, &self.config);
+            if let Some(s) = &self.surface {
+                s.configure(&self.gpu.device, &self.config);
+            }
         }
         Ok(true)
     }
@@ -187,11 +202,16 @@ impl Present for GpuPresenter {
     }
 
     fn resize(&mut self, width: u32, height: u32) -> bool {
+        if !self.fits(width, height) {
+            return false;
+        }
         if !resize_back(&self.back, &mut self.size, width, height) {
             return false;
         }
         (self.config.width, self.config.height) = self.size;
-        self.surface.configure(&self.gpu.device, &self.config);
+        if let Some(s) = &self.surface {
+            s.configure(&self.gpu.device, &self.config);
+        }
         self.frame = frame(&self.gpu, &self.pipeline, self.size, self.config.format);
         self.fresh = true;
         true
@@ -205,8 +225,9 @@ impl Present for GpuPresenter {
         self.show(&rects)
     }
 
-    /// The texture holds the whole frame already: only what changed goes up.
+    /// Re-upload the full back buffer and redraw.
     fn present_all(&mut self) -> Result<bool, String> {
+        self.fresh = true;
         let rects = self.back.borrow_mut().take_damage_rects();
         self.show(&rects)
     }

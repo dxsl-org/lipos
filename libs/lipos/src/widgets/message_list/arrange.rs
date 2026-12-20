@@ -145,11 +145,18 @@ impl MessageList {
     /// Apply the scroll that moved since the last layout, re-anchoring to the
     /// row now at the top so later height changes do not move the view.
     pub(super) fn apply_step(&mut self) {
-        let step = self.motion.take_step();
+        let step = self.motion.take_step() + self.touch.take_step().y;
         if step == 0.0 {
             return;
         }
-        self.scroll_y -= step;
+        if step > 0.0 && self.max_scroll() > 0.0 {
+            self.stick = false;
+        }
+        let before = self.scroll_y;
+        self.scroll_y = (self.scroll_y - step).clamp(0.0, self.max_scroll());
+        if self.scroll_y == before && self.touch.is_flinging() {
+            self.touch.stop_fling();
+        }
         self.anchor_at(self.scroll_y);
         if step < 0.0 && self.scroll_y >= self.max_scroll() - 0.5 {
             self.stick = true;

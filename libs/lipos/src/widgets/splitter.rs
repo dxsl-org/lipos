@@ -209,8 +209,22 @@ impl Node for Splitter {
         // Children last-to-first, as containers do.
         let target = event.press_pos();
         for child in [&mut self.second, &mut self.first] {
-            if target.is_some_and(|p| !child.bounds().contains(p)) {
-                continue;
+            if let Some(p) = target {
+                let b = child.bounds();
+                let reach = crate::tree::paint_overflow(&**child);
+                let hit = if reach > 0.0 {
+                    Rect::new(
+                        b.x - reach,
+                        b.y - reach,
+                        b.w + reach * 2.0,
+                        b.h + reach * 2.0,
+                    )
+                } else {
+                    b
+                };
+                if !hit.contains(p) {
+                    continue;
+                }
             }
             if child.event(event, cx) {
                 return true;

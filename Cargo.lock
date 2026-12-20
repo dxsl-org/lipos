@@ -172,6 +172,7 @@ dependencies = [
  "ndk-context",
  "ndk-sys",
  "num_enum",
+ "simd_cesu8",
  "thiserror 2.0.21",
 ]
 
@@ -601,6 +602,14 @@ dependencies = [
  "rustix 0.38.44",
  "wayland-backend",
  "wayland-client",
+]
+
+[[package]]
+name = "cargo-lipos"
+version = "0.0.0"
+dependencies = [
+ "lipos-android",
+ "lipos-ios",
 ]
 
 [[package]]
@@ -1999,7 +2008,7 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "lipos"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ab_glyph_rasterizer",
  "gif",
@@ -2018,22 +2027,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "lipos-android"
+version = "0.4.0"
+dependencies = [
+ "android-activity",
+ "jni 0.21.1",
+ "lipos",
+ "lipos-mobile",
+ "raw-window-handle",
+]
+
+[[package]]
 name = "lipos-build"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "lipos-compiler",
 ]
 
 [[package]]
 name = "lipos-compiler"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "syn 2.0.119",
 ]
 
 [[package]]
 name = "lipos-designs"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "lipos",
 ]
@@ -2057,11 +2077,22 @@ dependencies = [
 
 [[package]]
 name = "lipos-fonts"
-version = "0.3.0"
+version = "0.4.0"
+
+[[package]]
+name = "lipos-ios"
+version = "0.4.0"
+dependencies = [
+ "accesskit",
+ "accesskit_ios",
+ "lipos",
+ "lipos-mobile",
+ "raw-window-handle",
+]
 
 [[package]]
 name = "lipos-macros"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "lipos",
  "lipos-compiler",
@@ -2070,12 +2101,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "lipos-mobile"
+version = "0.4.0"
+dependencies = [
+ "accesskit",
+ "accesskit_consumer",
+ "dirs",
+ "lipos",
+ "lipos-designs",
+ "lipos-fonts",
+ "open",
+ "pollster 1.0.3",
+ "raw-window-handle",
+ "softbuffer",
+ "wgpu",
+]
+
+[[package]]
+name = "lipos-mobile-showcase"
+version = "0.0.0"
+dependencies = [
+ "lipos",
+ "lipos-android",
+ "lipos-build",
+ "lipos-designs",
+ "lipos-fonts",
+ "lipos-ios",
+ "lipos-mobile",
+ "lipos-winit",
+]
+
+[[package]]
 name = "lipos-raster"
-version = "0.3.0"
+version = "0.4.0"
 
 [[package]]
 name = "lipos-text"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ab_glyph",
  "ab_glyph_rasterizer",
@@ -2093,7 +2155,7 @@ dependencies = [
 
 [[package]]
 name = "lipos-webview"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "gtk",
  "http",
@@ -2105,7 +2167,7 @@ dependencies = [
 
 [[package]]
 name = "lipos-winit"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "accesskit",
  "accesskit_winit",

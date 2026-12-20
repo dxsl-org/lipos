@@ -1,0 +1,108 @@
+// Shared mobile showcase UI compiled to native Rust for Desktop, Android, and iOS.
+struct ShowcaseMessage {
+    author: string,
+    text: string,
+}
+
+component MobileShowcase {
+    pub property <[ShowcaseMessage]> messages: rust { initial_messages() };
+    pub property <string> email: "xin-chao@lipos.dev";
+    pub property <string> draft;
+    pub property <int> design_index;
+    pub property <bool> dark;
+    pub property <int> taps;
+    callback open_detail();
+    callback send_message();
+    callback design_changed(idx: int);
+    callback dark_changed(dark: bool);
+    callback draft_changed(text: string);
+
+    SafeArea {
+        edges: all;
+        avoid_keyboard: true;
+        padding: 12px;
+
+        FlexColumn {
+            gap: 10px;
+            width: fill;
+            height: fill;
+
+            FlexRow {
+                gap: 8px;
+                align_items: center;
+                width: fill;
+
+                Text { text: "Lipos Mobile"; font_size: 20px; font_weight: bold; }
+                Text {
+                    text: design_index == 0 ? "Material 3" : (design_index == 1 ? "Cupertino" : (design_index == 2 ? "Fluent" : (design_index == 3 ? "Lipos" : "Classic")));
+                    font_size: 13px;
+                }
+                Button {
+                    text: "Theme";
+                    clicked => {
+                        design_index = design_index >= 4 ? 0 : design_index + 1;
+                        design_changed(design_index);
+                    }
+                }
+                Button {
+                    text: "Chi tiết";
+                    clicked => { open_detail(); }
+                }
+            }
+
+            FlexRow {
+                gap: 12px;
+                align_items: center;
+                Checkbox {
+                    checked @= dark;
+                    label: "Dark";
+                    toggled(v) => { dark_changed(v); }
+                }
+                Button {
+                    text: "Chạm (\{taps})";
+                    clicked => { taps += 1; }
+                }
+            }
+
+            ListView {
+                item_height: 44px;
+                width: fill;
+                grow: 1;
+                for msg in messages {
+                    Column {
+                        gap: 2px;
+                        Text { text: msg.author; font_size: 12px; font_weight: semibold; }
+                        Text { text: msg.text; overflow: elide; width: fill; }
+                    }
+                }
+            }
+
+            TextEdit {
+                text @= email;
+                placeholder: "Email";
+                input_type: email;
+                return_key: next;
+                width: fill;
+            }
+
+            FlexRow {
+                gap: 8px;
+                width: fill;
+                TextEdit {
+                    text @= draft;
+                    placeholder: "Nhập tin nhắn tiếng Việt…";
+                    input_type: text;
+                    return_key: send;
+                    grow: 1;
+                    edited(t) => { draft_changed(t); }
+                    submitted(t) => { send_message(); }
+                }
+                Button {
+                    text: "Gửi";
+                    enabled: draft != "";
+                    clicked => { send_message(); }
+                }
+            }
+        }
+    }
+}

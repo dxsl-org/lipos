@@ -3,16 +3,18 @@
 //! clipboard, undo and the system input method.
 
 extern crate alloc;
-use alloc::{boxed::Box, rc::Rc, string::String, vec::Vec};
+use alloc::{rc::Rc, string::String, vec::Vec};
 use core::cell::{Cell, RefCell};
 
 use super::editor::Editor;
 use super::text_edit_view::{Look, View};
+use super::text_handles::{HandleEnd, HANDLE_OVERFLOW};
 use crate::canvas::Radii;
 use crate::dirty::{DirtyRegion, Measure};
 use crate::font_context::FontContext;
 use crate::layout::{Constraints, Length, Point, Rect, Size};
 use crate::node::Node;
+use crate::platform::{AutoCapitalize, ReturnKeyAction, TextInputConfig, TextInputKind};
 use crate::render_ctx::RenderCtx;
 use crate::signal::{SubscriptionHandle, WeakSignal};
 use crate::text::{FontFamily, TextDirection};
@@ -24,7 +26,7 @@ use crate::FocusHandle;
 pub(super) const PADDING: f32 = 4.0;
 
 /// Called with the field's text.
-type TextHandler = Box<dyn Fn(&str)>;
+type TextHandler = Rc<dyn Fn(&str)>;
 
 /// A text field.
 ///
@@ -69,10 +71,24 @@ pub struct TextEdit {
     pub(super) view: Rc<RefCell<View>>,
     pub(super) look: Rc<Look>,
     pub(super) read_only: bool,
+    pub(super) input_kind: TextInputKind,
+    pub(super) return_action: ReturnKeyAction,
+    pub(super) autocorrect: bool,
+    pub(super) autocapitalize: AutoCapitalize,
     width: Length,
     height: Option<Length>,
     pub(super) focused: Cell<bool>,
     pub(super) dragging: bool,
+    /// Show touch selection handles (enabled on touch long-press / handle drag).
+    pub(super) touch_handles: Rc<Cell<bool>>,
+    /// Active touch finger dragging a selection handle.
+    pub(super) dragging_handle: Option<(u64, HandleEnd)>,
+    /// Finger that triggered the current `TouchLongPress`, so its lift preserves selection.
+    pub(super) long_press_finger: Option<u64>,
+    /// Finger that began a non-handle touch inside `bounds`, for tap caret moves.
+    pub(super) tap_finger: Option<u64>,
+    /// Painted bottom tips `(start, end)` of the current selection for handle hit-testing.
+    pub(super) handle_tips: Rc<Cell<Option<(Point, Point)>>>,
     /// The input method's composition and its cursor.
     pub(super) preedit: Option<(String, Option<(usize, usize)>)>,
     pub(super) focus: Option<FocusHandle>,
@@ -96,10 +112,19 @@ impl TextEdit {
             view: Rc::default(),
             look: Rc::default(),
             read_only: false,
+            input_kind: TextInputKind::Text,
+            return_action: ReturnKeyAction::Default,
+            autocorrect: true,
+            autocapitalize: AutoCapitalize::Sentences,
             width: Length::Fill,
             height: None,
             focused: Cell::new(false),
             dragging: false,
+            touch_handles: Rc::new(Cell::new(false)),
+            dragging_handle: None,
+            long_press_finger: None,
+            tap_finger: None,
+            handle_tips: Rc::new(Cell::new(None)),
             preedit: None,
             focus: None,
             bounds: Cell::new(Rect::ZERO),
@@ -121,24 +146,73 @@ impl TextEdit {
 
     /// Called with the text on `Enter` (`Ctrl+Enter` when multiline).
     pub fn on_submitted(mut self, f: impl Fn(&str) + 'static) -> Self {
-        self.on_submit = Some(Box::new(f));
+        self.on_submit = Some(Rc::new(f));
         self
     }
 
     /// Called with the new text after every edit the user makes.
     pub fn on_edited(mut self, f: impl Fn(&str) + 'static) -> Self {
-        self.on_edit = Some(Box::new(f));
+        self.on_edit = Some(Rc::new(f));
         self
     }
 
     /// Several lines: `Enter` starts a line, long lines wrap at words.
-    pub fn multiline(self, multiline: bool) -> Self {
+    pub fn multiline(mut self, multiline: bool) -> Self {
+        if multiline && self.input_kind == TextInputKind::Text {
+            self.input_kind = TextInputKind::Multiline;
+        }
         self.look(|l| l.multiline = multiline)
     }
 
     /// Show `•` for every character; copying and cutting are off.
-    pub fn password(self, password: bool) -> Self {
+    pub fn password(mut self, password: bool) -> Self {
+        if password {
+            self.input_kind = TextInputKind::Password;
+            self.autocorrect = false;
+            self.autocapitalize = AutoCapitalize::None;
+        } else if self.input_kind == TextInputKind::Password {
+            self.input_kind = TextInputKind::Text;
+        }
         self.look(|l| l.password = password)
+    }
+
+    /// Mobile virtual keyboard kind (email, numeric, password, URL, search, ...).
+    pub fn input_type(mut self, kind: TextInputKind) -> Self {
+        self.input_kind = kind;
+        if kind == TextInputKind::Password {
+            self.autocorrect = false;
+            self.autocapitalize = AutoCapitalize::None;
+            return self.look(|l| l.password = true);
+        }
+        if kind == TextInputKind::Multiline {
+            return self.look(|l| {
+                l.multiline = true;
+                l.password = false;
+            });
+        }
+        self.look(|l| l.password = false)
+    }
+
+    pub(super) fn is_password(&self) -> bool {
+        self.look.password || self.input_kind == TextInputKind::Password
+    }
+
+    /// Label/action shown on a mobile virtual keyboard's return key.
+    pub fn return_key(mut self, action: ReturnKeyAction) -> Self {
+        self.return_action = action;
+        self
+    }
+
+    /// Whether mobile virtual keyboards may autocorrect or suggest words.
+    pub fn autocorrect(mut self, enabled: bool) -> Self {
+        self.autocorrect = enabled;
+        self
+    }
+
+    /// Auto-capitalization hint for mobile virtual keyboards.
+    pub fn autocapitalize(mut self, mode: AutoCapitalize) -> Self {
+        self.autocapitalize = mode;
+        self
     }
 
     /// The text can be selected and copied, not changed.
@@ -310,8 +384,13 @@ impl Node for TextEdit {
             inner(size.w, m.field_pad_x),
         );
         *self.view.borrow_mut() = view;
-        self.bounds
-            .set(Rect::from_origin_size(constraints.origin, size));
+        let old = self.bounds.get();
+        let new = Rect::from_origin_size(constraints.origin, size);
+        if let Some(caret) = self.caret_area.get() {
+            self.caret_area
+                .set(Some(caret.offset(new.x - old.x, new.y - old.y)));
+        }
+        self.bounds.set(new);
         size
     }
 
@@ -341,6 +420,14 @@ impl Node for TextEdit {
         self.bounds.get()
     }
 
+    fn paint_overflow(&self) -> f32 {
+        if self.touch_handles.get() && self.focused.get() {
+            HANDLE_OVERFLOW
+        } else {
+            0.0
+        }
+    }
+
     fn paint(&self, cx: &mut RenderCtx<'_>) {
         let b = self.bounds.get();
         let theme = cx.theme;
@@ -355,6 +442,7 @@ impl Node for TextEdit {
         cx.canvas.push_clip(area, Radii::ZERO);
         self.paint_text(cx);
         cx.canvas.pop_clip();
+        self.paint_touch_handles(cx);
     }
 
     fn control_kind(&self) -> crate::theme::ControlKind {
@@ -366,7 +454,38 @@ impl Node for TextEdit {
     }
 
     fn text_input_area(&self) -> Option<Rect> {
-        self.caret_area.get().filter(|_| !self.look.password)
+        self.caret_area.get().filter(|_| !self.is_password())
+    }
+
+    fn text_input_config(&self) -> Option<TextInputConfig> {
+        if !self.focused.get() || self.read_only {
+            return None;
+        }
+        let is_password = self.is_password();
+        let area = self.caret_area.get().unwrap_or_else(|| self.bounds.get());
+        if is_password {
+            return Some(TextInputConfig {
+                area,
+                kind: TextInputKind::Password,
+                action: self.return_action,
+                autocorrect: false,
+                autocapitalize: AutoCapitalize::None,
+                surrounding_text: String::new(),
+                selection_utf8: (0, 0),
+            });
+        }
+        let text = self.text.get();
+        let (surrounding_text, selection_utf8) =
+            self.editor.borrow().surrounding_slice(&text, 1024);
+        Some(TextInputConfig {
+            area,
+            kind: self.input_kind,
+            action: self.return_action,
+            autocorrect: self.autocorrect,
+            autocapitalize: self.autocapitalize,
+            surrounding_text,
+            selection_utf8,
+        })
     }
 
     fn take_focus_request(&mut self) -> bool {

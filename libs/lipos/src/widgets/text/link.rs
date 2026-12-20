@@ -50,6 +50,10 @@ pub(crate) fn link_press(
             Some(_) => LinkPress::Consumed,
             None => LinkPress::Ignored,
         },
+        Event::TouchCancel { .. } => {
+            pressed.take();
+            LinkPress::Ignored
+        }
         _ => LinkPress::Ignored,
     }
 }

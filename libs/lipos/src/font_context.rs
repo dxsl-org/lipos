@@ -103,6 +103,11 @@ impl FontContext {
         self.font
     }
 
+    /// Drop cached glyph bitmaps and shaped runs (e.g. on a low-memory warning).
+    pub fn clear_caches(&mut self) {
+        self.fonts.clear_caches();
+    }
+
     /// The font registry.
     pub fn fonts(&self) -> &Fonts {
         &self.fonts

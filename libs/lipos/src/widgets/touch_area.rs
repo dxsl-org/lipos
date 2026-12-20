@@ -33,6 +33,7 @@ pub struct TouchArea {
     hovered: Option<Signal<bool>>,
     cursor: Option<CursorIcon>,
     press_pos: Cell<Option<Point>>,
+    active_finger: Cell<Option<u64>>,
     secondary_pos: Cell<Option<Point>>,
 }
 
@@ -49,6 +50,7 @@ impl TouchArea {
             hovered: None,
             cursor: None,
             press_pos: Cell::new(None),
+            active_finger: Cell::new(None),
             secondary_pos: Cell::new(None),
         }
     }
@@ -185,18 +187,38 @@ impl Node for TouchArea {
             Event::MousePress {
                 pos,
                 button: MouseButton::Left,
+            } => {
+                self.active_finger.set(None);
+                self.begin(*pos)
             }
-            | Event::TouchBegin { pos, finger_id: 0 } => self.begin(*pos),
+            Event::TouchBegin { pos, finger_id } if self.active_finger.get().is_none() => {
+                if self.begin(*pos) {
+                    self.active_finger.set(Some(*finger_id));
+                    true
+                } else {
+                    false
+                }
+            }
             Event::MouseMove { pos } => {
                 self.hover(*pos, cx);
+                self.active_finger.get().is_none() && self.drag(*pos)
+            }
+            Event::TouchMove { pos, finger_id } if self.active_finger.get() == Some(*finger_id) => {
                 self.drag(*pos)
             }
-            Event::TouchMove { pos, finger_id: 0 } => self.drag(*pos),
             Event::MouseRelease {
                 pos,
                 button: MouseButton::Left,
+            } if self.active_finger.get().is_none() => self.end(*pos),
+            Event::TouchEnd { pos, finger_id } if self.active_finger.get() == Some(*finger_id) => {
+                self.active_finger.set(None);
+                self.end(*pos)
             }
-            | Event::TouchEnd { pos, finger_id: 0 } => self.end(*pos),
+            Event::TouchCancel { finger_id } if self.active_finger.get() == Some(*finger_id) => {
+                self.active_finger.set(None);
+                self.press_pos.take();
+                false
+            }
             Event::MousePress {
                 pos,
                 button: MouseButton::Right,

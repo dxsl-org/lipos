@@ -10,8 +10,10 @@
 //! Presses the content takes (a link) start no selection.
 
 extern crate alloc;
-use alloc::{boxed::Box, string::String, vec::Vec};
+use alloc::{boxed::Box, rc::Rc, string::String, vec::Vec};
+use core::cell::Cell;
 
+use super::text_handles::{paint_handle, HandleEnd, HANDLE_OVERFLOW};
 use crate::event::{Event, EventCx};
 use crate::layout::{Constraints, Point, Rect, Size};
 use crate::node::{IntoNode, Node};
@@ -44,9 +46,12 @@ type CopyHook = Option<Box<dyn Fn(&CopiedText) -> Option<String>>>;
 /// Read-only text selection over its content. See the module docs.
 pub struct SelectableArea {
     pub(super) child: Box<dyn Node>,
-    pub(super) anchor: Option<SelPoint>,
-    pub(super) focus: Option<SelPoint>,
+    pub(super) anchor: Rc<Cell<Option<SelPoint>>>,
+    pub(super) focus: Rc<Cell<Option<SelPoint>>>,
     pub(super) dragging: bool,
+    pub(super) touch_handles: Cell<bool>,
+    pub(super) dragging_handle: Option<(u64, HandleEnd)>,
+    pub(super) handle_tips: Cell<Option<(Point, Point)>>,
     pub(super) on_copy: CopyHook,
     pub(super) bounds: Rect,
 }
@@ -69,9 +74,12 @@ impl SelectableArea {
     pub fn new(child: impl IntoNode) -> Self {
         Self {
             child: child.into_node(),
-            anchor: None,
-            focus: None,
+            anchor: Rc::new(Cell::new(None)),
+            focus: Rc::new(Cell::new(None)),
             dragging: false,
+            touch_handles: Cell::new(false),
+            dragging_handle: None,
+            handle_tips: Cell::new(None),
             on_copy: None,
             bounds: Rect::ZERO,
         }
@@ -107,7 +115,7 @@ impl SelectableArea {
 
     /// The selection in order, `None` if empty.
     pub(super) fn ordered(&self) -> Option<(SelPoint, SelPoint)> {
-        let (a, f) = (self.anchor?, self.focus?);
+        let (a, f) = (self.anchor.get()?, self.focus.get()?);
         (a != f).then(|| if a < f { (a, f) } else { (f, a) })
     }
 
@@ -183,6 +191,14 @@ impl Node for SelectableArea {
         self.bounds
     }
 
+    fn paint_overflow(&self) -> f32 {
+        if self.touch_handles.get() && self.ordered().is_some() {
+            HANDLE_OVERFLOW
+        } else {
+            0.0
+        }
+    }
+
     fn translate(&mut self, d: crate::layout::Point) -> bool {
         self.bounds = self.bounds.offset(d.x, d.y);
         crate::node::translate_children(self, d)
@@ -196,8 +212,26 @@ impl Node for SelectableArea {
         for (t, range) in self.ranges(&texts) {
             t.selection_rects(range, &mut boxes);
         }
-        for b in boxes.into_iter().filter_map(|b| b.intersect(&self.bounds)) {
-            cx.canvas.fill_rect(b, fill);
+        let clipped: Vec<Rect> = boxes
+            .into_iter()
+            .filter_map(|b| b.intersect(&self.bounds))
+            .collect();
+        for b in &clipped {
+            cx.canvas.fill_rect(*b, fill);
+        }
+        let tips = clipped.first().zip(clipped.last()).map(|(first, last)| {
+            (
+                Point::new(first.x, first.y + first.h),
+                Point::new(last.x + last.w, last.y + last.h),
+            )
+        });
+        self.handle_tips.set(tips);
+        if self.touch_handles.get() {
+            if let Some((start, end)) = tips {
+                let accent = cx.theme.accent();
+                paint_handle(cx.canvas, start, HandleEnd::Start, accent);
+                paint_handle(cx.canvas, end, HandleEnd::End, accent);
+            }
         }
     }
 
@@ -208,6 +242,17 @@ impl Node for SelectableArea {
                 return true;
             }
             return self.key(*key, modifiers.shift, cmd, cx);
+        }
+        // Active selection handle drags (or touches hitting a teardrop handle)
+        // take precedence over child links so dragging a handle over a link
+        // never gets stolen by the link.
+        let handle_priority = self.dragging_handle.is_some()
+            || matches!(event, Event::TouchBegin { pos, .. } if self.touch_handles.get()
+            && self.handle_tips.get().is_some_and(|(s, e)| {
+                super::text_handles::hit_handles(*pos, s, e).is_some()
+            }));
+        if handle_priority && self.pointer(event, cx) {
+            return true;
         }
         // The content first: a press on a link is the link's.
         if self.child.event(event, cx) {

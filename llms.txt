@@ -1,6 +1,6 @@
 # Lipos
 
-> Lipos is a small retained UI toolkit for Rust (`no_std` + `alloc`, CPU rendering, signal-driven partial repaint) with its own markup language, `.lipos`, compiled to the same Rust API at build time. Desktop apps run with `lipos-winit`.
+> Lipos is a small retained UI toolkit for Rust (`no_std` + `alloc`, CPU rendering, signal-driven partial repaint) with its own markup language, `.lipos`, compiled to the same Rust API at build time. Desktop apps run with `lipos-winit`; native mobile apps run with `lipos-mobile`, `lipos-android`, and `lipos-ios`.
 
 When writing `.lipos`, read the one-page syntax first; port Slint code with the mapping table. The compiler rejects Slint spellings and names the `.lipos` form in its error, so compile early and follow the messages.
 
@@ -13,12 +13,17 @@ When writing `.lipos`, read the one-page syntax first; port Slint code with the 
 ## Examples
 
 - [Feature examples and demo apps](examples/ui): one small `.lipos` program per feature, the 7GUIs tasks, and demo apps; all built and frame-tested in CI (`cargo test -p lipos-examples`)
+- [Mobile showcase](examples/mobile-showcase): one shared `.lipos` UI running natively across Desktop (`lipos-winit`), Android (`lipos-android`), and iOS (`lipos-ios`)
 - [Test fixtures](tools/lipos-compiler/tests/fixtures): larger `.lipos` files with their generated Rust (`tools/lipos-compiler/tests/snapshots`) and hand-written Rust twins (`tools/lipos-eject-tests/tests/twins`)
 
 ## Rust API
 
-- [lipos crate](libs/lipos/README.md): widgets, signals, models, themes, the testing harness (`lipos::testing`)
+- [lipos crate](libs/lipos/README.md): widgets, signals, models, themes, safe area, touch physics, the testing harness (`lipos::testing`)
 - [Desktop adapter](libs/lipos-winit): `lipos_winit::run(title, (w, h), || root)`
+- [Shared mobile runtime](libs/lipos-mobile): `MobileSession`, suspendable `SoftPresenter` / `GpuPresenter`, AccessKit consumer tree, URL/path services
+- [Android adapter](libs/lipos-android): `lipos_android::export_main!(build_ui)` + thin `LiposActivity.kt` bridge
+- [iOS adapter](libs/lipos-ios): `lipos_ios::export_main!(build_ui)` + `lipos_ios.h` + thin `LiposShell.swift` shell
+- [Mobile CLI](tools/cargo-lipos): `cargo run -p cargo-lipos -- mobile doctor | init | build | dev`
 - [Build-time compilation](tools/lipos-build): `lipos_build::compile("ui/*.lipos")` in `build.rs`, then `include!(concat!(env!("OUT_DIR"), "/lipos.rs"));`
 
 ## Optional

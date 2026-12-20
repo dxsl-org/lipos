@@ -86,6 +86,11 @@ impl ColorCache {
         self.images.insert(key, image.clone());
         image
     }
+
+    pub(crate) fn clear(&mut self) {
+        self.images.clear();
+        self.bytes = 0;
+    }
 }
 
 /// Composites `image` with its top-left at (`x`, `y`) into a BGRA buffer,

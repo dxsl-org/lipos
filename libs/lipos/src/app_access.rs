@@ -167,7 +167,7 @@ impl App {
     /// nearest first. Past a scroller that shows it, the outer ones are
     /// offered that scroller, so nested scrollers all scroll. `true` once
     /// one of them took it.
-    fn reveal(&mut self, layer: Layer, path: &NodePath, part: Option<Rect>) -> bool {
+    pub(super) fn reveal(&mut self, layer: Layer, path: &NodePath, part: Option<Rect>) -> bool {
         let Some(bounds) = self.with_node(layer, path, |node, _| node.bounds()) else {
             return false;
         };
@@ -176,6 +176,39 @@ impl App {
         for depth in (0..path.len()).rev() {
             let took = self.with_node(layer, &path[..depth], |n, cx| {
                 n.reveal(area, cx).then(|| n.bounds())
+            });
+            if let Some(Some(scroller)) = took {
+                shown = true;
+                area = scroller;
+            }
+        }
+        shown
+    }
+
+    /// Scroll enclosing scrollers so `area` clears `visible_bottom` (e.g. above
+    /// the virtual keyboard), accounting for each scroller's own overlap below
+    /// `visible_bottom` (works both in full-height `ScrollArea` and inside
+    /// `SafeArea::avoid_keyboard`).
+    pub(super) fn reveal_above(
+        &mut self,
+        layer: Layer,
+        path: &NodePath,
+        mut area: Rect,
+        visible_bottom: f32,
+    ) -> bool {
+        const KEYBOARD_CLEARANCE: f32 = 12.0;
+        let mut shown = false;
+        for depth in (0..path.len()).rev() {
+            let took = self.with_node(layer, &path[..depth], |n, cx| {
+                let sb = n.bounds();
+                let overlap = (sb.y + sb.h - visible_bottom).max(0.0);
+                let target = Rect::new(
+                    area.x,
+                    area.y,
+                    area.w,
+                    area.h + KEYBOARD_CLEARANCE + overlap,
+                );
+                n.reveal(target, cx).then_some(sb)
             });
             if let Some(Some(scroller)) = took {
                 shown = true;

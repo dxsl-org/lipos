@@ -123,3 +123,34 @@ At 1920 × 1080 every run stays under 3.1 ms p95.
   that followed this gate, about one scroll step in seven repainted the whole
   list (a row built in the overscan measured off its estimate); now every
   step of the chat moves pixels (440 of 440 ticks in `frame_bench`).
+
+## Decision gate: Mobile 120 Hz (Android Vulkan & iOS Metal)
+
+`lipos-mobile` ships both `SoftPresenter` (`softbuffer` over `ANativeWindow` /
+UIKit `CALayer`) and a dirty-row `GpuPresenter` (`wgpu` Vulkan on Android and
+Metal on iOS, enabled by default under `Backend::Auto`). As on desktop, Lipos
+renders into its CPU pixel buffer with `scroll_rect` + dirty-row upload so idle
+frames present **0 frames** (and `CADisplayLink` pauses on iOS).
+
+Rule: open a follow-up full `lipos-wgpu` GPU `Canvas` plan only if an
+unthrottled mid-range ARM phone exceeds **4.2 ms p95** (half of an `8.33 ms`
+120 Hz ProMotion / Android 120 Hz frame) — or **8.0 ms p95** at 60 Hz — on
+`frame_bench --only chat` full repaint or scroll.
+
+Fresh host baseline (2026-12-20, release `frame_bench --only chat`) alongside
+the target mobile framebuffer budget (`390 × 844` @ `3×` = `1170 × 2532` ≈
+2.96M px, ~36% of 4K's 8.29M px and ~1.43× 1080p's 2.07M px):
+
+| Target / Viewport | Scale | Full p50 ms | Full p95 ms | Scroll p50 ms | Scroll p95 ms |
+|---|---|---|---|---|---|
+| Host baseline (`1920 × 1080`, 2.07M px) | 1 | 0.60 | 0.71 | 0.23 | 0.26 |
+| Host baseline (`1920 × 1080`, 2.07M px) | 2 | 0.79 | 0.87 | 0.27 | 0.32 |
+| Host baseline (`3840 × 2160`, 8.29M px) | 1 | 2.29 | 2.89 | 1.25 | 1.55 |
+| Host baseline (`3840 × 2160`, 8.29M px) | 2 | 2.81 | 3.40 | 1.63 | 2.02 |
+| Android mid-range (`1170 × 2532`, 120 Hz) | 3 | pending device | pending device | pending device | pending device |
+| iPhone ProMotion (`1170 × 2532`, 120 Hz) | 3 | pending device | pending device | pending device | pending device |
+
+- **Current verdict: no-go on a full GPU `Canvas` today.** CPU rendering with
+  `scroll_rect` + dirty-row `GpuPresenter` keeps mobile-sized viewports well
+  within budget; record physical ARM numbers in [platform-matrix.md](platform-matrix.md)
+  and revisit this gate only if on-device p95 crosses `4.2 ms`.

@@ -56,13 +56,15 @@ mod material;
 pub use material::{Material, MaterialLook, MATERIAL, MATERIAL_DARK, MATERIAL_LIGHT};
 
 /// The design for the OS this app is built for: Fluent on Windows, Cupertino
-/// on macOS and iOS, Lipos elsewhere (Linux desktops, Cellos).
+/// on macOS and iOS, Material 3 on Android, Lipos elsewhere (Linux desktops, Cellos).
 #[cfg(feature = "native")]
 pub fn native_design() -> &'static dyn lipos::theme::Design {
     if cfg!(windows) {
         &FLUENT
     } else if cfg!(any(target_os = "macos", target_os = "ios")) {
         &CUPERTINO
+    } else if cfg!(target_os = "android") {
+        &MATERIAL
     } else {
         &LIPOS
     }

@@ -26,6 +26,22 @@ pub trait Platform {
     /// field has the focus (input methods may switch off).
     fn set_text_input(&self, area: Option<Rect>);
 
+    /// Richer input-method metadata (keyboard type, return key, surrounding
+    /// UTF-8 text and selection range for mobile IMEs). The default falls back
+    /// to [`set_text_input`](Self::set_text_input) with the caret rectangle,
+    /// suppressing OS input methods on [`TextInputKind::Password`] fields.
+    fn set_text_input_config(&self, config: Option<&TextInputConfig>) {
+        self.set_text_input(
+            config
+                .filter(|c| c.kind != TextInputKind::Password)
+                .map(|c| c.area),
+        );
+    }
+
+    /// Trigger tactile haptic feedback on systems that support it (mobile).
+    /// The default does nothing.
+    fn haptic(&self, _kind: HapticKind) {}
+
     /// Show `cursor` as the mouse cursor. The default does nothing: a system
     /// without a mouse cursor ignores it.
     fn set_cursor(&self, _cursor: CursorIcon) {}
@@ -76,6 +92,120 @@ pub trait Platform {
     fn as_any(&self) -> Option<&dyn Any> {
         None
     }
+}
+
+/// Kind of virtual keyboard a focused text field asks for on mobile platforms.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum TextInputKind {
+    /// General single-line text.
+    #[default]
+    Text,
+    /// Multi-line text with line breaks.
+    Multiline,
+    /// Email address (shows `@` and `.`).
+    Email,
+    /// Integer digits.
+    Number,
+    /// Signed/decimal numbers.
+    Decimal,
+    /// Telephone dialpad.
+    Phone,
+    /// Masked password; surrounding text is never shared and autocorrect is off.
+    Password,
+    /// Web URL (shows `/` and `.com`).
+    Url,
+    /// Search query.
+    Search,
+}
+
+/// Label/action for the mobile virtual keyboard's return key.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ReturnKeyAction {
+    /// System default return key.
+    #[default]
+    Default,
+    /// Dismiss keyboard / finish editing.
+    Done,
+    /// Navigate / open target.
+    Go,
+    /// Move focus to the next field.
+    Next,
+    /// Trigger search.
+    Search,
+    /// Send a message or form.
+    Send,
+}
+
+/// Auto-capitalization hint for mobile virtual keyboards.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum AutoCapitalize {
+    /// Do not auto-capitalize.
+    None,
+    /// Capitalize the first letter of each sentence.
+    #[default]
+    Sentences,
+    /// Capitalize every word.
+    Words,
+    /// Capitalize every character.
+    Characters,
+}
+
+/// Rich text-input state reported by the focused field to the system IME.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct TextInputConfig {
+    /// Caret rectangle in physical pixels.
+    pub area: Rect,
+    /// Virtual keyboard layout kind.
+    pub kind: TextInputKind,
+    /// Return-key action label.
+    pub action: ReturnKeyAction,
+    /// Whether autocorrect / suggestions are allowed.
+    pub autocorrect: bool,
+    /// Auto-capitalization mode.
+    pub autocapitalize: AutoCapitalize,
+    /// UTF-8 paragraph slice surrounding the caret/selection (always empty for passwords).
+    pub surrounding_text: String,
+    /// `(start, end)` UTF-8 byte range of the selection inside `surrounding_text`.
+    pub selection_utf8: (usize, usize),
+}
+
+impl TextInputConfig {
+    /// Minimal configuration from a caret rectangle alone.
+    pub fn from_area(area: Rect) -> Self {
+        Self {
+            area,
+            kind: TextInputKind::Text,
+            action: ReturnKeyAction::Default,
+            autocorrect: true,
+            autocapitalize: AutoCapitalize::Sentences,
+            surrounding_text: String::new(),
+            selection_utf8: (0, 0),
+        }
+    }
+}
+
+/// Tactile feedback style for [`Platform::haptic`].
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum HapticKind {
+    /// Subtle tick (selection change, picker detent, word select).
+    Selection,
+    /// Light impact.
+    Light,
+    /// Medium impact.
+    Medium,
+    /// Heavy impact.
+    Heavy,
+    /// Notification: action succeeded.
+    Success,
+    /// Notification: warning.
+    Warning,
+    /// Notification: error.
+    Error,
 }
 
 /// The parts of a self-drawn window frame, in logical pixels of the window
