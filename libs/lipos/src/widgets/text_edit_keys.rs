@@ -6,7 +6,7 @@ extern crate alloc;
 use alloc::rc::Rc;
 use alloc::string::String;
 
-use super::editor::Motion;
+use super::editor::{floor, Motion};
 use super::text_edit::TextEdit;
 use super::text_handles::{
     hit_handles, push_toolbar, HandleEnd, TextToolbarAction, ToolbarFlags, HANDLE_OVERFLOW,
@@ -36,6 +36,7 @@ impl TextEdit {
             Event::Blur => {
                 self.focused.set(false);
                 self.dragging = false;
+                self.press_pos = None;
                 self.dragging_handle = None;
                 self.long_press_finger = None;
                 self.tap_finger = None;
@@ -121,6 +122,7 @@ impl TextEdit {
                     .borrow_mut()
                     .move_to(&self.text.get(), at, false);
                 self.dragging = true;
+                self.press_pos = Some(*pos);
                 Outcome::Moved
             }
             Event::MouseMove { pos } if self.dragging => {
@@ -128,8 +130,17 @@ impl TextEdit {
                 self.editor.borrow_mut().move_to(&self.text.get(), at, true);
                 Outcome::Moved
             }
-            Event::MouseRelease { .. } if self.dragging => {
+            Event::MouseRelease { pos, .. } if self.dragging => {
                 self.dragging = false;
+                let press = self.press_pos.take();
+                if let (Some(p0), Some(cb)) = (press, self.on_annotation_click.clone()) {
+                    let is_click = (pos.x - p0.x).abs() <= 4.0 && (pos.y - p0.y).abs() <= 4.0;
+                    if is_click && !self.editor.borrow().has_selection() && !self.is_password() {
+                        if let Some(id) = self.hit_clickable_annotation(*pos) {
+                            cb(id);
+                        }
+                    }
+                }
                 Outcome::Moved
             }
             Event::DoubleClick { pos } if self.bounds.get().contains(*pos) => {
@@ -437,6 +448,36 @@ impl TextEdit {
     fn hit(&self, pos: Point) -> usize {
         let o = self.origin();
         self.view.borrow().hit(Point::new(pos.x - o.x, pos.y - o.y))
+    }
+
+    /// Returns the `id` of the first clickable annotation whose laid-out span
+    /// contains screen point `pos`.
+    fn hit_clickable_annotation(&self, pos: Point) -> Option<u32> {
+        let anns = self.annotations.get();
+        if anns.is_empty() {
+            return None;
+        }
+        let text = self.text.get();
+        let len = text.len();
+        let origin = self.origin();
+        let view = self.view.borrow();
+        let lh = view.line_height();
+        let rel_x = pos.x - origin.x;
+        let rel_y = pos.y - origin.y;
+        for ann in anns.iter().filter(|a| a.clickable) {
+            let a = floor(&text, ann.range.start.min(len));
+            let b = floor(&text, ann.range.end.min(len));
+            if a >= b {
+                continue;
+            }
+            for (row, x0, x1) in view.spans(a..b) {
+                let y0 = row as f32 * lh;
+                if rel_y >= y0 && rel_y < y0 + lh && rel_x >= x0 && rel_x <= x1 {
+                    return Some(ann.id);
+                }
+            }
+        }
+        None
     }
 
     /// Run an edit on the text (nothing when read only).

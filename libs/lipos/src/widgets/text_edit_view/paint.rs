@@ -7,6 +7,7 @@ extern crate alloc;
 use super::View;
 use crate::layout::{Point, Rect};
 use crate::render_ctx::RenderCtx;
+use crate::widgets::editor::floor;
 use crate::widgets::text_edit::{inner, TextEdit, PADDING};
 use crate::widgets::text_handles::{paint_handle, HandleEnd};
 
@@ -43,6 +44,37 @@ impl TextEdit {
             b.y + top - view.scroll.y,
         );
         let lh = view.line_height();
+        let clip_top = b.y;
+        let clip_bottom = b.y + b.h;
+        let anns = self.annotations.get();
+        if !anns.is_empty() && !self.is_password() {
+            let len = text.len();
+            for ann in anns.iter() {
+                let a = floor(&text, ann.range.start.min(len));
+                let b_end = floor(&text, ann.range.end.min(len));
+                if a >= b_end || (ann.background.is_none() && ann.underline.is_none()) {
+                    continue;
+                }
+                for (row, x0, x1) in view.spans(a..b_end) {
+                    let y = origin.y + row as f32 * lh;
+                    if y + lh < clip_top || y > clip_bottom {
+                        continue;
+                    }
+                    if let Some(bg) = ann.background {
+                        cx.canvas
+                            .fill_rect(Rect::new(origin.x + x0, y, x1 - x0, lh), bg);
+                    }
+                    if let Some(ul) = ann.underline {
+                        let uy = y + lh - 1.5;
+                        cx.canvas.draw_line(
+                            Point::new(origin.x + x0, uy),
+                            Point::new(origin.x + x1, uy),
+                            ul,
+                        );
+                    }
+                }
+            }
+        }
         let mut tips = None;
         if focused && editor.has_selection() {
             let fill = cx.theme.accent().with_alpha(90);

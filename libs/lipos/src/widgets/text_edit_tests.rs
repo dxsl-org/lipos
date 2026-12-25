@@ -379,3 +379,68 @@ fn reveal_focused_above_keyboard_handles_full_height_and_safe_area_scroll() {
         after2
     );
 }
+#[test]
+fn text_edit_annotations_paint_highlights_underlines_and_handle_clicks() {
+    let text = Signal::new(String::from("Dế Mèn bước ra khỏi hang"));
+    let prefix = "Dế Mèn".len();
+    let bg_color = Color::rgb(255, 240, 170);
+    let ul_color = Color::rgb(52, 80, 138);
+    let anns = Signal::new(alloc::vec![
+        TextAnnotation {
+            range: 0..prefix,
+            background: Some(bg_color),
+            underline: Some(ul_color),
+            id: 42,
+            clickable: true,
+        },
+        // Out-of-bounds range must clamp safely without panicking.
+        TextAnnotation {
+            range: 999..1200,
+            background: Some(bg_color),
+            underline: None,
+            id: 99,
+            clickable: true,
+        },
+    ]);
+
+    let mut paint_node_edit = TextEdit::new(&text).annotations(&anns);
+    let buf = paint_node(&mut paint_node_edit, &LIGHT_THEME);
+    assert!(
+        fills(&buf).iter().any(|(_, c)| *c == bg_color),
+        "annotation background should paint"
+    );
+    assert!(
+        lines(&buf).contains(&ul_color),
+        "annotation underline should paint"
+    );
+
+    let clicked = Rc::new(RefCell::new(Vec::new()));
+    let clicked_cb = clicked.clone();
+    let field = TextEdit::new(&text)
+        .annotations(&anns)
+        .on_annotation_clicked(move |id| clicked_cb.borrow_mut().push(id));
+    let mut ui = Harness::new(field, (320, 100));
+    // Click inside "Dế Mèn" (starts near x = PADDING + field_pad_x ~ 10..30).
+    ui.click(20.0, 12.0);
+    assert_eq!(&*clicked.borrow(), &[42]);
+
+    // Click outside the annotation does not trigger it.
+    ui.click(200.0, 12.0);
+    assert_eq!(&*clicked.borrow(), &[42]);
+
+    // Dragging across the annotation selects text instead of firing click.
+    ui.send(&[
+        Event::MousePress {
+            pos: Point::new(10.0, 12.0),
+            button: MouseButton::Left,
+        },
+        Event::MouseMove {
+            pos: Point::new(60.0, 12.0),
+        },
+        Event::MouseRelease {
+            pos: Point::new(60.0, 12.0),
+            button: MouseButton::Left,
+        },
+    ]);
+    assert_eq!(&*clicked.borrow(), &[42]);
+}
