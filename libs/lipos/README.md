@@ -96,8 +96,8 @@ set by the method of the same name.
   the widget); a `theme::Design` groups a light and a dark theme with one look,
   and `App::set_design` / `App::follow_design` draw an app in it (`lipos-designs`
   ships six light/dark designs: `FLUENT`, `MATERIAL`, `CUPERTINO`, `CLASSIC`, and
-  Cellos's two house designs — usable on any platform — `LIPOS` and `PAPER`,
-  where `PAPER` shares `LIPOS`'s linear iconography with book-page colours and
+  Cellos's two house designs — usable on any platform — `CELLOS` and `PAPER`,
+  where `PAPER` shares `CELLOS`'s linear iconography with book-page colours and
   ruled borders for calm reading).
 - Optional features, off by default: `image-decode` (`Bitmap::decode` for PNG and JPEG, and
   `image_url("..")` in `.lipos`), `svg` (the `Svg` widget: icons drawn sharp at any size, tintable),

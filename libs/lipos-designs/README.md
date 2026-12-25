@@ -11,12 +11,12 @@ follow from the button and field looks.
 | `fluent` | `FLUENT` | Windows 11 inspired: 4 px corners, accent-filled marks, layered fills |
 | `material` | `MATERIAL` | Material 3: pill buttons, tonal surfaces, state layers |
 | `cupertino` | `CUPERTINO` | macOS inspired: compact, soft depth, blue focus glow |
-| `lipos` | `LIPOS` | Lipos's own look (Cellos): dark-first, quiet borders, tight spacing |
+| `cellos` | `CELLOS` | Cellos house style: dark-first, quiet borders, tight spacing |
 | `classic` | `CLASSIC` | Classic desktop: grey 3D bevels, square corners |
-| `paper` | `PAPER` | Cellos's reading look (usable everywhere): linear icons like `LIPOS`, book-page colours and ruled borders for calm reading |
+| `paper` | `PAPER` | Cellos's reading look (usable everywhere): linear icons like `CELLOS`, book-page colours and ruled borders for calm reading |
 
-Both `LIPOS` and `PAPER` are house designs crafted for Cellos (and usable on
-every desktop, mobile, or `no_std` platform): `LIPOS` is the dark-first
+Both `CELLOS` and `PAPER` are house designs crafted for Cellos (and usable on
+every desktop, mobile, or `no_std` platform): `CELLOS` is the dark-first
 workspace look, while `PAPER` pairs the same linear iconography with warm
 printed-page and book-inspired surfaces and borders (light and dark) for
 relaxed reading.
@@ -28,7 +28,7 @@ ship to keep the binary small.
 // One design for every platform…
 app.set_design(&lipos_designs::FLUENT);
 // …or the one for the OS the app is built for (feature `native`):
-// Fluent on Windows, Cupertino on macOS and iOS, Material 3 on Android, Lipos elsewhere.
+// Fluent on Windows, Cupertino on macOS and iOS, Material 3 on Android, Cellos elsewhere.
 app.set_design(lipos_designs::native_design());
 // …or let a settings picker switch it at run time.
 app.follow_design(picked.map(|name| /* a &'static dyn Design */));

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Paper: Cellos's calm reading design (usable on any desktop, mobile, or
-//! `no_std` platform). Like `LIPOS`, it uses crisp linear-style
+//! `no_std` platform). Like `CELLOS`, it uses crisp linear-style
 //! icons, while its colours, ruled borders, and card-stock framing follow
 //! printed pages and books — warm cream paper (`#F6F3EB`) with terracotta ink
 //! in light mode and low-blue-light walnut paper (`#1C1916`) in dark mode —
@@ -18,7 +18,7 @@ mod tests;
 pub use palette::{PAPER_DARK, PAPER_LIGHT};
 
 /// The Paper design crafted for Cellos (usable on any platform): [`PAPER_LIGHT`]
-/// and [`PAPER_DARK`], sharing `LIPOS`'s linear iconography with book-page
+/// and [`PAPER_DARK`], sharing `CELLOS`'s linear iconography with book-page
 /// colours and ruled framing for calm reading.
 #[derive(Clone, Copy, Debug)]
 pub struct Paper;

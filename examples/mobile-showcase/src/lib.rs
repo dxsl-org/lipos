@@ -28,7 +28,7 @@ fn initial_message_rows() -> Vec<ShowcaseMessage> {
         },
         ShowcaseMessage {
             author: "Design".into(),
-            text: "Chuyển trực tiếp giữa Material 3, Cupertino, Fluent, Lipos, Classic và Paper ngay trong app.".into(),
+            text: "Chuyển trực tiếp giữa Material 3, Cupertino, Fluent, Cellos, Classic và Paper ngay trong app.".into(),
         },
     ];
     for i in 1..=21 {
@@ -52,7 +52,7 @@ pub struct ShowcaseHandles {
     /// Draft text in the Vietnamese message composer.
     pub draft: Signal<String>,
     /// Active design index (`0` = Material 3, `1` = Cupertino, `2` = Fluent,
-    /// `3` = Lipos, `4` = Classic, `5` = Paper).
+    /// `3` = Cellos, `4` = Classic, `5` = Paper).
     pub design_index: Signal<i32>,
     /// Dark mode flag.
     pub dark: Signal<bool>,
@@ -67,7 +67,7 @@ impl ShowcaseHandles {
             0 => &lipos_designs::MATERIAL as &'static dyn Design,
             1 => &lipos_designs::CUPERTINO as &'static dyn Design,
             2 => &lipos_designs::FLUENT as &'static dyn Design,
-            3 => &lipos_designs::LIPOS as &'static dyn Design,
+            3 => &lipos_designs::CELLOS as &'static dyn Design,
             4 => &lipos_designs::CLASSIC as &'static dyn Design,
             _ => &lipos_designs::PAPER as &'static dyn Design,
         })

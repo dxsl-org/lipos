@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The Lipos light and dark skins.
+//! The Cellos light and dark skins.
 
 use lipos::render::{BoxShadow, Color};
 use lipos::theme::{Backdrop, FocusRing, Metrics, Shape, StateLayer};
 
-use super::LiposLook;
+use super::CellosLook;
 use crate::skin::{Skin, Themed};
 
 const ACCENT: Color = Color::rgb(0x5E, 0x6A, 0xD2);
@@ -30,8 +30,8 @@ const FOCUS: FocusRing = FocusRing::new(Color::rgba(0x5E, 0x6A, 0xD2, 178))
     .with_offset(1.0)
     .with_follows_shape(true);
 
-/// Lipos light: near-white paper, hairline grey borders.
-pub static LIPOS_LIGHT: Themed<LiposLook> = Themed {
+/// Cellos light: near-white canvas, hairline grey borders.
+pub static CELLOS_LIGHT: Themed<CellosLook> = Themed {
     skin: Skin {
         bg: Color::rgb(0xFB, 0xFB, 0xFC),
         surface: Color::rgb(0xFF, 0xFF, 0xFF),
@@ -72,7 +72,7 @@ pub static LIPOS_LIGHT: Themed<LiposLook> = Themed {
         }),
         backdrop: Backdrop::None,
     },
-    look: LiposLook {
+    look: CellosLook {
         on_accent: Color::WHITE,
         raised: Color::rgb(0xFF, 0xFF, 0xFF),
         raised_hovered: Color::rgb(0xF4, 0xF4, 0xF6),
@@ -85,8 +85,8 @@ pub static LIPOS_LIGHT: Themed<LiposLook> = Themed {
     },
 };
 
-/// Lipos dark, the primary palette: graphite layers, quiet borders.
-pub static LIPOS_DARK: Themed<LiposLook> = Themed {
+/// Cellos dark, the primary palette: graphite layers, quiet borders.
+pub static CELLOS_DARK: Themed<CellosLook> = Themed {
     skin: Skin {
         bg: Color::rgb(0x0F, 0x10, 0x11),
         surface: Color::rgb(0x17, 0x18, 0x1A),
@@ -128,7 +128,7 @@ pub static LIPOS_DARK: Themed<LiposLook> = Themed {
         }),
         backdrop: Backdrop::None,
     },
-    look: LiposLook {
+    look: CellosLook {
         on_accent: Color::WHITE,
         raised: Color::rgb(0x1F, 0x20, 0x23),
         raised_hovered: Color::rgb(0x25, 0x26, 0x2A),

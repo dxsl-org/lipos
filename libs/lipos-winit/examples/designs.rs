@@ -13,7 +13,7 @@ const DESIGNS: [(&str, &dyn Design); 6] = [
     ("Fluent", &lipos_designs::FLUENT),
     ("Material", &lipos_designs::MATERIAL),
     ("Cupertino", &lipos_designs::CUPERTINO),
-    ("Lipos", &lipos_designs::LIPOS),
+    ("Cellos", &lipos_designs::CELLOS),
     ("Classic", &lipos_designs::CLASSIC),
     ("Paper", &lipos_designs::PAPER),
 ];

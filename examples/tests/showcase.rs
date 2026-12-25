@@ -11,7 +11,7 @@ const DESIGNS: [&dyn Design; 6] = [
     &lipos_designs::FLUENT,
     &lipos_designs::MATERIAL,
     &lipos_designs::CLASSIC,
-    &lipos_designs::LIPOS,
+    &lipos_designs::CELLOS,
     &lipos_designs::CUPERTINO,
     &lipos_designs::PAPER,
 ];

@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Lipos drop-downs, popups and tabs.
+//! Cellos drop-downs, popups and tabs.
 
 use lipos::layout::{Point, Rect};
 use lipos::node::RenderCtx;
 use lipos::render::{BoxShadow, Color, Paint, Radii};
 use lipos::theme::Elevation;
 
-use super::LiposLook;
+use super::CellosLook;
 
 /// Switch knob diameter.
 const KNOB: f32 = 12.0;
 
 /// A switch: a compact pill, accent when on, with a white knob.
-pub(super) fn switch(look: &LiposLook, cx: &mut RenderCtx<'_>, track: Rect, on: bool) {
+pub(super) fn switch(look: &CellosLook, cx: &mut RenderCtx<'_>, track: Rect, on: bool) {
     let theme = cx.theme;
     let round = Radii::all(track.h * 0.5);
     let fill = if on {
@@ -41,7 +41,7 @@ pub(super) fn switch(look: &LiposLook, cx: &mut RenderCtx<'_>, track: Rect, on: 
 
 /// A slider: a thin rounded track, accent fill and a round knob with a soft shadow.
 pub(super) fn slider(
-    look: &LiposLook,
+    look: &CellosLook,
     cx: &mut RenderCtx<'_>,
     track: Rect,
     filled: Rect,
@@ -79,7 +79,7 @@ pub(super) fn slider(
 }
 
 /// A drop-down: the button box with a small chevron in the secondary colour.
-pub(super) fn dropdown(look: &LiposLook, cx: &mut RenderCtx<'_>, b: Rect, hovered: bool) -> Color {
+pub(super) fn dropdown(look: &CellosLook, cx: &mut RenderCtx<'_>, b: Rect, hovered: bool) -> Color {
     let theme = cx.theme;
     let (fill, edge) = if hovered {
         (theme.button_hovered(), look.border_hovered)
@@ -106,7 +106,7 @@ pub(super) fn dropdown(look: &LiposLook, cx: &mut RenderCtx<'_>, b: Rect, hovere
 }
 
 /// A popup: raised panel, panel radius, deep soft shadow, hairline border.
-pub(super) fn popup(look: &LiposLook, cx: &mut RenderCtx<'_>, b: Rect) {
+pub(super) fn popup(look: &CellosLook, cx: &mut RenderCtx<'_>, b: Rect) {
     let theme = cx.theme;
     let shape = theme.shape();
     if let Some(shadow) = theme.elevation(Elevation::Popup) {
@@ -124,7 +124,7 @@ pub(super) fn popup(look: &LiposLook, cx: &mut RenderCtx<'_>, b: Rect) {
 
 /// A popup row: a quiet highlight when hovered, an accent tint when selected.
 pub(super) fn popup_row(
-    look: &LiposLook,
+    look: &CellosLook,
     cx: &mut RenderCtx<'_>,
     row: Rect,
     hovered: bool,
@@ -146,7 +146,7 @@ pub(super) fn popup_row(
 
 /// A tab: the selected one sits on a raised pill; the others are secondary.
 pub(super) fn tab(
-    look: &LiposLook,
+    look: &CellosLook,
     cx: &mut RenderCtx<'_>,
     tab: Rect,
     bar: Rect,

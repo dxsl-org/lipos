@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Lipos: the house style of Lipos and Cellos. Quiet, precise and dark-first,
-//! inspired by Linear: hairline borders, tight spacing, an indigo accent.
+//! Cellos: the house style of Cellos and Lipos apps. Quiet, precise and
+//! dark-first, inspired by Linear: hairline borders, tight spacing, an indigo
+//! accent.
 
 use lipos::render::Color;
 use lipos::theme::{Design, SystemPalette, Theme};
@@ -11,32 +12,35 @@ mod palette;
 #[cfg(test)]
 mod tests;
 
-pub use palette::{LIPOS_DARK, LIPOS_LIGHT};
+pub use palette::{CELLOS_DARK, CELLOS_LIGHT};
 
-/// The Lipos design: [`LIPOS_LIGHT`] and [`LIPOS_DARK`].
+/// The Cellos design: [`CELLOS_LIGHT`] and [`CELLOS_DARK`].
 #[derive(Clone, Copy, Debug)]
-pub struct Lipos;
+pub struct Cellos;
 
-/// The Lipos design, for an app's `set_design`.
-pub static LIPOS: Lipos = Lipos;
+/// The Cellos design, for an app's `set_design`.
+pub static CELLOS: Cellos = Cellos;
 
-impl Design for Lipos {
+impl Design for Cellos {
     fn name(&self) -> &'static str {
-        "Lipos"
+        "Cellos"
     }
 
     fn theme(&self, palette: SystemPalette) -> &'static dyn Theme {
         match palette {
-            SystemPalette::Dark => &LIPOS_DARK,
-            _ => &LIPOS_LIGHT,
+            SystemPalette::Dark => &CELLOS_DARK,
+            _ => &CELLOS_LIGHT,
         }
+    }
+
+    fn follows_system_accent(&self) -> bool {
+        false
     }
 }
 
-/// The Lipos look: colours its controls need beyond the theme's.
+/// The Cellos look: colours its controls need beyond the theme's.
 #[derive(Clone, Copy, Debug)]
-#[non_exhaustive]
-pub struct LiposLook {
+pub struct CellosLook {
     /// Text and marks on an accent fill.
     pub on_accent: Color,
     /// Raised fill of indicators and popups.

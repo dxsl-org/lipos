@@ -17,12 +17,12 @@
 //! | `fluent` | [`FLUENT`] | Windows 11 inspired: 4 px corners, accent-filled marks, layered fills |
 //! | `material` | [`MATERIAL`] | Material 3: pill buttons, tonal surfaces, state layers |
 //! | `cupertino` | [`CUPERTINO`] | macOS inspired: compact, soft depth, blue focus glow |
-//! | `lipos` | [`LIPOS`] | Lipos's own (Cellos): dark-first, quiet borders, tight spacing |
+//! | `cellos` | [`CELLOS`] | Cellos house style: dark-first, quiet borders, tight spacing |
 //! | `classic` | [`CLASSIC`] | Classic desktop: grey 3D bevels, square corners |
-//! | `paper` | [`PAPER`] | Cellos's reading look (usable everywhere): linear icons like `LIPOS`, book-page colours and ruled borders for calm reading |
+//! | `paper` | [`PAPER`] | Cellos's reading look (usable everywhere): linear icons like `CELLOS`, book-page colours and ruled borders for calm reading |
 //!
-//! Both `LIPOS` and `PAPER` are house designs crafted for Cellos and
-//! usable on any OS: `LIPOS` is the dark-first workspace look, while
+//! Both `CELLOS` and `PAPER` are house designs crafted for Cellos and
+//! usable on any OS: `CELLOS` is the dark-first workspace look, while
 //! `PAPER` pairs the same linear iconography with warm page- and
 //! book-inspired surfaces and borders (light and dark) for relaxed reading.
 //!
@@ -51,10 +51,21 @@ mod fluent;
 #[cfg(feature = "fluent")]
 pub use fluent::{Fluent, FluentLook, FLUENT, FLUENT_DARK, FLUENT_LIGHT};
 
-#[cfg(feature = "lipos")]
-mod lipos_design;
-#[cfg(feature = "lipos")]
-pub use lipos_design::{Lipos, LiposLook, LIPOS, LIPOS_DARK, LIPOS_LIGHT};
+#[cfg(feature = "cellos")]
+mod cellos;
+#[cfg(feature = "cellos")]
+pub use cellos::{Cellos, CellosLook, CELLOS, CELLOS_DARK, CELLOS_LIGHT};
+
+/// Deprecated aliases for [`Cellos`], [`CellosLook`], [`CELLOS`], [`CELLOS_DARK`], and [`CELLOS_LIGHT`].
+#[cfg(feature = "cellos")]
+#[deprecated(
+    since = "0.5.1",
+    note = "renamed to `Cellos`, `CellosLook`, `CELLOS`, `CELLOS_LIGHT`, `CELLOS_DARK`"
+)]
+pub use cellos::{
+    Cellos as Lipos, CellosLook as LiposLook, CELLOS as LIPOS, CELLOS_DARK as LIPOS_DARK,
+    CELLOS_LIGHT as LIPOS_LIGHT,
+};
 
 #[cfg(feature = "material")]
 mod material;
@@ -67,7 +78,7 @@ mod paper;
 pub use paper::{Paper, PaperLook, PAPER, PAPER_DARK, PAPER_LIGHT};
 
 /// The design for the OS this app is built for: Fluent on Windows, Cupertino
-/// on macOS and iOS, Material 3 on Android, Lipos elsewhere (Linux desktops, Cellos).
+/// on macOS and iOS, Material 3 on Android, Cellos elsewhere (Linux desktops, Cellos).
 #[cfg(feature = "native")]
 pub fn native_design() -> &'static dyn lipos::theme::Design {
     if cfg!(windows) {
@@ -77,6 +88,6 @@ pub fn native_design() -> &'static dyn lipos::theme::Design {
     } else if cfg!(target_os = "android") {
         &MATERIAL
     } else {
-        &LIPOS
+        &CELLOS
     }
 }

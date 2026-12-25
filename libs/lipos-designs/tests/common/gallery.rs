@@ -123,9 +123,9 @@ pub fn designs() -> Vec<(&'static str, &'static dyn Design)> {
         Some(("fluent", &lipos_designs::FLUENT)),
         #[cfg(not(feature = "fluent"))]
         None,
-        #[cfg(feature = "lipos")]
-        Some(("lipos", &lipos_designs::LIPOS)),
-        #[cfg(not(feature = "lipos"))]
+        #[cfg(feature = "cellos")]
+        Some(("cellos", &lipos_designs::CELLOS)),
+        #[cfg(not(feature = "cellos"))]
         None,
         #[cfg(feature = "material")]
         Some(("material", &lipos_designs::MATERIAL)),

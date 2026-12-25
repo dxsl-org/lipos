@@ -34,7 +34,7 @@ component MobileShowcase {
 
                 Text { text: "Lipos Mobile"; font_size: 20px; font_weight: bold; }
                 Text {
-                    text: design_index == 0 ? "Material 3" : (design_index == 1 ? "Cupertino" : (design_index == 2 ? "Fluent" : (design_index == 3 ? "Lipos" : (design_index == 4 ? "Classic" : "Paper"))));
+                    text: design_index == 0 ? "Material 3" : (design_index == 1 ? "Cupertino" : (design_index == 2 ? "Fluent" : (design_index == 3 ? "Cellos" : (design_index == 4 ? "Classic" : "Paper"))));
                     font_size: 13px;
                 }
                 Button {

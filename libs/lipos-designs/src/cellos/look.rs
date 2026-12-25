@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Lipos controls: buttons, fields and indicators.
+//! Cellos controls: buttons, fields and indicators.
 
 use lipos::layout::{Point, Rect, Size};
 use lipos::node::RenderCtx;
 use lipos::render::{Color, Paint, Radii};
 use lipos::theme::{ControlKind, Look, Theme};
 
-use super::{look_panels, LiposLook};
+use super::{look_panels, CellosLook};
 
 /// Switch track.
 const SWITCH: Size = Size { w: 28.0, h: 16.0 };
 /// Progress track thickness.
 const PROGRESS: f32 = 4.0;
 
-impl LiposLook {
+impl CellosLook {
     /// A raised box: fill, 1 px border and the inner top highlight.
     pub(super) fn raised_box(
         &self,
@@ -37,7 +37,7 @@ impl LiposLook {
     }
 }
 
-impl Look for LiposLook {
+impl Look for CellosLook {
     fn button(&self, cx: &mut RenderCtx<'_>, b: Rect, hovered: bool, pressed: bool) -> Color {
         let theme = cx.theme;
         let (fill, edge) = if pressed {

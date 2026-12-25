@@ -4,7 +4,7 @@ extern crate std;
 use lipos::render::Color;
 use lipos::theme::{Design, SystemPalette, Theme};
 
-use super::{LIPOS, LIPOS_DARK, LIPOS_LIGHT};
+use super::{CELLOS, CELLOS_DARK, CELLOS_LIGHT};
 
 fn lum(c: Color) -> f64 {
     let ch = |v: u8| {
@@ -25,16 +25,16 @@ fn contrast(a: Color, b: Color) -> f64 {
 
 #[test]
 fn palettes_map_to_themes() {
-    assert_eq!(LIPOS.name(), "Lipos");
+    assert_eq!(CELLOS.name(), "Cellos");
     let ptr = |t: &dyn Theme| t as *const dyn Theme as *const u8;
-    assert_eq!(ptr(LIPOS.theme(SystemPalette::Dark)), ptr(&LIPOS_DARK));
-    assert_eq!(ptr(LIPOS.theme(SystemPalette::Light)), ptr(&LIPOS_LIGHT));
-    assert_eq!(ptr(LIPOS.theme(SystemPalette::Paper)), ptr(&LIPOS_LIGHT));
+    assert_eq!(ptr(CELLOS.theme(SystemPalette::Dark)), ptr(&CELLOS_DARK));
+    assert_eq!(ptr(CELLOS.theme(SystemPalette::Light)), ptr(&CELLOS_LIGHT));
+    assert_eq!(ptr(CELLOS.theme(SystemPalette::Paper)), ptr(&CELLOS_LIGHT));
 }
 
 #[test]
 fn text_is_legible() {
-    for t in [&LIPOS_LIGHT, &LIPOS_DARK] {
+    for t in [&CELLOS_LIGHT, &CELLOS_DARK] {
         assert!(contrast(t.text_primary(), t.bg()) >= 4.5);
         assert!(contrast(t.text_primary(), t.surface()) >= 4.5);
         assert!(contrast(t.text_secondary(), t.bg()) >= 3.0);
@@ -49,7 +49,7 @@ fn text_is_legible() {
 
 #[test]
 fn empty_check_boxes_and_radios_stand_out() {
-    for t in [&LIPOS_LIGHT, &LIPOS_DARK] {
+    for t in [&CELLOS_LIGHT, &CELLOS_DARK] {
         for behind in [t.bg(), t.surface(), t.look.raised] {
             assert!(contrast(t.look.mark_border, behind) >= 3.0);
         }
