@@ -55,9 +55,27 @@ jobs:
       - name: Run full release gate
         run: ./scripts/release-check.sh
 
+      - name: Check if any crate still needs publishing
+        id: check_crates
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          needs=false
+          for c in lipos-fonts lipos-raster lipos-compiler lipos-text lipos-build lipos-macros \
+                   lipos lipos-designs lipos-winit lipos-mobile lipos-webview lipos-android lipos-ios; do
+            code="$(curl -s -o /dev/null -w "%{http_code}" \
+              -A "lipos-release-workflow (https://github.com/dxsl-org/lipos)" \
+              "https://crates.io/api/v1/crates/${c}/${VERSION}")"
+            if [[ "$code" != "200" ]]; then
+              needs=true
+              break
+            fi
+          done
+          echo "needs_publish=$needs" >> "$GITHUB_OUTPUT"
+
       - name: Exchange OIDC token for crates.io Trusted Publishing
         id: auth
-        if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
+        if: ${{ steps.check_crates.outputs.needs_publish == 'true' && (github.event_name == 'push' || inputs.dry_run == false) }}
         env:
           SECRET_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
