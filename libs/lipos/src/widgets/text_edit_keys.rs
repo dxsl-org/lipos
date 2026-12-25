@@ -7,7 +7,7 @@ use alloc::rc::Rc;
 use alloc::string::String;
 
 use super::editor::Motion;
-use super::text_edit::TextEdit;
+use super::text_edit::{TextEdit, PADDING};
 use super::text_handles::{
     hit_handles, push_toolbar, HandleEnd, TextToolbarAction, ToolbarFlags, HANDLE_OVERFLOW,
 };
@@ -45,11 +45,13 @@ impl TextEdit {
             }
             Event::Char(c) if self.focused.get() && !c.is_control() => {
                 self.touch_handles.set(false);
+                self.reveal_caret.set(true);
                 let mut buf = [0u8; 4];
                 self.edit(|e, t| e.insert(t, c.encode_utf8(&mut buf), true))
             }
             Event::ImeCommit(s) if self.focused.get() => {
                 self.touch_handles.set(false);
+                self.reveal_caret.set(true);
                 self.preedit = None;
                 if !self.look.multiline {
                     if matches!(s.as_str(), "\n" | "\r\n" | "\r") {
@@ -108,13 +110,40 @@ impl TextEdit {
                 Outcome::Moved
             }
             Event::KeyPress { key, modifiers } if self.focused.get() => {
-                self.key(*key, *modifiers, cx)
+                let res = self.key(*key, *modifiers, cx);
+                if !matches!(res, Outcome::Ignored) {
+                    self.reveal_caret.set(true);
+                }
+                res
+            }
+            Event::Scroll {
+                pos, delta_y, unit, ..
+            } if self.look.multiline && self.bounds.get().contains(*pos) && *delta_y != 0.0 => {
+                let b = self.bounds.get();
+                let room_h = (b.h - PADDING * 2.0).max(0.0);
+                let mut view = self.view.borrow_mut();
+                let lh = view.line_height().max(1.0);
+                let max_scroll = (view.layout.height - room_h).max(0.0);
+                if max_scroll <= 0.0 {
+                    Outcome::Ignored
+                } else {
+                    let dy = unit.to_pixels(*delta_y, lh * 3.0);
+                    let next_y = (view.scroll.y - dy).clamp(0.0, max_scroll);
+                    if (next_y - view.scroll.y).abs() > f32::EPSILON {
+                        view.scroll.y = next_y;
+                        self.reveal_caret.set(false);
+                        Outcome::Moved
+                    } else {
+                        Outcome::Ignored
+                    }
+                }
             }
             Event::MousePress {
                 pos,
                 button: MouseButton::Left,
             } if self.bounds.get().contains(*pos) => {
                 self.touch_handles.set(false);
+                self.reveal_caret.set(true);
                 self.dragging_handle = None;
                 let at = self.hit(*pos);
                 self.editor

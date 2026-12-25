@@ -12,6 +12,8 @@ mod map;
 mod paint;
 
 extern crate alloc;
+use alloc::collections::BTreeMap;
+use alloc::string::String;
 use alloc::vec::Vec;
 use core::ops::Range;
 
@@ -19,7 +21,7 @@ use map::{displayed, Map};
 
 use crate::font_context::FontContext;
 use crate::layout::{Point, Rect};
-use crate::text::{LayoutOptions, TextLayout, TextStyle};
+use crate::text::{FontId, LayoutOptions, Line, TextDirection, TextLayout, TextRun, TextStyle};
 use lipos_text::run::visual_neighbor;
 
 /// The character a password shows for each of its characters.
@@ -31,6 +33,87 @@ pub(crate) struct Look {
     pub style: TextStyle,
     pub multiline: bool,
     pub password: bool,
+}
+
+/// Key identifying the parameters a [`View`] was built with.
+#[derive(Clone, PartialEq)]
+pub(crate) struct ViewKey {
+    text: String,
+    preedit: Option<(String, usize)>,
+    width_bits: u32,
+    font: FontId,
+    px_bits: u32,
+    letter_spacing_bits: u32,
+    multiline: bool,
+    password: bool,
+    direction: TextDirection,
+}
+
+impl ViewKey {
+    pub fn new(
+        text: &str,
+        preedit: Option<(&str, usize)>,
+        look: &Look,
+        options: &LayoutOptions,
+        width: f32,
+    ) -> Self {
+        Self {
+            text: String::from(text),
+            preedit: preedit.map(|(p, at)| (String::from(p), at)),
+            width_bits: width.to_bits(),
+            font: options.font,
+            px_bits: options.px.to_bits(),
+            letter_spacing_bits: options.letter_spacing.to_bits(),
+            multiline: look.multiline,
+            password: look.password,
+            direction: look.style.direction,
+        }
+    }
+}
+
+/// Key identifying the layout parameters for cached paragraphs.
+#[derive(Clone, PartialEq, Eq)]
+struct LayoutKey {
+    font: FontId,
+    px_bits: u32,
+    letter_spacing_bits: u32,
+    max_width_bits: u32,
+    wrap: bool,
+    elide: bool,
+    direction: TextDirection,
+}
+
+impl LayoutKey {
+    fn from_options(o: &LayoutOptions) -> Self {
+        Self {
+            font: o.font,
+            px_bits: o.px.to_bits(),
+            letter_spacing_bits: o.letter_spacing.to_bits(),
+            max_width_bits: o.max_width.to_bits(),
+            wrap: o.wrap,
+            elide: o.elide,
+            direction: o.direction,
+        }
+    }
+}
+
+#[derive(Clone)]
+struct CachedParaLine {
+    rel_range: Range<usize>,
+    run: TextRun,
+    rel_stops: Vec<(usize, f32)>,
+    line_x: f32,
+}
+
+/// Paragraph-level layout cache for [`TextEdit`] so editing one paragraph in
+/// a long document only re-shapes the edited paragraph.
+#[derive(Default)]
+pub(crate) struct ParagraphCache {
+    key: Option<LayoutKey>,
+    entries: BTreeMap<String, Vec<CachedParaLine>>,
+    /// Paragraphs shaped via `Fonts::layout` during the most recent build.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) last_shapes: usize,
 }
 
 /// One field's laid-out text. Offsets kept here are source byte offsets.
@@ -48,10 +131,12 @@ pub(crate) struct View {
     pub preedit: Option<Range<usize>>,
     /// Content offset: `x` scrolls a single line, `y` a multiline field.
     pub scroll: Point,
+    key: Option<ViewKey>,
 }
 
 impl View {
     /// Lay out `text` (with `preedit` composing at `at`) to `width` pixels.
+    #[allow(dead_code)]
     pub fn build(
         text: &str,
         preedit: Option<(&str, usize)>,
@@ -59,32 +144,127 @@ impl View {
         font: &FontContext,
         width: f32,
     ) -> Self {
-        let (shown, map) = displayed(text, preedit, look.password);
-        let options = LayoutOptions {
-            max_width: if look.multiline { width } else { f32::INFINITY },
-            wrap: look.multiline,
-            ..font.options(&look.style)
+        let mut cache = ParagraphCache::default();
+        Self::build_cached(text, preedit, look, font, width, &mut cache)
+    }
+
+    /// Returns `true` when this [`View`] was built for the exact same inputs.
+    pub fn matches(
+        &self,
+        text: &str,
+        preedit: Option<(&str, usize)>,
+        look: &Look,
+        font: &FontContext,
+        width: f32,
+    ) -> bool {
+        let Some(k) = &self.key else {
+            return false;
         };
-        let layout = font.fonts().layout(&shown, &options);
-        let mut stops = Vec::with_capacity(layout.lines.len());
-        let mut line_x = Vec::with_capacity(layout.lines.len());
-        let mut bounds = Vec::new();
-        for line in &layout.lines {
-            let shift = if line.run.is_rtl() {
-                (width - line.run.width).max(0.0)
-            } else {
-                0.0
-            };
-            line.run.boundaries(line.range.len(), &mut bounds);
-            let start = line.range.start;
-            stops.push(
-                bounds
-                    .iter()
-                    .map(|&(b, x)| (map.source(start + b), shift + x))
-                    .collect(),
-            );
-            line_x.push(shift);
+        let options = layout_options(look, font, width);
+        k.text == text
+            && match (&k.preedit, preedit) {
+                (None, None) => true,
+                (Some((kp, ka)), Some((p, a))) => kp == p && *ka == a,
+                _ => false,
+            }
+            && k.width_bits == width.to_bits()
+            && k.font == options.font
+            && k.px_bits == options.px.to_bits()
+            && k.letter_spacing_bits == options.letter_spacing.to_bits()
+            && k.multiline == look.multiline
+            && k.password == look.password
+            && k.direction == look.style.direction
+    }
+
+    /// Lay out `text` (with `preedit` composing at `at`) to `width` pixels,
+    /// reusing unchanged paragraphs from `cache`.
+    pub fn build_cached(
+        text: &str,
+        preedit: Option<(&str, usize)>,
+        look: &Look,
+        font: &FontContext,
+        width: f32,
+        cache: &mut ParagraphCache,
+    ) -> Self {
+        let options = layout_options(look, font, width);
+        let key = ViewKey::new(text, preedit, look, &options, width);
+        let layout_key = LayoutKey::from_options(&options);
+        if cache.key.as_ref() != Some(&layout_key) {
+            cache.entries.clear();
+            cache.key = Some(layout_key);
         }
+        cache.last_shapes = 0;
+
+        let (shown, map) = displayed(text, preedit, look.password);
+        let line_height = font.fonts().line_height(options.font, options.px);
+
+        let mut lines = Vec::new();
+        let mut stops = Vec::new();
+        let mut line_x = Vec::new();
+        let mut max_w = 0.0f32;
+        let mut next_entries = BTreeMap::new();
+        let mut bounds = Vec::new();
+        let mut para_start = 0usize;
+
+        for para in shown.split('\n') {
+            let cached_lines = if let Some(hit) = cache.entries.get(para) {
+                hit.clone()
+            } else if let Some(hit) = next_entries.get(para) {
+                Vec::clone(hit)
+            } else {
+                cache.last_shapes += 1;
+                let para_layout = font.fonts().layout(para, &options);
+                let mut built = Vec::with_capacity(para_layout.lines.len());
+                for line in para_layout.lines {
+                    let shift = if line.run.is_rtl() {
+                        (width - line.run.width).max(0.0)
+                    } else {
+                        0.0
+                    };
+                    line.run.boundaries(line.range.len(), &mut bounds);
+                    let l_start = line.range.start;
+                    let rel_stops = bounds
+                        .iter()
+                        .map(|&(b, x)| (l_start + b, shift + x))
+                        .collect();
+                    built.push(CachedParaLine {
+                        rel_range: line.range,
+                        run: line.run,
+                        rel_stops,
+                        line_x: shift,
+                    });
+                }
+                built
+            };
+
+            for cl in &cached_lines {
+                max_w = max_w.max(cl.run.width);
+                lines.push(Line {
+                    range: para_start + cl.rel_range.start..para_start + cl.rel_range.end,
+                    run: cl.run.clone(),
+                });
+                stops.push(
+                    cl.rel_stops
+                        .iter()
+                        .map(|&(b, x)| (map.source(para_start + b), x))
+                        .collect(),
+                );
+                line_x.push(cl.line_x);
+            }
+
+            if !next_entries.contains_key(para) {
+                next_entries.insert(String::from(para), cached_lines);
+            }
+            para_start += para.len() + 1;
+        }
+        cache.entries = next_entries;
+
+        let layout = TextLayout {
+            height: line_height * lines.len() as f32,
+            lines,
+            width: max_w,
+            line_height,
+        };
         let preedit = preedit
             .filter(|(p, _)| !p.is_empty())
             .map(|(p, at)| map.display(at)..map.display(at) + p.len());
@@ -95,6 +275,7 @@ impl View {
             map,
             preedit,
             scroll: Point::ZERO,
+            key: Some(key),
         }
     }
 
@@ -260,5 +441,26 @@ impl View {
             }
             self.scroll.x = x.min((content - w).max(0.0)).max(0.0);
         }
+    }
+
+    /// Clamps scroll offsets after content or viewport changes when not snapping
+    /// to the caret.
+    pub fn clamp_scroll(&mut self, view: (f32, f32), multiline: bool) {
+        let (w, h) = view;
+        if multiline {
+            let max_y = (self.layout.height - h).max(0.0);
+            self.scroll.y = self.scroll.y.clamp(0.0, max_y);
+        } else {
+            let max_x = (self.layout.width + 1.0 - w).max(0.0);
+            self.scroll.x = self.scroll.x.clamp(0.0, max_x);
+        }
+    }
+}
+
+fn layout_options(look: &Look, font: &FontContext, width: f32) -> LayoutOptions {
+    LayoutOptions {
+        max_width: if look.multiline { width } else { f32::INFINITY },
+        wrap: look.multiline,
+        ..font.options(&look.style)
     }
 }

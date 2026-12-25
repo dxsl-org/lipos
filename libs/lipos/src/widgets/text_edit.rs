@@ -7,7 +7,7 @@ use alloc::{rc::Rc, string::String, vec::Vec};
 use core::cell::{Cell, RefCell};
 
 use super::editor::Editor;
-use super::text_edit_view::{Look, View};
+use super::text_edit_view::{Look, ParagraphCache, View};
 use super::text_handles::{HandleEnd, HANDLE_OVERFLOW};
 use crate::canvas::Radii;
 use crate::dirty::{DirtyRegion, Measure};
@@ -69,6 +69,7 @@ pub struct TextEdit {
     pub(super) on_edit: Option<TextHandler>,
     pub(super) editor: Rc<RefCell<Editor>>,
     pub(super) view: Rc<RefCell<View>>,
+    pub(super) para_cache: Rc<RefCell<ParagraphCache>>,
     pub(super) look: Rc<Look>,
     pub(super) read_only: bool,
     pub(super) input_kind: TextInputKind,
@@ -79,6 +80,7 @@ pub struct TextEdit {
     height: Option<Length>,
     pub(super) focused: Cell<bool>,
     pub(super) dragging: bool,
+    pub(super) reveal_caret: Rc<Cell<bool>>,
     /// Show touch selection handles (enabled on touch long-press / handle drag).
     pub(super) touch_handles: Rc<Cell<bool>>,
     /// Active touch finger dragging a selection handle.
@@ -110,6 +112,7 @@ impl TextEdit {
             on_edit: None,
             editor: Rc::default(),
             view: Rc::default(),
+            para_cache: Rc::default(),
             look: Rc::default(),
             read_only: false,
             input_kind: TextInputKind::Text,
@@ -120,6 +123,7 @@ impl TextEdit {
             height: None,
             focused: Cell::new(false),
             dragging: false,
+            reveal_caret: Rc::new(Cell::new(true)),
             touch_handles: Rc::new(Cell::new(false)),
             dragging_handle: None,
             long_press_finger: None,
@@ -301,11 +305,15 @@ impl TextEdit {
             self.look.style.size.unwrap_or(font.size_px()),
         );
         let lines = if self.look.multiline {
-            View::build(text, None, &self.look, font, inner(w, pad_x))
-                .layout
-                .lines
-                .len()
-                .max(1)
+            let inner_w = inner(w, pad_x);
+            let mut view = self.view.borrow_mut();
+            if !view.matches(text, None, &self.look, font, inner_w) {
+                let scroll = view.scroll;
+                let mut cache = self.para_cache.borrow_mut();
+                *view = View::build_cached(text, None, &self.look, font, inner_w, &mut cache);
+                view.scroll = scroll;
+            }
+            view.layout.lines.len().max(1)
         } else {
             1
         };
@@ -333,6 +341,7 @@ struct Remeasure {
     // Weak: the probe lives in this signal's subscriptions.
     text: WeakSignal<String>,
     editor: Rc<RefCell<Editor>>,
+    para_cache: Rc<RefCell<ParagraphCache>>,
     look: Rc<Look>,
     grows: bool,
     lines: Rc<Cell<usize>>,
@@ -355,7 +364,8 @@ impl Measure for Remeasure {
         if !self.grows {
             return false;
         }
-        let lines = View::build(&text, None, &self.look, font, self.width)
+        let mut cache = self.para_cache.borrow_mut();
+        let lines = View::build_cached(&text, None, &self.look, font, self.width, &mut cache)
             .layout
             .lines
             .len();
@@ -376,14 +386,18 @@ impl Node for TextEdit {
             m.control_min_height,
             m.field_pad_x,
         );
-        let view = View::build(
-            &text,
-            None,
-            &self.look,
-            cx.font,
-            inner(size.w, m.field_pad_x),
-        );
-        *self.view.borrow_mut() = view;
+        let w = inner(size.w, m.field_pad_x);
+        if !self
+            .view
+            .borrow()
+            .matches(&text, None, &self.look, cx.font, w)
+        {
+            let scroll = self.view.borrow().scroll;
+            let mut cache = self.para_cache.borrow_mut();
+            let mut view = View::build_cached(&text, None, &self.look, cx.font, w, &mut cache);
+            view.scroll = scroll;
+            *self.view.borrow_mut() = view;
+        }
         let old = self.bounds.get();
         let new = Rect::from_origin_size(constraints.origin, size);
         if let Some(caret) = self.caret_area.get() {
@@ -507,6 +521,7 @@ impl Node for TextEdit {
         let probe: Rc<dyn Measure> = Rc::new(Remeasure {
             text: self.text.downgrade(),
             editor: self.editor.clone(),
+            para_cache: self.para_cache.clone(),
             look: self.look.clone(),
             grows,
             lines: Rc::new(Cell::new(self.view.borrow().layout.lines.len())),
