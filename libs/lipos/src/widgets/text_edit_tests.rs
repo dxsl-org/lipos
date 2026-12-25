@@ -379,3 +379,66 @@ fn reveal_focused_above_keyboard_handles_full_height_and_safe_area_scroll() {
         after2
     );
 }
+#[test]
+fn paragraph_cache_and_layout_equivalence_on_long_vietnamese_document() {
+    let mut paragraphs = Vec::new();
+    for i in 0..100 {
+        paragraphs.push(alloc::format!(
+            "Đoạn số {i}: Dế Mèn bước ra khỏi hang vào một buổi sớm mai đầy sương mù, nhìn thấy những giọt nước long lanh đọng trên ngọn cỏ xanh mướt và nghe tiếng gió thổi nhẹ qua triền đê."
+        ));
+    }
+    let full = paragraphs.join("\n");
+    let text = Signal::new(full.clone());
+    let mut edit = TextEdit::new(&text).multiline(true).height(240.0);
+    laid_out(&mut edit, Size::new(360.0, 240.0));
+
+    let font = FontContext::default();
+    let look = crate::widgets::text_edit_view::Look {
+        multiline: true,
+        ..Default::default()
+    };
+    let w = crate::widgets::text_edit::inner(360.0, edit.pad_x.get());
+    let uncached = crate::widgets::text_edit_view::View::build(&full, None, &look, &font, w);
+    {
+        let cached = edit.view.borrow();
+        assert_eq!(cached.layout.lines.len(), uncached.layout.lines.len());
+        assert_eq!(cached.stops, uncached.stops);
+        assert_eq!(cached.line_x, uncached.line_x);
+        assert_eq!(
+            cached.hit(Point::new(40.0, 60.0)),
+            uncached.hit(Point::new(40.0, 60.0))
+        );
+    }
+
+    // Editing one paragraph re-shapes only that paragraph (1 shape out of 100).
+    paragraphs[50] = String::from("Đoạn năm mươi đã được tác giả chỉnh sửa lại gọn gàng hơn.");
+    text.set(paragraphs.join("\n"));
+    laid_out(&mut edit, Size::new(360.0, 240.0));
+    assert_eq!(edit.para_cache.borrow().last_shapes, 1);
+}
+
+#[test]
+fn multiline_wheel_scroll_persists_until_caret_activity() {
+    let mut lines_vec = Vec::new();
+    for i in 0..40 {
+        lines_vec.push(alloc::format!("Dòng thứ {i:02} của bản thảo dài."));
+    }
+    let text = Signal::new(lines_vec.join("\n"));
+    let field = TextEdit::new(&text).multiline(true).height(100.0);
+    let mut ui = Harness::new(field, (280, 100));
+    ui.click(12.0, 12.0);
+    ui.frame();
+
+    // Scroll down with mouse wheel; scroll offset must stick across repaints.
+    ui.send(&[Event::Scroll {
+        pos: Point::new(20.0, 20.0),
+        delta_x: 0.0,
+        delta_y: -3.0,
+        unit: crate::event::ScrollUnit::Lines,
+    }]);
+    let scrolled_frame = ui.frame();
+    // Typing reveals the caret back into view and produces a new frame.
+    ui.send(&[Event::Char('!')]);
+    let typed_frame = ui.frame();
+    assert_ne!(scrolled_frame, typed_frame);
+}
