@@ -120,14 +120,12 @@ impl FontContext {
 
     /// Line layout options for text in `style` (no width limit yet).
     pub fn options(&self, style: &TextStyle) -> LayoutOptions {
-        LayoutOptions {
-            letter_spacing: style.letter_spacing,
-            direction: style.direction,
-            ..LayoutOptions::new(
-                style.font(&self.fonts),
-                self.scaled(style.size.unwrap_or(self.size_px)),
-            )
-        }
+        LayoutOptions::new(
+            style.font(&self.fonts),
+            self.scaled(style.size.unwrap_or(self.size_px)),
+        )
+        .with_letter_spacing(style.letter_spacing)
+        .with_direction(style.direction)
     }
 
     /// `text` shaped in the default font at the default size.

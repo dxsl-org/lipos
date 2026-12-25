@@ -1,8 +1,10 @@
 # lipos-winit
 
 Desktop adapter for [Lipos](https://crates.io/crates/lipos): one `App` in one
-winit window, presented with softbuffer (CPU frames, no GPU), on Windows,
-macOS and Linux (X11 and Wayland).
+winit window, presented with `softbuffer` (default CPU presentation) or `wgpu`
+(optional `gpu` feature, `Backend::Gpu` dirty-row texture upload), on Windows,
+macOS and Linux (X11 and Wayland), with AccessKit screen-reader integration,
+native file/message dialogs, clipboard (text and images), and file drag-and-drop.
 
 ```rust,no_run
 use lipos::prelude::*;

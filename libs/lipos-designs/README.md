@@ -21,7 +21,7 @@ ship to keep the binary small.
 // One design for every platform…
 app.set_design(&lipos_designs::FLUENT);
 // …or the one for the OS the app is built for (feature `native`):
-// Fluent on Windows, Cupertino on macOS, Lipos elsewhere.
+// Fluent on Windows, Cupertino on macOS and iOS, Material 3 on Android, Lipos elsewhere.
 app.set_design(lipos_designs::native_design());
 // …or let a settings picker switch it at run time.
 app.follow_design(picked.map(|name| /* a &'static dyn Design */));

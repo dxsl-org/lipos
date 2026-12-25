@@ -1,6 +1,6 @@
 [package]
 name = "lipos-mobile"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -11,9 +11,9 @@ keywords = ["ui", "gui", "mobile", "android", "ios"]
 categories = ["gui"]
 
 [dependencies]
-lipos = { path = "../lipos", version = "0.4.0", features = ["std", "color-glyphs"] }
-lipos-fonts = { path = "../lipos-fonts", version = "0.4.0" }
-lipos-designs = { path = "../lipos-designs", version = "0.4.0" }
+lipos = { path = "../lipos", version = "0.5.0", features = ["std", "color-glyphs"] }
+lipos-fonts = { path = "../lipos-fonts", version = "0.5.0" }
+lipos-designs = { path = "../lipos-designs", version = "0.5.0" }
 raw-window-handle = "0.6"
 softbuffer = "0.4"
 pollster = { version = "1", optional = true }
@@ -33,3 +33,6 @@ default = ["gpu", "accesskit"]
 gpu = ["dep:wgpu", "dep:pollster"]
 # Shared AccessKit conversion and consumer tree for VoiceOver (iOS) and TalkBack (Android).
 accesskit = ["dep:accesskit", "dep:accesskit_consumer"]
+
+[package.metadata.docs.rs]
+all-features = true

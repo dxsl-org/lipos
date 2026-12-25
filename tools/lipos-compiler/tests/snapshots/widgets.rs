@@ -96,18 +96,15 @@ mod __lipos_Widgets {
                     .height(60.0)
                     .on_selected({
                         let taps = taps.clone();
-                        move |index| {
-                            let index = index as i32;
-                            taps.set(index);
-                        }
+                        move |index| taps.set(index)
                     }).into_node());
                 children.push(ui::ListView::new(rows()).into_node());
                 children.push(ui::Dropdown::new(
-                    size.clone(),
+                    &size,
                     Vec::from(["Small", "Medium", "Large"].map(String::from)),
                 )
                 .width(160.0).into_node());
-                children.push(ui::Dropdown::new(Signal::new(String::from("x")), rows()).into_node());
+                children.push(ui::Dropdown::new("x", rows()).into_node());
                 children.push(ui::row![
                     ui::Card::new(ui::Text::new("card"))
                         .padding(6.0)
@@ -174,7 +171,7 @@ mod __lipos_Widgets {
                 )
                 .otherwise(ui::When::new(taps.map(|taps| *taps == 0), ui::Text::new("untouched"))
                     .otherwise(ui::Text::new("off"))).into_node());
-                children.push(Badge::new().into_node());
+                children.push(Pill::new().into_node());
                 children
             })
             .padding(8.0)
@@ -207,7 +204,7 @@ mod __lipos_Widgets {
 pub use __lipos_Widgets::Widgets;
 
 #[allow(non_snake_case, unused_imports, unused_variables, unused_mut, unused_parens, unused_braces, dead_code, clippy::all)]
-mod __lipos_Badge {
+mod __lipos_Pill {
     use super::*;
     use ::lipos::__lipos::{
         easing, format, math, ui, vec, AlignContent, AlignItems, Animated, Box, Callback, Color, CursorIcon,
@@ -218,13 +215,13 @@ mod __lipos_Badge {
     };
     const _: () = ::lipos::__lipos::ABI_V1;
 
-    /// Generated from `component Badge`.
+    /// Generated from `component Pill`.
     #[derive(Clone)]
-    pub struct Badge {
+    pub struct Pill {
         __lipos_root: TreeSlot,
     }
 
-    impl Badge {
+    impl Pill {
         /// Builds the widget tree; the `pub` fields are its properties.
         pub fn new() -> Self {
             let label: Signal<String> = Signal::new(String::from("new"));
@@ -235,16 +232,16 @@ mod __lipos_Badge {
         }
     }
 
-    impl Default for Badge {
+    impl Default for Pill {
         fn default() -> Self {
             Self::new()
         }
     }
 
-    impl IntoNode for Badge {
+    impl IntoNode for Pill {
         fn into_node(self) -> Box<dyn Node> {
             self.__lipos_root.into_node()
         }
     }
 }
-pub use __lipos_Badge::Badge;
+pub use __lipos_Pill::Pill;

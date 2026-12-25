@@ -60,22 +60,30 @@ set by the method of the same name.
 
 ## What is in it
 
-- Layout: `Column`, `Row`, `FlexRow`/`FlexColumn` (grow, wrap, justify, align), `Grid` (spans),
-  `Stack` + `Align`, `GroupBox`, `Splitter`, `ScrollArea` (both ways).
-- Widgets: `Text` (weights, italics, wrap, elide, alignment, font fallback), `Button`, `TextEdit`
-  (single and multi line, selection, undo, clipboard, IME), `Checkbox`, `Switch`, `RadioGroup`, `SpinBox`,
-  `Slider` (range, step, vertical), `ProgressBar`, `Spinner`,
-  `Dropdown`, filtering `ComboBox`, virtualised `ListView` and `TableView`, `DatePicker`, `TimePicker`, `TabWidget`, `Card`, `Image`, `Drawing`, `RichText`, `Markdown`,
-  charts, dialogs and toasts.
+- Layout & disclosure: `Column`, `Row`, `FlexRow`/`FlexColumn` (grow, wrap, justify, align), `Grid`
+  (spans), `Stack` + `Align`, `GroupBox`, `Card`, `Collapsible`, `Accordion`, `Splitter`,
+  `ScrollArea` (both ways), `SafeArea`, `Carousel`, `Toolbar`, `StatusBar`, `DescriptionList`.
+- Controls & pickers: `Button` (variants and built-in `LineIcon`), `StandardButton`,
+  `ToggleButton`, `SegmentedControl`, `TextEdit` (single and multi line, selection, undo, clipboard,
+  IME, touch handles), `Checkbox` (including tristate `indeterminate`), `Switch`, `RadioGroup`,
+  `SpinBox`, `NumberInput`, `Slider` (range, step, vertical), `RangeSlider`, `Rating`, `OtpInput`,
+  `Dropdown`, filtering `ComboBox`, `DatePicker`, standalone `Calendar`, `TimePicker`,
+  `ColorPicker` (HSV + alpha + presets).
+- Display, data & charts: `Text` (weights, italics, wrap, elide, alignment, RTL/bidi, font fallback),
+  `RichText`, `Markdown`, `Icon`, `Badge`, `Tag`, `Avatar`, `Kbd`, `Alert`, `ProgressBar`,
+  `Spinner`, `Skeleton`, `EmptyState`, virtualised `ListView`, `VirtualListView`, `MessageList`,
+  `TableView`, `TreeView`, `DiffView`, `LineChart`, `BarChart`, `PieChart`, `Sparkline`, `Image`,
+  `Drawing`.
+- Navigation & overlays: `TabWidget`, `StackNavigator`, `Breadcrumb`, `Pagination`, `Sidebar`,
+  `Drawer`, `HoverCard`, `CommandPalette`, `PopupAnchor` + `PopupHandle`, menus (`MenuBar`,
+  `ContextMenuArea`, `Menu`, `MenuItem`), `Tooltip`, `Dialog`, `Toast`.
 - Markdown: a bounded GitHub-flavoured parser (`lipos::markdown`: tables, task lists, strikethrough,
   autolinks, nested lists and quotes) giving blocks with source ranges; a streamed reply appended to a
   `MarkdownSource` (`Markdown::from_source`) re-parses only its open last block.
 - Box properties on any widget (`Decoration`): background colour or linear gradient, rounded corners,
-  border, opacity, clip, padding, `enabled`, `focusable`.
+  border, drop shadow, opacity, clip, padding, `enabled`, `focusable`.
 - Input: `TouchArea` (taps, drags, right and double clicks, wheel, hover, cursor shape), `KeyArea`,
-  `FocusHandle`.
-- Popups: `PopupAnchor` + `PopupHandle` (open next to a widget or at a point), menus (`MenuBar`,
-  `ContextMenuArea`, `Menu`, `MenuItem`), `Tooltip`, `Dialog`, `Toast`.
+  `ShortcutArea`, `FocusHandle`.
 - Time: `Timer`, `Animated` values with easing, `App::channel` to hand results from other threads (`std`).
 - Models: `VecModel`/`ModelRc` lists that rows follow.
 - Themes: light, dark and paper; `App::follow_palette` switches them from UI code. A `Theme` sets
@@ -106,6 +114,13 @@ On the desktop, `lipos-winit` does all of that:
 window and runs until it closes. On Android and iOS, `lipos-android` and
 `lipos-ios` (built on `lipos-mobile`) drive the same widget tree natively
 over `GameActivity` / `UIKit` + `CAMetalLayer`.
+
+## Used in
+
+- **[Cellos GUI](https://github.com/dxsl-org/cellos)** — Graphical desktop shell and cell applications of Cellos, a `no_std` single-address-space Rust operating system (`riscv64gc-unknown-none-elf`).
+- **[Buttre](https://github.com/dxsl-org/buttre)** — Vietnamese and ethnic-minority input method written in Rust.
+- **[Demen](https://github.com/dxsl-org/demen)** — Open-source Markdown-first office suite (documents, spreadsheets, slides, and diagrams).
+- **Haily** — Native AI assistant client for desktop and mobile (streaming `Markdown`, `MessageList`, and `lipos-webview` skill windows).
 
 ## Licenses
 

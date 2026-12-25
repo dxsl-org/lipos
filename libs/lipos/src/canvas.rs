@@ -141,11 +141,31 @@ impl Color {
 
 /// How [`Canvas::paint_layer`] places and fades a layer.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct LayerStyle {
     /// 0 transparent to 1 opaque, applied to the layer as a whole.
     pub opacity: f32,
     /// From the layer's coordinates to the canvas's.
     pub transform: crate::math::Affine,
+}
+
+impl LayerStyle {
+    /// A layer style with the given `opacity` and `transform`.
+    pub const fn new(opacity: f32, transform: crate::math::Affine) -> Self {
+        Self { opacity, transform }
+    }
+
+    /// Set the layer's opacity (`0.0` transparent to `1.0` opaque).
+    pub const fn with_opacity(mut self, opacity: f32) -> Self {
+        self.opacity = opacity;
+        self
+    }
+
+    /// Set the layer's affine transform.
+    pub const fn with_transform(mut self, transform: crate::math::Affine) -> Self {
+        self.transform = transform;
+        self
+    }
 }
 
 impl Default for LayerStyle {

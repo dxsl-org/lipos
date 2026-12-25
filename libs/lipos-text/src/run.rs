@@ -23,6 +23,7 @@ use crate::fonts::FontId;
 
 /// One positioned glyph of a [`TextRun`].
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct ShapedGlyph {
     /// Glyph id in `font`.
     pub glyph: u16,
@@ -44,6 +45,7 @@ pub struct ShapedGlyph {
 
 /// A piece of a [`TextRun`] at one bidi embedding level.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct BidiRun {
     /// The bytes of the run's text it shows.
     pub range: Range<usize>,
@@ -59,6 +61,7 @@ pub struct BidiRun {
 
 /// A shaped line: glyphs with positions, at one size.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct TextRun {
     /// The glyphs in visual order (left to right on screen, whatever the
     /// direction).

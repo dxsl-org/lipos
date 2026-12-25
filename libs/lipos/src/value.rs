@@ -87,10 +87,15 @@ constant_from! {
     i32 => i32,
     bool => bool,
     Vec<String> => Vec<String>,
+    Vec<f32> => Vec<f32>,
     Vec<TextSpan> => Vec<TextSpan>,
+    Vec<crate::widgets::TreeNode> => Vec<crate::widgets::TreeNode>,
     Paint => Paint,
     Color => Paint,
     Color => Color,
+    crate::date::Date => crate::date::Date,
+    crate::date::Time => crate::date::Time,
+    lipos_raster::icons::LineIcon => lipos_raster::icons::LineIcon,
     Bitmap => Option<Bitmap>,
     Option<Bitmap> => Option<Bitmap>,
     crate::math::Affine => crate::math::Affine,
@@ -119,5 +124,30 @@ mod tests {
 
         let constant: Value<String> = "Hi".into();
         assert_eq!(&*constant.get(), "Hi");
+    }
+
+    #[test]
+    fn extended_constant_and_signal_conversions_work() {
+        let series: Value<alloc::vec::Vec<f32>> = alloc::vec![1.0, 2.5].into();
+        assert_eq!(&*series.get(), &[1.0, 2.5]);
+
+        let tree_nodes: Value<alloc::vec::Vec<crate::widgets::TreeNode>> =
+            alloc::vec![crate::widgets::TreeNode::new("root")].into();
+        assert_eq!(tree_nodes.get().len(), 1);
+
+        let d = crate::date::Date::new(2025, 3, 14).unwrap();
+        let dv: Value<crate::date::Date> = d.into();
+        assert_eq!(*dv.get(), d);
+
+        let t = crate::date::Time::new(9, 30).unwrap();
+        let tv: Value<crate::date::Time> = t.into();
+        assert_eq!(*tv.get(), t);
+
+        let icon_sig = Signal::new(lipos_raster::icons::LineIcon::Search);
+        let iv_sig: Value<lipos_raster::icons::LineIcon> = (&icon_sig).into();
+        let iv_const: Value<lipos_raster::icons::LineIcon> =
+            lipos_raster::icons::LineIcon::Folder.into();
+        assert_eq!(*iv_sig.get(), lipos_raster::icons::LineIcon::Search);
+        assert_eq!(*iv_const.get(), lipos_raster::icons::LineIcon::Folder);
     }
 }

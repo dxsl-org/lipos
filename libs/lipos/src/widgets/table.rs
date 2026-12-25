@@ -53,7 +53,7 @@ impl<T> TableColumn<T> {
     }
 }
 
-type OnSort = Box<dyn Fn(usize, bool)>;
+type OnSort = Box<dyn Fn(i32, bool)>;
 
 /// The rows of `rows` (a list property: rows follow its edits) under
 /// [`TableColumn`]s. A click on a row makes it current (`current_row`, `-1`
@@ -68,7 +68,7 @@ pub struct TableView<T: Clone + 'static> {
     columns: Vec<TableColumn<T>>,
     current: Value<i32>,
     on_sort: Option<OnSort>,
-    on_activate: Option<Box<dyn Fn(usize)>>,
+    on_activate: Option<Box<dyn Fn(i32)>>,
     sorted: Cell<Option<(usize, bool)>>,
     width: Length,
     height: Length,
@@ -79,6 +79,7 @@ pub struct TableView<T: Clone + 'static> {
     resizing: Cell<Option<(usize, f32, f32)>>,
     /// Bumped by every change of the rows; kept so it keeps following them.
     revision: Option<Signal<u64>>,
+    focus: Option<crate::FocusHandle>,
 }
 
 impl<T: Clone + 'static> TableView<T> {
@@ -98,7 +99,14 @@ impl<T: Clone + 'static> TableView<T> {
             scroll: Cell::new(Point::ZERO),
             resizing: Cell::new(None),
             revision: None,
+            focus: None,
         }
+    }
+
+    /// Let `handle.focus()` give this table the keyboard focus.
+    pub fn focus_handle(mut self, handle: &crate::FocusHandle) -> Self {
+        self.focus = Some(handle.clone());
+        self
     }
 
     /// Add `column` on the right.
@@ -114,13 +122,13 @@ impl<T: Clone + 'static> TableView<T> {
     }
 
     /// Called with a column and the order the user asked for.
-    pub fn on_sort_requested(mut self, f: impl Fn(usize, bool) + 'static) -> Self {
+    pub fn on_sort_requested(mut self, f: impl Fn(i32, bool) + 'static) -> Self {
         self.on_sort = Some(Box::new(f));
         self
     }
 
     /// Called with a row the user double-clicked or pressed Enter on.
-    pub fn on_row_activated(mut self, f: impl Fn(usize) + 'static) -> Self {
+    pub fn on_row_activated(mut self, f: impl Fn(i32) + 'static) -> Self {
         self.on_activate = Some(Box::new(f));
         self
     }
@@ -213,6 +221,10 @@ impl<T: Clone + 'static> Node for TableView<T> {
         true
     }
 
+    fn take_focus_request(&mut self) -> bool {
+        self.focus.as_ref().is_some_and(crate::FocusHandle::take)
+    }
+
     fn event(&mut self, event: &Event, cx: &EventCx<'_>) -> bool {
         input::event(self, event, cx)
     }
@@ -249,6 +261,9 @@ impl<T: Clone + 'static> Node for TableView<T> {
             }
         }));
         self.revision = Some(revision);
+        if let Some(f) = &self.focus {
+            handles.extend(f.watch(&region));
+        }
         handles
     }
 }

@@ -31,8 +31,8 @@
 //! Tabs are a widget: [`TabWidget`](crate::widgets::TabWidget).
 
 mod navigator;
-pub mod router;
-pub mod stack_nav;
+mod router;
+mod stack_nav;
 
 pub use navigator::Navigator;
 pub use router::Router;

@@ -130,11 +130,11 @@ component Widgets {
         } else {
             Text { text: "off"; }
         }
-        Badge { }
+        Pill { }
     }
 }
 
-component Badge {
+component Pill {
     property <string> label: "new";
     Text { text: label; }
 }

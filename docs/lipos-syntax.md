@@ -7,11 +7,11 @@ when they differ, that document wins. Porting from Slint: [slint-to-lipos.md](sl
 ## File
 
 ```lipos
-import { Badge } from "parts/badge.lipos";   // components and types of another file
+import { ToneBadge } from "parts/badge.lipos";   // components and types of another file
 
 struct Contact { name: string, online: bool }
 enum Status { Online, Away }
-extern type Avatar;                           // a Rust type carried, never looked into
+extern type Portrait;                         // a Rust type carried, never looked into
 
 component App { … }
 ```
@@ -163,9 +163,10 @@ Mistake: `states [ name when c : { } ]` — write `states { name when c { } }`.
 
 ## Widgets
 
-`Column`, `Row`, `FlexRow`, `FlexColumn`, `Text`, `Button`, `TextEdit`, `Checkbox`, `Switch`, `RadioGroup`, `SpinBox`, `Slider`, `ProgressBar`, `Spinner`,
-`Dropdown`, `ComboBox`, `ListView`, `TableView` (with `TableColumn` children), `DatePicker`, `TimePicker`, `ScrollArea`, `SafeArea`, `Card`, `TouchArea`, `KeyArea`, `Divider`, `Space`, `Image`, `Svg`, `QrCode`, `Drawing`,
-`RichText`, `Markdown`, `Timer`, `Grid` (with `Row` children), `Stack`, `Align`, `GroupBox`, `Splitter`, `TabWidget` (with `Tab` children), `ContextMenuArea` and `MenuBar` (with `Menu`, `MenuItem`, `MenuSeparator`). Every element takes `tooltip: "..";`. Their properties and handlers: [lipos-language.md §6.2](lipos-language.md#62-the-widgets).
+`Column`, `Row`, `FlexRow`, `FlexColumn`, `Text`, `Button` (with `variant`, `icon`), `StandardButton`, `ToggleButton`, `SegmentedControl`, `TextEdit`, `Checkbox` (with `indeterminate`), `Switch`, `RadioGroup`, `SpinBox`, `NumberInput`, `Slider`, `RangeSlider`, `Rating`, `OtpInput`, `ProgressBar`, `Spinner`, `Skeleton`,
+`Dropdown`, `ComboBox`, `ListView`, `TableView` (with `TableColumn` children), `TreeView` (with `TreeItem` children), `DatePicker`, `Calendar`, `TimePicker`, `ColorPicker`, `ScrollArea`, `SafeArea`, `Card`, `TouchArea`, `KeyArea`, `Divider`, `Space`, `Icon`, `Image`, `Svg`, `QrCode`, `Drawing`,
+`Badge`, `Tag`, `Avatar`, `Kbd`, `Alert`, `EmptyState`, `DescriptionList` (with `DescriptionItem` children), `DiffView`, `PieChart` (with `PieSlice` children), `Sparkline`,
+`RichText`, `Markdown`, `Timer`, `Grid` (with `Row` children), `Stack`, `Align`, `GroupBox`, `Splitter`, `Collapsible`, `Accordion` (with `AccordionItem` children), `TabWidget` (with `Tab` children), `Breadcrumb`, `Pagination`, `Sidebar` (with `SidebarItem` children), `Toolbar`, `StatusBar`, `Carousel`, `Drawer`, `HoverCard`, `CommandPalette`, `ContextMenuArea` and `MenuBar` (with `Menu`, `MenuItem`, `MenuSeparator`). Every element takes `tooltip: "..";`. Their properties and handlers: [lipos-language.md §6.2](lipos-language.md#62-the-widgets).
 
 ```lipos
 TouchArea {

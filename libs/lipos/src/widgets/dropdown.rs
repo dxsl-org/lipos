@@ -19,7 +19,7 @@
 //! ```
 
 extern crate alloc;
-use alloc::{string::String, vec::Vec};
+use alloc::{rc::Rc, string::String, vec::Vec};
 use core::cell::Cell;
 
 use crate::dirty::DirtyRegion;
@@ -28,6 +28,9 @@ use crate::layout::{Constraints, Length, Point, Rect, Size};
 use crate::node::Node;
 use crate::render_ctx::RenderCtx;
 use crate::signal::{Signal, SubscriptionHandle};
+use crate::value::Value;
+
+type OnSelect = Rc<dyn Fn(&str)>;
 
 /// Inset of popup row highlights from the panel edge.
 const ROW_INSET: f32 = 2.0;
@@ -39,8 +42,9 @@ const ROW_INSET: f32 = 2.0;
 /// Lays out as a fixed-height bar that shows the selected value and a
 /// down-arrow indicator. A click pushes `DropdownPopup` as an overlay.
 pub struct Dropdown {
-    selected: Signal<String>,
-    items: Vec<String>,
+    selected: Value<String>,
+    items: Value<Vec<String>>,
+    on_select: Option<OnSelect>,
     bounds: Cell<Rect>,
     hovered: bool,
     /// Width (natural: 200 px).
@@ -54,23 +58,31 @@ impl Dropdown {
         self
     }
 
-    /// Create a drop-down with the given reactive `selected` value and item list.
-    pub fn new(selected: Signal<String>, items: Vec<String>) -> Self {
+    /// Create a drop-down with the given `selected` value and item list.
+    pub fn new(selected: impl Into<Value<String>>, items: impl Into<Value<Vec<String>>>) -> Self {
         Self {
-            selected,
-            items,
+            selected: selected.into(),
+            items: items.into(),
+            on_select: None,
             bounds: Cell::new(Rect::ZERO),
             width: Length::Fixed(200.0),
             hovered: false,
         }
     }
 
+    /// Called with each item the user picks from the drop-down popup.
+    pub fn on_selected(mut self, f: impl Fn(&str) + 'static) -> Self {
+        self.on_select = Some(Rc::new(f));
+        self
+    }
+
     /// Open the popup under (or above) the trigger's current bounds.
     fn open_popup(&self, cx: &EventCx<'_>) {
         cx.push_popup(DropdownPopup::new(
-            self.items.clone(),
-            self.selected.clone(),
+            self.items.get().clone(),
+            Signal::clone(&self.selected),
             self.bounds.get(),
+            self.on_select.clone(),
         ));
     }
 }
@@ -133,9 +145,15 @@ impl Node for Dropdown {
 
     fn collect_dirty_handles(&mut self, region: DirtyRegion) -> Vec<SubscriptionHandle> {
         let b = self.bounds.get();
-        alloc::vec![self.selected.subscribe(move || {
-            region.borrow_mut().mark(b);
-        })]
+        let r2 = region.clone();
+        alloc::vec![
+            self.selected.subscribe(move || {
+                region.borrow_mut().mark(b);
+            }),
+            self.items.subscribe(move || {
+                r2.borrow_mut().mark(b);
+            }),
+        ]
     }
 }
 
@@ -148,6 +166,7 @@ impl Node for Dropdown {
 struct DropdownPopup {
     items: Vec<String>,
     selected: Signal<String>,
+    on_select: Option<OnSelect>,
     anchor: Rect,
     bounds: Cell<Rect>,
     hovered: Option<usize>,
@@ -155,10 +174,16 @@ struct DropdownPopup {
 }
 
 impl DropdownPopup {
-    fn new(items: Vec<String>, selected: Signal<String>, anchor: Rect) -> Self {
+    fn new(
+        items: Vec<String>,
+        selected: Signal<String>,
+        anchor: Rect,
+        on_select: Option<OnSelect>,
+    ) -> Self {
         Self {
             items,
             selected,
+            on_select,
             anchor,
             bounds: Cell::new(Rect::ZERO),
             hovered: None,
@@ -252,7 +277,13 @@ impl Node for DropdownPopup {
             } if b.contains(*pos) => {
                 let idx = ((pos.y - b.y) / item_h) as usize;
                 if idx < self.items.len() {
-                    self.selected.set(self.items[idx].clone());
+                    let chosen = self.items[idx].clone();
+                    if *self.selected.get() != chosen {
+                        self.selected.set(chosen.clone());
+                        if let Some(cb) = &self.on_select {
+                            cb(&chosen);
+                        }
+                    }
                 }
                 cx.pop_overlay();
                 true
@@ -304,6 +335,7 @@ mod tests {
                 items(),
                 Signal::new("Two".into()),
                 Rect::new(0.0, 0.0, 120.0, 36.0),
+                None,
             );
             let buf = paint_node(&mut popup, theme);
             let colors: alloc::vec::Vec<_> = fills(&buf).iter().map(|&(_, c)| c).collect();
@@ -322,5 +354,29 @@ mod tests {
             let buf = paint_node(&mut popup, theme);
             assert_eq!(fills(&buf)[1].1, theme.button_hovered());
         }
+    }
+
+    #[test]
+    fn on_selected_fires_when_picking_an_item_from_reactive_list() {
+        use alloc::rc::Rc;
+        use core::cell::RefCell;
+
+        let chosen = Signal::new(String::from("One"));
+        let list = Signal::new(items());
+        let picked = Rc::new(RefCell::new(alloc::vec::Vec::new()));
+        let p = picked.clone();
+        let dd = Dropdown::new(&chosen, &list)
+            .on_selected(move |v| p.borrow_mut().push(String::from(v)));
+        let mut h = crate::testing::Harness::new(dd, (240, 200));
+        h.frame();
+        // Open popup by clicking trigger
+        h.click(40.0, 14.0);
+        h.frame();
+        // Pick third row ("Three") inside popup below trigger
+        let row_h = crate::theme::Metrics::DEFAULT.menu_row_height;
+        h.click(40.0, 32.0 + row_h * 2.5);
+        h.frame();
+        assert_eq!(*chosen.get(), "Three");
+        assert_eq!(*picked.borrow(), alloc::vec![String::from("Three")]);
     }
 }

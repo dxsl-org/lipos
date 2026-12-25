@@ -48,7 +48,7 @@ fn go_to<T: Clone + 'static>(t: &TableView<T>, i: usize, cx: &EventCx<'_>) {
 
 fn activate<T: Clone + 'static>(t: &TableView<T>, i: usize) -> bool {
     if let Some(f) = &t.on_activate {
-        f(i);
+        f(i as i32);
     }
     true
 }
@@ -85,7 +85,7 @@ pub(super) fn event<T: Clone + 'static>(
                 let ascending = !matches!(t.sorted.get(), Some((c, true)) if c == col);
                 t.sorted.set(Some((col, ascending)));
                 if let Some(f) = &t.on_sort {
-                    f(col, ascending);
+                    f(col as i32, ascending);
                 }
                 cx.repaint(b);
             }

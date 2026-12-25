@@ -76,7 +76,7 @@ pub struct ListView {
     pub(crate) items: Value<Vec<alloc::string::String>>,
     /// Currently selected item index, or `None`.
     pub(crate) selected: Signal<Option<usize>>,
-    on_select: Option<Box<dyn Fn(usize)>>,
+    on_select: Option<Box<dyn Fn(i32)>>,
     /// Row height in use: `fixed_height`, else the theme's at the last layout.
     item_height: f32,
     /// Row height the app set with [`item_height`](Self::item_height).
@@ -84,7 +84,7 @@ pub struct ListView {
     scroll_offset: Cell<f32>,
     bounds_cache: Cell<Rect>,
     /// Optional per-row height map.  `None` = fixed-height mode (default).
-    item_heights: Option<Signal<Vec<f32>>>,
+    item_heights: Option<Value<Vec<f32>>>,
     /// Row index currently under the mouse pointer, for hover highlight.
     hovered_index: Cell<Option<usize>>,
     /// Shared touch-drag and `dt_ms`-driven fling physics.
@@ -138,16 +138,16 @@ impl ListView {
         self
     }
 
-    /// Enable variable-height mode by supplying a signal that maps each row
+    /// Enable variable-height mode by supplying a value or signal that maps each row
     /// index to its height in pixels.  The vec length should equal
     /// `items.get().len()`.  Fixed-height mode is used when this is absent.
-    pub fn item_heights(mut self, h: Signal<Vec<f32>>) -> Self {
-        self.item_heights = Some(h);
+    pub fn item_heights(mut self, h: impl Into<Value<Vec<f32>>>) -> Self {
+        self.item_heights = Some(h.into());
         self
     }
 
     /// Register a callback fired with the selected item index on each selection change.
-    pub fn on_selected(mut self, f: impl Fn(usize) + 'static) -> Self {
+    pub fn on_selected(mut self, f: impl Fn(i32) + 'static) -> Self {
         self.on_select = Some(Box::new(f));
         self
     }
@@ -415,7 +415,7 @@ impl Node for ListView {
                 if let Some(idx) = self.item_at(*pos) {
                     self.selected.set(Some(idx));
                     if let Some(cb) = &self.on_select {
-                        cb(idx);
+                        cb(idx as i32);
                     }
                     true
                 } else {
@@ -443,7 +443,7 @@ impl Node for ListView {
                             if let Some(idx) = self.item_at(pos) {
                                 self.selected.set(Some(idx));
                                 if let Some(cb) = &self.on_select {
-                                    cb(idx);
+                                    cb(idx as i32);
                                 }
                                 true
                             } else {
@@ -615,7 +615,7 @@ pub struct VirtualListView {
     slot_count: usize,
     slots: Vec<VirtualSlot>,
     selected: Signal<Option<usize>>,
-    on_select: Option<Box<dyn Fn(usize)>>,
+    on_select: Option<Box<dyn Fn(i32)>>,
     bounds_cache: Cell<Rect>,
     /// Width (natural: 200 px).
     width: Length,
@@ -669,7 +669,7 @@ impl VirtualListView {
     }
 
     /// Register a selection callback fired with the clicked item index.
-    pub fn on_selected(mut self, f: impl Fn(usize) + 'static) -> Self {
+    pub fn on_selected(mut self, f: impl Fn(i32) + 'static) -> Self {
         self.on_select = Some(Box::new(f));
         self
     }
@@ -947,7 +947,7 @@ impl crate::node::Node for VirtualListView {
                         if clicked < self.provider.item_count() {
                             self.selected.set(Some(clicked));
                             if let Some(cb) = &self.on_select {
-                                cb(clicked);
+                                cb(clicked as i32);
                             }
                         }
                     }
@@ -997,7 +997,7 @@ impl crate::node::Node for VirtualListView {
                                             if clicked < self.provider.item_count() {
                                                 self.selected.set(Some(clicked));
                                                 if let Some(cb) = &self.on_select {
-                                                    cb(clicked);
+                                                    cb(clicked as i32);
                                                 }
                                             }
                                         }

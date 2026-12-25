@@ -34,8 +34,6 @@ pub(crate) enum Slot {
     /// A `Value` the widget writes edits into: `@=` shares a property with it,
     /// `:` gives it a copy that follows the property.
     Bound(Kind),
-    /// A `Signal<T>` the widget writes into: `@=` a property, or a constant.
-    Signal(Kind),
     /// A `Signal<T>` only the widget writes (`has_hover`): `@=` a property, or
     /// read through the element's name.
     Out(Kind),
@@ -97,8 +95,6 @@ pub(crate) enum Args {
     /// One argument per parameter, text as an owned `String` (component
     /// callbacks, action functions).
     Owned,
-    /// A first `usize` index, as an int; the rest as given.
-    Index,
     /// A `Point`, as two floats `(x, y)`.
     Point,
 }
@@ -139,6 +135,18 @@ pub(crate) enum Children {
     Two,
     /// `TableColumn { .. }` elements, each a `.column(..)` call.
     Table,
+    /// `AccordionItem { title: ..; body }` elements, each a `.section(..)` call.
+    Accordion,
+    /// Recursive `TreeItem { label: ..; .. }` elements, each an `.item(..)` call.
+    Tree,
+    /// `SidebarItem { label: ..; .. }` elements, each an `.item(..)` call.
+    Sidebar,
+    /// `DescriptionItem { label: ..; child }` elements, each a `.row(..)` call.
+    Descriptions,
+    /// Two children: the trigger and a closure returning the popup card body.
+    HoverCard,
+    /// `PieSlice { label: ..; value: ..; .. }` elements, each a `.slice(..)` call.
+    Pie,
 }
 
 #[derive(Debug)]
@@ -175,7 +183,6 @@ pub(crate) fn rename_hint(name: &str) -> Option<&'static str> {
         "VerticalBox" => "Column",
         "GridLayout" => "Grid",
         "HorizontalBox" => "Row",
-        "StandardButton" => "Button",
         "Path" => "Drawing",
         "spacing" => "gap",
         _ => return None,
@@ -191,6 +198,11 @@ pub(crate) fn missing_hint(name: &str) -> Option<&'static str> {
         }
         "Tab" => "a `Tab` goes directly inside a `TabWidget`",
         "TableColumn" => "a `TableColumn` goes directly inside a `TableView`",
+        "AccordionItem" => "an `AccordionItem` goes directly inside an `Accordion`",
+        "TreeItem" => "a `TreeItem` goes directly inside a `TreeView` or another `TreeItem`",
+        "SidebarItem" => "a `SidebarItem` goes directly inside a `Sidebar`",
+        "DescriptionItem" => "a `DescriptionItem` goes directly inside a `DescriptionList`",
+        "PieSlice" => "a `PieSlice` goes directly inside a `PieChart`",
         "Window" => "the window is the app's (`lipos_winit::run`); start the tree with a layout",
         _ => return None,
     })

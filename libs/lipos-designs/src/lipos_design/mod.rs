@@ -35,6 +35,7 @@ impl Design for Lipos {
 
 /// The Lipos look: colours its controls need beyond the theme's.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub struct LiposLook {
     /// Text and marks on an accent fill.
     pub on_accent: Color,

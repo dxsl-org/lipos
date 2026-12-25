@@ -91,4 +91,16 @@ pub const PAGES: &[Page] = &[
         title: "Theme",
         build: pages::theme::page,
     },
+    Page {
+        title: "Rich inputs & pickers",
+        build: pages::pickers_ext::page,
+    },
+    Page {
+        title: "Data display & status",
+        build: pages::display::page,
+    },
+    Page {
+        title: "Navigation & panels",
+        build: pages::navigation_ext::page,
+    },
 ];

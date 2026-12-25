@@ -2,6 +2,7 @@
 #![doc = include_str!("../README.md")]
 #![deny(missing_docs)]
 
+#[doc(hidden)]
 pub mod protocol;
 
 #[cfg(target_os = "android")]

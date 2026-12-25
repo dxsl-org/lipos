@@ -124,23 +124,33 @@ How the parser tells the forms apart:
 | Element | Members | Type |
 |---|---|---|
 | `TextEdit` | `text` | string |
+| `OtpInput` | `text` | string |
 | `Slider` | `value` | float |
+| `RangeSlider` | `low`, `high` | float |
+| `NumberInput` | `value` | float |
 | `TabWidget` | `current` | int |
-| `Checkbox`, `Switch` | `checked` | bool |
-| `RadioGroup` | `selected` | int, `-1` for none |
-| `SpinBox` | `value` | int |
+| `Accordion` | `current` | int, `-1` for none |
+| `Carousel` | `current` | int |
+| `Checkbox`, `Switch`, `ToggleButton` | `checked` | bool |
+| `Collapsible`, `Drawer` | `open` | bool |
+| `RadioGroup`, `SegmentedControl`, `TreeView` | `selected` | int, `-1` for none |
+| `Sidebar` | `selected`, `collapsed` | int, bool |
+| `Pagination` | `page` | int (1-based) |
+| `SpinBox`, `Rating` | `value` | int |
 | `Dropdown` | `selected` | string |
 | `ComboBox` | `selected` | string |
+| `CommandPalette` | `query` | string |
 | `TableView` | `current_row` | int, `-1` for none |
-| `DatePicker` | `value` | Date |
+| `DatePicker`, `Calendar` | `value` | Date |
 | `TimePicker` | `value` | Time |
+| `ColorPicker` | `value` | color |
 | `ListView` | `selected` | int, `-1` for none |
 | `TouchArea` | `has_hover` (read only: the area sets it) | bool |
 | another component | its `pub property`s | their types |
 
 A member is read like a property (§4.2): it follows in values and `if` conditions, is read when the handler runs in handlers and action functions, and is an error in fixed properties and defaults. The property a widget's member comes from may still be bound: `text: e` makes the member follow `e`, `text @= p` makes the member the property `p` itself.
 
-`name.focus();` in a handler or action function gives a named `TextEdit`, `KeyArea`, `Button`, `Checkbox`, `Switch`, `RadioGroup`, `Slider` or `TabWidget` the keyboard focus (it holds a `FocusHandle` in Rust).
+`name.focus();` in a handler or action function gives a named focusable widget (`TextEdit`, `KeyArea`, `Button`, `StandardButton`, `ToggleButton`, `SegmentedControl`, `Tag`, `Checkbox`, `Switch`, `RadioGroup`, `ComboBox`, `DatePicker`, `TimePicker`, `TableView`, `SpinBox`, `Slider`, `RangeSlider`, `NumberInput`, `Rating`, `OtpInput`, `ColorPicker`, `Calendar`, `TabWidget`, `Collapsible`, `Accordion`, `TreeView`, `Breadcrumb`, `Pagination`, `Sidebar`, `Carousel`, or `CommandPalette`) the keyboard focus (it holds a `FocusHandle` in Rust).
 
 `PopupWindow as menu { content }` inside an element makes `content` a popup that opens next to that element: `menu.show();` opens it below the element (above when there is no room), `menu.show_at(x, y);` with its top-left corner at `(x, y)` from the element's top-left corner, as a context menu opens at the pointer, and `menu.close();` closes it; Escape and a press outside it close it too. The content is built anew each time it opens, in a scope of its own: names declared in it are not visible outside. A `PopupWindow` takes no properties or handlers, must be named, and holds one child; in Rust the element is a `PopupAnchor` and `menu` a `PopupHandle`.
 
@@ -284,7 +294,10 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 | `Column`, `Row` | `padding`, `gap` (fixed), `width`, `height` (length), `align_items` (start, end, center, stretch) | — |
 | `FlexRow`, `FlexColumn` | `padding`, `gap`, `width`, `height`; `justify` (start, end, center, space_between, space_around, space_evenly), `align_items` (start, end, center, stretch), `align_content` (start, end, center, stretch, space_between, space_around), `wrap` (no_wrap, wrap, wrap_reverse) | — |
 | `Text` | `text` (value string), `color` (value), `font_size`, `letter_spacing` (fixed lengths), `font_weight` (normal, semibold, bold), `font_italic` (fixed bool), `font_family` (fixed string: `"ui"`, `"mono"` or a registered font), `horizontal_alignment` (left, center, right), `vertical_alignment` (top, center, bottom), `wrap` (no_wrap, word_wrap), `overflow` (clip, elide), `width`, `height` | — |
-| `Button` | `text` (value string), `font_size`, `font_weight` | `clicked` |
+| `Button` | `text` (value string), `font_size`, `font_weight`, `variant` (default, primary, outline, ghost, danger), `icon` (built-in `LineIcon` keyword) | `clicked` |
+| `StandardButton` | `kind` (ok, cancel, apply, close, reset, help, yes, no, abort, retry, ignore) | `clicked` |
+| `ToggleButton` | `checked` (bound bool), `label` (value string), `icon` | `toggled(checked)` |
+| `SegmentedControl` | `selected` (bound int), `options` (value list of strings), `width` | `changed(index)` |
 | `ProgressBar` | `value` (value float), `color` and `track` (fixed colors), `vertical`, `show_label` (flags) | — |
 | `Slider` | `value` (bound float), `minimum`, `maximum` (fixed floats, default 0 and 1), `step` (fixed float: snap to it, 0 for none), `vertical` (flag: bottom to top), `width`, `height`; the arrows move one step (a hundredth of the range without a step), Page Up/Down ten, Home/End to the ends | `changed(value)` |
 | `Switch` | `checked` (bound bool), `label` (value string); a click, Space or Enter flips it | `toggled(checked)` |
@@ -302,14 +315,14 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 | `GroupBox` | `title` (value string); one child, framed under the title | — |
 | `Splitter` | `ratio` (bound float, the first child's share, default 0.5), `vertical` (flag: one above the other); two children, a handle between them to drag (or move with the arrow keys when it has the focus) | — |
 | `TabWidget` | `current` (bound int, default 0); children: `Tab { title: ..; page }` elements only, `title` a value string. Pages are kept while hidden; Left/Right/Home/End on the title row and Ctrl+Tab / Ctrl+Shift+Tab inside switch | `changed(index)` (user switches only) |
-| `Checkbox` | `checked` (bound bool), `label` (value string) | `toggled(checked)` |
+| `Checkbox` | `checked` (bound bool), `label` (value string), `indeterminate` (value bool) | `toggled(checked)` |
 | `TextEdit` | `text` (bound string), `placeholder` (value string), `multiline`, `password`, `read_only` (fixed bools), `input_type` (`text`, `multiline`, `email`, `number`, `decimal`, `phone`, `password`, `url`, `search`), `return_key` (`default`, `done`, `go`, `next`, `search`, `send`), `max_length` (fixed int), `font_size`, `font_family`, `width`, `height` | `submitted(text)`, `edited(text)` |
 | `KeyArea` | one child | `key_pressed(event)`, `key_released(event)`: return `true` when handled |
 | `ListView` | `items` (value list of strings, or a Rust value), `item_height` (fixed), `item_heights`, `selected` (fixed int, `-1` for none), `width`, `height` | `selected(index)` |
-| `Dropdown` | `selected` (`@=` a string property, or a starting value), `items` (fixed list of strings, or a Rust value), `width` | — |
-| `ComboBox` | `selected` (`@=` a string property, or a starting value), `items` (value list of strings), `allow_custom` (flag: Enter takes text that is no item), `width`. Typing filters the items (case- and accent-composition-insensitive) into a list under the field; Down/Up move in it, Enter takes one, Escape puts the text back | `selected(value)` |
-| `DatePicker` | `value` (`@=` a `Date` property, or a starting day), `today` (fixed Date: marked, and opened on when `value` is no real day), `minimum`, `maximum` (fixed Dates), `labels` (english, vietnamese: month and weekday names, date format). A button opening a month calendar: arrows by day and week, Page Up/Down by month, Enter picks, Escape closes | `accepted(date)` |
-| `TimePicker` | `value` (`@=` a `Time` property, or a starting time), `twelve_hour` (flag: 1–12 with AM/PM). Left/Right pick hour or minute, Up/Down and the wheel step it, two typed digits set it, `a`/`p` set AM/PM | — |
+| `Dropdown` | `selected` (bound string), `items` (value list of strings, or a Rust value), `width` | `selected(value)` |
+| `ComboBox` | `selected` (bound string), `items` (value list of strings), `allow_custom` (flag: Enter takes text that is no item), `width`. Typing filters the items (case- and accent-composition-insensitive) into a list under the field; Down/Up move in it, Enter takes one, Escape puts the text back | `selected(value)` |
+| `DatePicker` | `value` (bound `Date`), `today` (fixed Date: marked, and opened on when `value` is no real day), `minimum`, `maximum` (fixed Dates), `labels` (english, vietnamese: month and weekday names, date format). A button opening a month calendar: arrows by day and week, Page Up/Down by month, Enter picks, Escape closes | `accepted(date)` |
+| `TimePicker` | `value` (bound `Time`), `twelve_hour` (flag: 1–12 with AM/PM). Left/Right pick hour or minute, Up/Down and the wheel step it, two typed digits set it, `a`/`p` set AM/PM | — |
 | `TableView` | `rows` (a list property of struct rows, by name), `current_row` (bound int, `-1` for none), `width`, `height`; children: `TableColumn { title: "..."; field: name; width: 120px; }` elements, each showing one field (text, number or bool) of the row. Only the rows in view are drawn; columns are resized by dragging a header edge; the arrows, Page Up/Down and Home/End move the current row | `sort_requested(column, ascending)` (the app reorders the list), `row_activated(index)` (double click or Enter) |
 | `ScrollArea`, `SafeArea`, `Card`, `TouchArea` | one child; `ScrollArea`: `horizontal` (flag: scrolls sideways too); `SafeArea`: `edges` (`none`, `top`, `right`, `bottom`, `left`, `horizontal`, `vertical`, `all`), `avoid_keyboard` (fixed bool, default `true`), `padding`; `Card`: `padding`, `background` (value brush), `border` (value color); `TouchArea`: `has_hover` (`@=` a bool property, or read `name.has_hover`: true while the mouse pointer is over it), `mouse_cursor` (default, pointer, text, resize_horizontal, resize_vertical, move, not_allowed) | `TouchArea`: `tapped`, `dragged(dx, dy)`, `secondary_tapped(x, y)` (a right click, at a point of the area), `double_tapped`, `scrolled(dx, dy)` (the wheel, in lines; the child then gets none) |
 | `Divider` | `color` | — |
@@ -321,6 +334,36 @@ One table in the compiler defines every widget: its Rust constructor, its proper
 | `Drawing` | `paint` (required: a Rust `Fn(&mut RenderCtx, Rect)`, usually returned by a function that takes the signals it draws, as `paint: rust { gauge(level.clone()) }`), `width`, `height`, `redraw` (a property or a list of properties), `event` (function) | — |
 | `RichText` | `spans` (required: a Rust `Vec<TextSpan>`), `line_spacing`, `color` | `link(url)` |
 | `Markdown` | `text` (value string), `font_scale` | `link(url)` |
+| `Icon` | `icon` (application, appearance, blocks, code, counter, dashboard, document, folder, globe, image, pulse, search, terminal), `size` (fixed), `color` (value color) | — |
+| `Badge` | `text` (value string), `kind` (accent, neutral, info, success, warning, error), `dot` (flag) | — |
+| `Tag` | `text` (value string), `kind` (accent, neutral, info, success, warning, error), `selected` (value bool), `closable` (flag) | `clicked`, `closed` |
+| `Avatar` | `name` (value string), `size` (fixed), `status` (none, online, busy, away, offline), `color` (fixed color) | — |
+| `Kbd` | `keys` (value string, `+`-separated keycaps) | — |
+| `Alert` | `message` (value string), `title` (value string), `kind` (info, success, warning, error), `closable` (flag), `width` | `dismissed` |
+| `Skeleton` | `width`, `height`, `circle` (flag), `animated` (fixed bool) | — |
+| `EmptyState` | `title` (value string), `description` (value string), `icon`, `width`; optional action child elements | — |
+| `NumberInput` | `value` (bound float), `minimum`, `maximum`, `step` (fixed floats), `decimals` (fixed int), `width` | `changed(value)` |
+| `RangeSlider` | `low`, `high` (bound floats), `minimum`, `maximum`, `step` (fixed floats), `width` | `changed(low, high)` |
+| `Rating` | `value` (bound int), `maximum` (fixed int), `read_only` (fixed bool), `size` (fixed) | `changed(value)` |
+| `OtpInput` | `text` (bound string), `length` (fixed int), `password` (fixed bool) | `edited(text)`, `completed(text)` |
+| `ColorPicker` | `value` (bound `color`), `show_hex`, `show_alpha` (fixed bools) | `changed(color)` |
+| `Calendar` | `value` (bound `Date`), `today`, `minimum`, `maximum` (fixed Dates), `labels` (english, vietnamese) | `selected(date)` |
+| `Collapsible` | `title` (value string), `open` (bound bool); one child | `toggled(open)` |
+| `Accordion` | `current` (bound int, `-1` for none), `multiple` (flag), `width`; children: `AccordionItem { title: ..; body }` | `changed(index)` |
+| `TreeView` | `selected` (bound int, DFS pre-order index), `item_height` (fixed), `width`, `height`; children: nested `TreeItem { label: ..; icon: ..; expanded: ..; }` | `selected(index)`, `activated(index)` |
+| `Breadcrumb` | `items` (value list of strings), `separator` (fixed string) | `activated(index)` |
+| `Pagination` | `page` (bound int, 1-based), `total_pages` (value int) | `changed(page)` |
+| `Sidebar` | `selected` (bound int), `collapsed` (bound bool), `title` (value string), `expanded_width`, `collapsed_width` (fixed), `height`; children: `SidebarItem { label: ..; icon: ..; badge: ..; }` | `changed(index)`, `toggled(collapsed)` |
+| `Toolbar` | `padding`, `gap`, `width`, `height`; flex children (`grow`, `align_self`…) | — |
+| `StatusBar` | `left`, `center`, `right` (value strings), `height`, `width` | — |
+| `DescriptionList` | `label_width` (fixed), `striped`, `bordered` (flags), `width`; children: `DescriptionItem { label: ..; child }` | — |
+| `Carousel` | `current` (bound int), `width`, `height`, `show_arrows`, `show_dots` (fixed bools), `loop_around` (flag); slide children | `changed(index)` |
+| `Drawer` | `open` (bound bool), `side` (right, left, bottom, top), `size` (fixed), `title` (value string); two children: body and sheet panel | `closed` |
+| `HoverCard` | `delay_ms`, `close_delay_ms` (fixed ints/durations); two children: trigger and card body | — |
+| `CommandPalette` | `items` (value list of strings), `query` (bound string), `placeholder` (value string), `width`, `height` | `activated(index)`, `dismissed` |
+| `DiffView` | `diff` (value string), `show_line_numbers` (fixed bool), `width`, `height` | — |
+| `PieChart` | `hole_ratio` (fixed float), `show_legend` (fixed bool), `width`, `height`; children: `PieSlice { label: ..; value: ..; color: ..; }` | — |
+| `Sparkline` | `data` (Rust `Value<Vec<f32>>`: `Signal<Vec<f32>>` or `Vec<f32>`), `color` (fixed color), `fill_area` (fixed bool), `width`, `height` | — |
 
 **Text.** A `Text` shows its text in lines: `\n` always starts a line, `wrap: word_wrap` breaks lines at spaces to fit the width (a word wider than the line breaks between characters), and `overflow: elide` shortens a line that does not fit and ends it with `…`. Its box is the text's own size unless `width`/`height` are set or the parent stretches it; the alignments place the lines in the box. `font_weight: bold` draws the nearest bundled face (Inter SemiBold; JetBrains Mono Bold for `"mono"`). A registered font family `name` uses fonts registered as `name-bold`, `name-italic` and `name-bold-italic` for the other faces (`App::register_font`); a character no font has is drawn from the fallback fonts (`App::add_fallback_font`) — Lipos bundles no CJK font.
 
