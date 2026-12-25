@@ -5,6 +5,7 @@
 extern crate alloc;
 use alloc::{rc::Rc, string::String, vec::Vec};
 use core::cell::{Cell, RefCell};
+use core::ops::Range;
 
 use super::editor::Editor;
 use super::text_edit_view::{Look, View};
@@ -27,6 +28,24 @@ pub(super) const PADDING: f32 = 4.0;
 
 /// Called with the field's text.
 type TextHandler = Rc<dyn Fn(&str)>;
+/// Called with the `id` of a clicked [`TextAnnotation`].
+type AnnotationClickHandler = Rc<dyn Fn(u32)>;
+
+/// Inline visual annotation (background highlight, underline, and optional
+/// click target) overlaid on a [`TextEdit`] byte range.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TextAnnotation {
+    /// UTF-8 byte range in the field's text (`end` exclusive).
+    pub range: Range<usize>,
+    /// Optional background highlight fill.
+    pub background: Option<crate::canvas::Color>,
+    /// Optional underline colour drawn beneath each spanned line segment.
+    pub underline: Option<crate::canvas::Color>,
+    /// Application-defined identifier passed to [`TextEdit::on_annotation_clicked`].
+    pub id: u32,
+    /// Whether clicking inside `range` invokes [`TextEdit::on_annotation_clicked`].
+    pub clickable: bool,
+}
 
 /// A text field.
 ///
@@ -65,8 +84,10 @@ type TextHandler = Rc<dyn Fn(&str)>;
 pub struct TextEdit {
     pub(crate) text: Value<String>,
     pub(crate) placeholder: Value<String>,
+    pub(crate) annotations: Value<Vec<TextAnnotation>>,
     pub(super) on_submit: Option<TextHandler>,
     pub(super) on_edit: Option<TextHandler>,
+    pub(super) on_annotation_click: Option<AnnotationClickHandler>,
     pub(super) editor: Rc<RefCell<Editor>>,
     pub(super) view: Rc<RefCell<View>>,
     pub(super) look: Rc<Look>,
@@ -79,6 +100,7 @@ pub struct TextEdit {
     height: Option<Length>,
     pub(super) focused: Cell<bool>,
     pub(super) dragging: bool,
+    pub(super) press_pos: Option<Point>,
     /// Show touch selection handles (enabled on touch long-press / handle drag).
     pub(super) touch_handles: Rc<Cell<bool>>,
     /// Active touch finger dragging a selection handle.
@@ -106,8 +128,10 @@ impl TextEdit {
         Self {
             text: text.into(),
             placeholder: Value::constant(String::new()),
+            annotations: Value::constant(Vec::new()),
             on_submit: None,
             on_edit: None,
+            on_annotation_click: None,
             editor: Rc::default(),
             view: Rc::default(),
             look: Rc::default(),
@@ -120,6 +144,7 @@ impl TextEdit {
             height: None,
             focused: Cell::new(false),
             dragging: false,
+            press_pos: None,
             touch_handles: Rc::new(Cell::new(false)),
             dragging_handle: None,
             long_press_finger: None,
@@ -156,6 +181,19 @@ impl TextEdit {
         self
     }
 
+    /// Sets inline highlights and underlines overlaid on UTF-8 byte ranges
+    /// of the field's text.
+    pub fn annotations(mut self, annotations: impl Into<Value<Vec<TextAnnotation>>>) -> Self {
+        self.annotations = annotations.into();
+        self
+    }
+
+    /// Called with the annotation's [`id`](TextAnnotation::id) when the user
+    /// clicks inside a clickable annotation.
+    pub fn on_annotation_clicked(mut self, f: impl Fn(u32) + 'static) -> Self {
+        self.on_annotation_click = Some(Rc::new(f));
+        self
+    }
     /// Several lines: `Enter` starts a line, long lines wrap at words.
     pub fn multiline(mut self, multiline: bool) -> Self {
         if multiline && self.input_kind == TextInputKind::Text {
@@ -514,9 +552,15 @@ impl Node for TextEdit {
             path: region.borrow().subscribing_path(),
         });
         let mark = region.clone();
-        let mut handles = alloc::vec![self.text.subscribe(move || {
-            mark.borrow_mut().mark_measure(bounds, probe.clone());
-        })];
+        let mark_ann = region.clone();
+        let mut handles = alloc::vec![
+            self.text.subscribe(move || {
+                mark.borrow_mut().mark_measure(bounds, probe.clone());
+            }),
+            self.annotations.subscribe(move || {
+                mark_ann.borrow_mut().mark(bounds);
+            }),
+        ];
         if let Some(focus) = &self.focus {
             handles.extend(focus.watch(&region));
         }

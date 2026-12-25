@@ -9,6 +9,7 @@ use core::ops::Deref;
 use crate::canvas::{Bitmap, Color, Paint};
 use crate::signal::{Computed, Link, Signal};
 use crate::widgets::text::TextSpan;
+use crate::widgets::TextAnnotation;
 use alloc::rc::Rc;
 
 /// A widget property. It reads like the `Signal<T>` it wraps (`get`, `set`,
@@ -88,6 +89,7 @@ constant_from! {
     bool => bool,
     Vec<String> => Vec<String>,
     Vec<TextSpan> => Vec<TextSpan>,
+    Vec<TextAnnotation> => Vec<TextAnnotation>,
     Paint => Paint,
     Color => Paint,
     Color => Color,
