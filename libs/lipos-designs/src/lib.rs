@@ -19,6 +19,12 @@
 //! | `cupertino` | [`CUPERTINO`] | macOS inspired: compact, soft depth, blue focus glow |
 //! | `lipos` | [`LIPOS`] | Lipos's own (Cellos): dark-first, quiet borders, tight spacing |
 //! | `classic` | [`CLASSIC`] | Classic desktop: grey 3D bevels, square corners |
+//! | `paper` | [`PAPER`] | Cellos's reading look (usable everywhere): linear icons like `LIPOS`, book-page colours and ruled borders for calm reading |
+//!
+//! Both `LIPOS` and `PAPER` are house designs crafted for Cellos and
+//! usable on any OS: `LIPOS` is the dark-first workspace look, while
+//! `PAPER` pairs the same linear iconography with warm page- and
+//! book-inspired surfaces and borders (light and dark) for relaxed reading.
 //!
 //! No platform fonts, icons or images are bundled: the designs are drawn.
 #![no_std]
@@ -54,6 +60,11 @@ pub use lipos_design::{Lipos, LiposLook, LIPOS, LIPOS_DARK, LIPOS_LIGHT};
 mod material;
 #[cfg(feature = "material")]
 pub use material::{Material, MaterialLook, MATERIAL, MATERIAL_DARK, MATERIAL_LIGHT};
+
+#[cfg(feature = "paper")]
+mod paper;
+#[cfg(feature = "paper")]
+pub use paper::{Paper, PaperLook, PAPER, PAPER_DARK, PAPER_LIGHT};
 
 /// The design for the OS this app is built for: Fluent on Windows, Cupertino
 /// on macOS and iOS, Material 3 on Android, Lipos elsewhere (Linux desktops, Cellos).

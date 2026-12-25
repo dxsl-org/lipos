@@ -7,6 +7,16 @@ version may break the API).
 
 ## [Unreleased]
 
+### Added
+
+- New `PAPER` design system in `lipos-designs` (`Paper`, `PaperLook`, `PAPER`,
+  `PAPER_LIGHT`, `PAPER_DARK`, feature `paper` enabled by default): Cellos's
+  calm reading design (usable on any platform), sharing `LIPOS`'s linear
+  iconography while styling colours, borders, and framing after printed pages
+  and books — preserving `PaperTheme`'s warm cream-paper & terracotta palette
+  for light mode paired with a WCAG-AA walnut/parchment night-reading dark mode,
+  plus `cargo run -p lipos-examples --bin paper`.
+
 ## [0.5.0] - 2026-12-25
 
 ### Breaking

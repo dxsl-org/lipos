@@ -15,7 +15,7 @@ or in `.lipos` markup compiled to that Rust at build time (or inline with `lipos
 | [`lipos-compiler`](tools/lipos-compiler) | The `.lipos` compiler: source to Rust builder code | MIT OR Apache-2.0 |
 | [`lipos-build`](tools/lipos-build) | `build.rs` helper that compiles `*.lipos` files | MIT OR Apache-2.0 |
 | [`lipos-winit`](libs/lipos-winit) | Desktop adapter: winit window plus softbuffer/wgpu presentation | MIT OR Apache-2.0 |
-| [`lipos-designs`](libs/lipos-designs) | Design systems: Fluent, Material 3, Cupertino, Lipos, Classic | MIT OR Apache-2.0 |
+| [`lipos-designs`](libs/lipos-designs) | Design systems: Fluent, Material 3, Cupertino, Lipos, Classic, Paper | MIT OR Apache-2.0 |
 | [`lipos-webview`](libs/lipos-webview) | Embedded desktop WebView bridge (`wry`) | MIT OR Apache-2.0 |
 | [`lipos-mobile`](libs/lipos-mobile) | Shared mobile runtime: suspendable presenters (`softbuffer`/`wgpu`), AccessKit, OS services | MIT OR Apache-2.0 |
 | [`lipos-android`](libs/lipos-android) | Native Android adapter: `android-activity` (`GameActivity`) + thin Kotlin bridge | MIT OR Apache-2.0 |

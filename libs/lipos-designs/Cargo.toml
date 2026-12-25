@@ -4,7 +4,7 @@ version = "0.5.0"
 edition = "2021"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
-description = "Design systems for Lipos: Fluent, Material 3, Cupertino, Lipos and Classic looks"
+description = "Design systems for Lipos: Fluent, Material 3, Cupertino, Lipos, Classic and Paper looks"
 repository = "https://github.com/dxsl-org/lipos"
 readme = "README.md"
 keywords = ["gui", "theme", "design-system", "no-std", "lipos"]
@@ -17,7 +17,7 @@ lipos = { path = "../lipos", version = "0.5.0", default-features = false }
 lipos = { path = "../lipos", features = ["std"] }
 
 [features]
-default = ["fluent", "material", "cupertino", "lipos", "classic", "native"]
+default = ["fluent", "material", "cupertino", "lipos", "classic", "paper", "native"]
 # Windows 11 inspired: 4 px corners, accent-filled primary controls, layered fills.
 fluent = []
 # Material 3: pill buttons, tonal surfaces, state layers.
@@ -28,6 +28,8 @@ cupertino = []
 lipos = []
 # Classic desktop: grey 3D bevels, square corners, no animation.
 classic = []
+# Cellos's reading design (usable everywhere): linear icons with book-page colours and ruled borders (light & dark).
+paper = []
 # `native_design()`: the design for the OS the app is built for.
 native = ["fluent", "material", "cupertino", "lipos"]
 

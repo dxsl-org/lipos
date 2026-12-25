@@ -9,12 +9,13 @@ use lipos::widgets::{
     TabWidget, TextEdit,
 };
 
-const DESIGNS: [(&str, &dyn Design); 5] = [
+const DESIGNS: [(&str, &dyn Design); 6] = [
     ("Fluent", &lipos_designs::FLUENT),
     ("Material", &lipos_designs::MATERIAL),
     ("Cupertino", &lipos_designs::CUPERTINO),
     ("Lipos", &lipos_designs::LIPOS),
     ("Classic", &lipos_designs::CLASSIC),
+    ("Paper", &lipos_designs::PAPER),
 ];
 
 fn names(items: &[&str]) -> Vec<String> {

@@ -28,7 +28,7 @@ fn initial_message_rows() -> Vec<ShowcaseMessage> {
         },
         ShowcaseMessage {
             author: "Design".into(),
-            text: "Chuyển trực tiếp giữa Material 3, Cupertino, Fluent, Lipos và Classic ngay trong app.".into(),
+            text: "Chuyển trực tiếp giữa Material 3, Cupertino, Fluent, Lipos, Classic và Paper ngay trong app.".into(),
         },
     ];
     for i in 1..=21 {
@@ -52,7 +52,7 @@ pub struct ShowcaseHandles {
     /// Draft text in the Vietnamese message composer.
     pub draft: Signal<String>,
     /// Active design index (`0` = Material 3, `1` = Cupertino, `2` = Fluent,
-    /// `3` = Lipos, `4` = Classic).
+    /// `3` = Lipos, `4` = Classic, `5` = Paper).
     pub design_index: Signal<i32>,
     /// Dark mode flag.
     pub dark: Signal<bool>,
@@ -68,7 +68,8 @@ impl ShowcaseHandles {
             1 => &lipos_designs::CUPERTINO as &'static dyn Design,
             2 => &lipos_designs::FLUENT as &'static dyn Design,
             3 => &lipos_designs::LIPOS as &'static dyn Design,
-            _ => &lipos_designs::CLASSIC as &'static dyn Design,
+            4 => &lipos_designs::CLASSIC as &'static dyn Design,
+            _ => &lipos_designs::PAPER as &'static dyn Design,
         })
     }
 
@@ -244,10 +245,10 @@ mod tests {
         assert_eq!(*handles.navigator.current().get(), "home");
         assert!(!h.app().back_requested());
 
-        // Cycle through all 5 design systems in both light and dark modes.
+        // Cycle through all 6 design systems in both light and dark modes.
         h.app().follow_design(handles.design_value());
         h.app().follow_palette(handles.palette_value());
-        for idx in 0..=4 {
+        for idx in 0..=5 {
             handles.design_index.set(idx);
             for dark in [false, true] {
                 handles.dark.set(dark);

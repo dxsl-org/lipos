@@ -110,7 +110,7 @@ pub fn frames(design: &'static dyn Design, palette: SystemPalette) -> Vec<Vec<u8
 
 /// The designs this build has, by name.
 pub fn designs() -> Vec<(&'static str, &'static dyn Design)> {
-    let all: [Option<(&'static str, &'static dyn Design)>; 5] = [
+    let all: [Option<(&'static str, &'static dyn Design)>; 6] = [
         #[cfg(feature = "classic")]
         Some(("classic", &lipos_designs::CLASSIC)),
         #[cfg(not(feature = "classic"))]
@@ -130,6 +130,10 @@ pub fn designs() -> Vec<(&'static str, &'static dyn Design)> {
         #[cfg(feature = "material")]
         Some(("material", &lipos_designs::MATERIAL)),
         #[cfg(not(feature = "material"))]
+        None,
+        #[cfg(feature = "paper")]
+        Some(("paper", &lipos_designs::PAPER)),
+        #[cfg(not(feature = "paper"))]
         None,
     ];
     all.into_iter().flatten().collect()

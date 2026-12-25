@@ -16,7 +16,7 @@ signal repaints only the widgets that read it.
 | `lipos-compiler` | The `.lipos` compiler: source to Rust builder code | MIT OR Apache-2.0 |
 | `lipos-build` | `build.rs` helper that compiles `*.lipos` files | MIT OR Apache-2.0 |
 | `lipos-winit` | Desktop adapter: winit window plus softbuffer/wgpu presentation (std) | MIT OR Apache-2.0 |
-| `lipos-designs` | Design systems: Fluent, Material 3, Cupertino, Lipos, Classic | MIT OR Apache-2.0 |
+| `lipos-designs` | Design systems: Fluent, Material 3, Cupertino, Lipos, Classic, Paper | MIT OR Apache-2.0 |
 | `lipos-webview` | Embedded desktop WebView bridge (`wry`) | MIT OR Apache-2.0 |
 | `lipos-mobile` | Shared mobile runtime: suspendable presenters (`softbuffer`/`wgpu`), AccessKit, OS services | MIT OR Apache-2.0 |
 | `lipos-android` | Native Android adapter: `android-activity` (`GameActivity`) + thin Kotlin bridge | MIT OR Apache-2.0 |
@@ -94,7 +94,11 @@ set by the method of the same name.
   desktop look; `KioskTheme` shows touch-sized controls. A theme's `look()` (`theme::Look`) paints the
   chrome of the standard controls (the focus ring per `ControlKind`, within `FOCUS_RING_REACH` of
   the widget); a `theme::Design` groups a light and a dark theme with one look,
-  and `App::set_design` / `App::follow_design` draw an app in it (see `lipos-designs`).
+  and `App::set_design` / `App::follow_design` draw an app in it (`lipos-designs`
+  ships six light/dark designs: `FLUENT`, `MATERIAL`, `CUPERTINO`, `CLASSIC`, and
+  Cellos's two house designs — usable on any platform — `LIPOS` and `PAPER`,
+  where `PAPER` shares `LIPOS`'s linear iconography with book-page colours and
+  ruled borders for calm reading).
 - Optional features, off by default: `image-decode` (`Bitmap::decode` for PNG and JPEG, and
   `image_url("..")` in `.lipos`), `svg` (the `Svg` widget: icons drawn sharp at any size, tintable),
   `qr` (the `QrCode` widget), `color-glyphs` (emoji in their own colours: COLR v0/v1 and

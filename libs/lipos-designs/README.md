@@ -13,8 +13,15 @@ follow from the button and field looks.
 | `cupertino` | `CUPERTINO` | macOS inspired: compact, soft depth, blue focus glow |
 | `lipos` | `LIPOS` | Lipos's own look (Cellos): dark-first, quiet borders, tight spacing |
 | `classic` | `CLASSIC` | Classic desktop: grey 3D bevels, square corners |
+| `paper` | `PAPER` | Cellos's reading look (usable everywhere): linear icons like `LIPOS`, book-page colours and ruled borders for calm reading |
 
-All five are on by default. The crate is `no_std`; take only the designs you
+Both `LIPOS` and `PAPER` are house designs crafted for Cellos (and usable on
+every desktop, mobile, or `no_std` platform): `LIPOS` is the dark-first
+workspace look, while `PAPER` pairs the same linear iconography with warm
+printed-page and book-inspired surfaces and borders (light and dark) for
+relaxed reading.
+
+All six are on by default. The crate is `no_std`; take only the designs you
 ship to keep the binary small.
 
 ```rust,ignore

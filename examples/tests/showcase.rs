@@ -7,12 +7,13 @@ use lipos::testing::Harness;
 use lipos::theme::{Design, SystemPalette};
 use lipos_examples::showcase::{showcase, Env, PAGES};
 
-const DESIGNS: [&dyn Design; 5] = [
+const DESIGNS: [&dyn Design; 6] = [
     &lipos_designs::FLUENT,
     &lipos_designs::MATERIAL,
     &lipos_designs::CLASSIC,
     &lipos_designs::LIPOS,
     &lipos_designs::CUPERTINO,
+    &lipos_designs::PAPER,
 ];
 
 /// Whether a BGRA frame shows more than one colour.
