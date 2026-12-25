@@ -5,8 +5,9 @@
 extern crate alloc;
 use alloc::{rc::Rc, string::String, vec::Vec};
 use core::cell::{Cell, RefCell};
+use core::ops::Range;
 
-use super::editor::Editor;
+use super::editor::{floor, Editor};
 use super::text_edit_view::{Look, View};
 use super::text_handles::{HandleEnd, HANDLE_OVERFLOW};
 use crate::canvas::Radii;
@@ -16,7 +17,7 @@ use crate::layout::{Constraints, Length, Point, Rect, Size};
 use crate::node::Node;
 use crate::platform::{AutoCapitalize, ReturnKeyAction, TextInputConfig, TextInputKind};
 use crate::render_ctx::RenderCtx;
-use crate::signal::{SubscriptionHandle, WeakSignal};
+use crate::signal::{Signal, SubscriptionHandle, WeakSignal};
 use crate::text::{FontFamily, TextDirection};
 use crate::value::Value;
 use crate::FocusHandle;
@@ -27,6 +28,153 @@ pub(super) const PADDING: f32 = 4.0;
 
 /// Called with the field's text.
 type TextHandler = Rc<dyn Fn(&str)>;
+/// Called with the selected UTF-8 byte range when caret or selection changes.
+type SelectionHandler = Rc<dyn Fn(Range<usize>)>;
+
+/// State shared between a [`TextEdit`] and its [`TextEditHandle`].
+#[derive(Default)]
+pub(super) struct TextEditShared {
+    pub editor: Rc<RefCell<Editor>>,
+    pub text: Option<Signal<String>>,
+    pub on_edit: Option<TextHandler>,
+    pub on_selection: Option<SelectionHandler>,
+    pub last_selection: Range<usize>,
+    pub dirty: Option<(DirtyRegion, Rect)>,
+}
+
+/// Lets application code read and update a [`TextEdit`]'s caret, selection,
+/// and text range without stealing ownership of the widget.
+///
+/// Pass a clone to [`TextEdit::handle`]; all clones share the same underlying
+/// field state. Offsets are UTF-8 byte indices into the field's text.
+#[derive(Clone, Default)]
+pub struct TextEditHandle {
+    inner: Rc<RefCell<TextEditShared>>,
+}
+
+impl TextEditHandle {
+    /// Creates an unattached handle; attach it with [`TextEdit::handle`].
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Current selected UTF-8 byte range (`start..end`, empty at the caret when
+    /// nothing is selected).
+    pub fn selection(&self) -> Range<usize> {
+        let s = self.inner.borrow();
+        let Some(text) = &s.text else {
+            return 0..0;
+        };
+        let t = text.get();
+        let mut ed = s.editor.borrow_mut();
+        ed.clamp(&t);
+        ed.selection()
+    }
+
+    /// Current UTF-8 byte caret offset.
+    pub fn caret(&self) -> usize {
+        let s = self.inner.borrow();
+        let Some(text) = &s.text else {
+            return 0;
+        };
+        let t = text.get();
+        let mut ed = s.editor.borrow_mut();
+        ed.clamp(&t);
+        ed.cursor
+    }
+
+    /// Currently selected substring, or an empty string if nothing is selected
+    /// or the handle is not attached.
+    pub fn selected_text(&self) -> String {
+        let s = self.inner.borrow();
+        let Some(text) = &s.text else {
+            return String::new();
+        };
+        let t = text.get();
+        let mut ed = s.editor.borrow_mut();
+        ed.clamp(&t);
+        String::from(ed.selected(&t))
+    }
+
+    /// Moves the selection to `anchor..cursor` (clamped to valid UTF-8
+    /// character boundaries) and schedules a repaint.
+    pub fn set_selection(&self, anchor: usize, cursor: usize) {
+        let (cb, changed_sel, dirty) = {
+            let mut s = self.inner.borrow_mut();
+            let Some(text) = s.text.clone() else {
+                return;
+            };
+            let t = text.get();
+            let mut ed = s.editor.borrow_mut();
+            ed.anchor = floor(&t, anchor);
+            ed.cursor = floor(&t, cursor);
+            let sel = ed.selection();
+            drop(ed);
+            let changed = if sel != s.last_selection {
+                s.last_selection = sel.clone();
+                Some(sel)
+            } else {
+                None
+            };
+            (s.on_selection.clone(), changed, s.dirty.clone())
+        };
+        if let Some((region, bounds)) = dirty {
+            region.borrow_mut().mark(bounds);
+        }
+        if let (Some(f), Some(sel)) = (cb, changed_sel) {
+            f(sel);
+        }
+    }
+
+    /// Replaces `range` (UTF-8 byte offsets, clamped to character boundaries)
+    /// with `replacement`, recording an undo step and updating the bound signal.
+    ///
+    /// Returns `true` if the text changed. Fires [`TextEdit::on_edited`] and
+    /// [`TextEdit::on_selection_changed`] as appropriate.
+    pub fn replace_range(&self, range: Range<usize>, replacement: &str) -> bool {
+        let (sig, updated, on_edit, on_sel, changed_sel, dirty) = {
+            let mut s = self.inner.borrow_mut();
+            let Some(sig) = s.text.clone() else {
+                return false;
+            };
+            let mut buf = sig.get().clone();
+            let changed = {
+                let mut ed = s.editor.borrow_mut();
+                ed.clamp(&buf);
+                ed.replace_span(&mut buf, range, replacement)
+            };
+            if !changed {
+                return false;
+            }
+            let sel = s.editor.borrow().selection();
+            let changed_sel = if sel != s.last_selection {
+                s.last_selection = sel.clone();
+                Some(sel)
+            } else {
+                None
+            };
+            (
+                sig,
+                buf,
+                s.on_edit.clone(),
+                s.on_selection.clone(),
+                changed_sel,
+                s.dirty.clone(),
+            )
+        };
+        sig.set(updated.clone());
+        if let Some((region, bounds)) = dirty {
+            region.borrow_mut().mark(bounds);
+        }
+        if let Some(f) = on_edit {
+            f(&updated);
+        }
+        if let (Some(f), Some(sel)) = (on_sel, changed_sel) {
+            f(sel);
+        }
+        true
+    }
+}
 
 /// A text field.
 ///
@@ -68,6 +216,7 @@ pub struct TextEdit {
     pub(super) on_submit: Option<TextHandler>,
     pub(super) on_edit: Option<TextHandler>,
     pub(super) editor: Rc<RefCell<Editor>>,
+    pub(super) shared: Rc<RefCell<TextEditShared>>,
     pub(super) view: Rc<RefCell<View>>,
     pub(super) look: Rc<Look>,
     pub(super) read_only: bool,
@@ -103,12 +252,23 @@ pub struct TextEdit {
 impl TextEdit {
     /// A one-line field editing `text`, as wide as its parent allows.
     pub fn new(text: impl Into<Value<String>>) -> Self {
+        let text = text.into();
+        let editor = Rc::default();
+        let shared = Rc::new(RefCell::new(TextEditShared {
+            editor: Rc::clone(&editor),
+            text: Some((*text).clone()),
+            on_edit: None,
+            on_selection: None,
+            last_selection: 0..0,
+            dirty: None,
+        }));
         Self {
-            text: text.into(),
+            text,
             placeholder: Value::constant(String::new()),
             on_submit: None,
             on_edit: None,
-            editor: Rc::default(),
+            editor,
+            shared,
             view: Rc::default(),
             look: Rc::default(),
             read_only: false,
@@ -152,8 +312,54 @@ impl TextEdit {
 
     /// Called with the new text after every edit the user makes.
     pub fn on_edited(mut self, f: impl Fn(&str) + 'static) -> Self {
-        self.on_edit = Some(Rc::new(f));
+        let handler: TextHandler = Rc::new(f);
+        self.shared.borrow_mut().on_edit = Some(Rc::clone(&handler));
+        self.on_edit = Some(handler);
         self
+    }
+
+    /// Attaches a [`TextEditHandle`] so external code can read or update the
+    /// selection, caret, and text range.
+    pub fn handle(mut self, handle: &TextEditHandle) -> Self {
+        {
+            let prev = self.shared.borrow();
+            let mut dst = handle.inner.borrow_mut();
+            dst.editor = Rc::clone(&self.editor);
+            dst.text = prev.text.clone();
+            dst.on_edit = prev.on_edit.clone();
+            dst.on_selection = prev.on_selection.clone();
+            dst.last_selection = prev.last_selection.clone();
+        }
+        self.shared = Rc::clone(&handle.inner);
+        self
+    }
+
+    /// Called with the selected UTF-8 byte range whenever the caret or
+    /// selection changes.
+    pub fn on_selection_changed(self, f: impl Fn(Range<usize>) + 'static) -> Self {
+        self.shared.borrow_mut().on_selection = Some(Rc::new(f));
+        self
+    }
+
+    /// Fires `on_selection_changed` if the caret or selection moved since last time.
+    pub(super) fn notify_selection(&self) {
+        let (cb, changed_sel) = {
+            let mut s = self.shared.borrow_mut();
+            let text = self.text.get();
+            let mut ed = self.editor.borrow_mut();
+            ed.clamp(&text);
+            let sel = ed.selection();
+            drop(ed);
+            if sel != s.last_selection {
+                s.last_selection = sel.clone();
+                (s.on_selection.clone(), Some(sel))
+            } else {
+                (None, None)
+            }
+        };
+        if let (Some(f), Some(sel)) = (cb, changed_sel) {
+            f(sel);
+        }
     }
 
     /// Several lines: `Enter` starts a line, long lines wrap at words.
@@ -391,6 +597,9 @@ impl Node for TextEdit {
                 .set(Some(caret.offset(new.x - old.x, new.y - old.y)));
         }
         self.bounds.set(new);
+        if let Some((_, ref mut b)) = self.shared.borrow_mut().dirty {
+            *b = new;
+        }
         size
     }
 
@@ -498,11 +707,12 @@ impl Node for TextEdit {
                 cx.set_cursor(crate::platform::CursorIcon::Text);
             }
         }
-        self.handle(event, cx)
+        self.handle_event(event, cx)
     }
 
     fn collect_dirty_handles(&mut self, region: DirtyRegion) -> Vec<SubscriptionHandle> {
         let bounds = self.bounds.get();
+        self.shared.borrow_mut().dirty = Some((region.clone(), bounds));
         let grows = self.look.multiline && self.height.is_none();
         let probe: Rc<dyn Measure> = Rc::new(Remeasure {
             text: self.text.downgrade(),

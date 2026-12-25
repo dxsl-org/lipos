@@ -26,7 +26,7 @@ enum Outcome {
 }
 
 impl TextEdit {
-    pub(super) fn handle(&mut self, event: &Event, cx: &EventCx<'_>) -> bool {
+    pub(super) fn handle_event(&mut self, event: &Event, cx: &EventCx<'_>) -> bool {
         let had_handles = self.touch_handles.get();
         let outcome = match event {
             Event::Focus => {
@@ -287,6 +287,7 @@ impl TextEdit {
             }
             Outcome::Moved => {}
         }
+        self.notify_selection();
         // Include handle overflow so selection teardrops repaint cleanly (including on dismissal).
         let b = self.bounds.get();
         let dirty = if had_handles || self.touch_handles.get() {

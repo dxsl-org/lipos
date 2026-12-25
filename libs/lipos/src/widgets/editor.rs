@@ -198,6 +198,37 @@ impl Editor {
         true
     }
 
+    /// Replace `range` (clamped to UTF-8 character boundaries) with `replacement`
+    /// (cut to `max_chars` if set), recording an undo snapshot and placing the
+    /// caret at the end of the inserted text.
+    pub fn replace_span(
+        &mut self,
+        text: &mut String,
+        range: Range<usize>,
+        replacement: &str,
+    ) -> bool {
+        let a = floor(text, range.start);
+        let b = floor(text, range.end);
+        let (start, end) = (a.min(b), a.max(b));
+        let room = self.max_chars.map_or(usize::MAX, |max| {
+            let kept = text.chars().count() - text[start..end].chars().count();
+            max.saturating_sub(kept)
+        });
+        let cut = replacement
+            .char_indices()
+            .nth(room)
+            .map_or(replacement.len(), |(i, _)| i);
+        let rep = &replacement[..cut];
+        if rep.is_empty() && start == end {
+            return false;
+        }
+        self.record(text, false);
+        text.replace_range(start..end, rep);
+        self.cursor = start + rep.len();
+        self.anchor = self.cursor;
+        true
+    }
+
     /// Delete up to `before_bytes` before the selection start and `after_bytes`
     /// after the selection end, snapping to valid UTF-8 character boundaries.
     pub fn delete_surrounding(
