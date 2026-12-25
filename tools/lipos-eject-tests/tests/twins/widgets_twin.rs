@@ -53,7 +53,7 @@ pub(crate) fn build() -> (impl IntoNode, State) {
     };
     let select = {
         let taps = taps.clone();
-        move |index: usize| taps.set(index as i32)
+        move |index: i32| taps.set(index)
     };
     let touch_tap = {
         let taps = taps.clone();
@@ -181,7 +181,7 @@ pub(crate) fn build() -> (impl IntoNode, State) {
             .otherwise(When::new(untouched, Text::new("untouched")).otherwise(Text::new("off")))
             .into_node(),
     );
-    // `Badge`: a component with a private `label` property.
+    // `Pill`: a component with a private `label` property.
     children.push(Text::new(Signal::new(String::from("new"))).into_node());
 
     let root = FlexBox::column()

@@ -30,6 +30,7 @@ pub fn default_mobile_design() -> &'static dyn lipos::theme::Design {
 
 /// Result of one [`MobileSession::tick_frame`] call.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FrameOutcome {
     /// `true` when a frame was presented to the surface.
     pub presented: bool,
@@ -40,6 +41,15 @@ pub struct FrameOutcome {
 }
 
 impl FrameOutcome {
+    /// Create a frame outcome.
+    pub const fn new(presented: bool, next_deadline_ms: Option<u32>, should_close: bool) -> Self {
+        Self {
+            presented,
+            next_deadline_ms,
+            should_close,
+        }
+    }
+
     /// Idle outcome when suspended or detached (zero GPU/surface activity).
     pub const SUSPENDED: Self = Self {
         presented: false,

@@ -3,6 +3,7 @@
 //! widget API. Both are run side by side through the same input; they must
 //! draw the same pixels and hold the same state after each step.
 
+mod catalog_twin;
 mod components_twin;
 mod controls_twin;
 mod data_twin;
@@ -11,6 +12,7 @@ mod layout_twin;
 mod media_twin;
 mod menus_twin;
 mod motion_twin;
+mod navigation_twin;
 mod pickers_twin;
 mod pointer_twin;
 mod project_twin;

@@ -51,7 +51,9 @@ cargo run -p lipos-winit --example designs       # every design, light and dark
 ```
 
 The `.lipos` language: [one-page syntax](docs/lipos-syntax.md), [full reference](docs/lipos-language.md),
-[porting from Slint](docs/slint-to-lipos.md). Examples for every feature and demo apps (the 7GUIs
+[porting from Slint](docs/slint-to-lipos.md). The full widget catalog (70+ widgets across layout,
+controls, pickers, navigation, overlays, tree/table/diff views, Markdown, and charts) is listed in
+[libs/lipos/README.md](libs/lipos/README.md). Examples for every feature and demo apps (the 7GUIs
 tasks among them) are in [examples](examples/ui). AI agents: start at [llms.txt](llms.txt).
 
 ## Platforms
@@ -66,12 +68,23 @@ appearance (palette, accent, contrast, motion, text size) through
 - **Android & iOS (pure native):** `lipos-mobile` + `lipos-android` (`GameActivity` + thin Kotlin bridge) and `lipos-ios` (C-ABI + thin Swift `UIKit`/`CAMetalLayer` shell), scaffolded and built with `cargo run -p cargo-lipos -- mobile doctor | init | build | dev` (see [examples/mobile-showcase](examples/mobile-showcase)).
 - **Bare metal:** [Cellos](https://github.com/dxsl-org/cellos) has its own adapter (`riscv64gc-unknown-none-elf`).
 
+## Used in
+
+- **[Cellos GUI](https://github.com/dxsl-org/cellos)** — Graphical desktop shell and cell applications of Cellos, a `no_std` single-address-space Rust operating system (`riscv64gc-unknown-none-elf`).
+- **[Buttre](https://github.com/dxsl-org/buttre)** — Vietnamese and ethnic-minority input method written in Rust.
+- **[Demen](https://github.com/dxsl-org/demen)** — Open-source Markdown-first office suite (documents, spreadsheets, slides, and diagrams).
+- **Haily** — Native AI assistant client for desktop and mobile (streaming `Markdown`, `MessageList`, and `lipos-webview` skill windows).
+
 ## Development
 
 `scripts/check.sh` runs what CI runs: rustfmt; clippy `-D warnings` on the host
 and on `riscv64gc-unknown-none-elf` (the `no_std` core); tests and doctests;
 rustdoc `-D warnings`; `cargo publish --dry-run --workspace`; and the tests and
-the `no_std` build on the MSRV (1.89).
+the `no_std` build on the MSRV (1.89). `scripts/release-check.sh` adds the
+pre-publish release gate (workspace version alignment, per-crate license files,
+`CHANGELOG.md`, `cargo deny`, and optional `cargo semver-checks`), and
+`scripts/publish.sh` publishes all 13 crates in dependency order (`--dry-run`
+by default, `--execute` to upload with resumable rate-limit handling).
 
 ## License
 

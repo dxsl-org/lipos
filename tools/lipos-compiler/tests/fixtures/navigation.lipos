@@ -1,0 +1,128 @@
+// Disclosure, tree, navigation, overlays, and command palette.
+component Navigation {
+    pub property <bool> open_sec: true;
+    pub property <int> acc_idx: 0;
+    pub property <int> tree_sel: 0;
+    pub property <int> page: 2;
+    pub property <int> nav_idx: 0;
+    pub property <bool> rail: false;
+    pub property <int> slide: 0;
+    pub property <bool> sheet: false;
+    pub property <string> query: "";
+    pub property <int> events;
+
+    Drawer {
+        open @= sheet;
+        side: right;
+        size: 180px;
+        title: "Inspector";
+        closed => { events += 1; }
+        Column {
+            gap: 6px;
+            Toolbar {
+                padding: 6px;
+                gap: 6px;
+                width: fill;
+                height: 38px;
+                Button { text: "Sheet"; clicked => { sheet = true; } }
+                Space { grow: 1; }
+                Kbd { keys: "Ctrl+P"; }
+            }
+            Breadcrumb {
+                items: ["Home", "Libs", "Lipos"];
+                separator: "›";
+                activated(i) => { events += 1; }
+            }
+            Pagination {
+                page @= page;
+                total_pages: 8;
+                changed(p) => { events += 1; }
+            }
+            Collapsible {
+                title: "Details";
+                open @= open_sec;
+                toggled(on) => { events += 1; }
+                Text { text: "Collapsible content"; }
+            }
+            Accordion {
+                current @= acc_idx;
+                multiple: false;
+                width: 280px;
+                changed(i) => { events += 1; }
+                AccordionItem { title: "One"; Text { text: "Body 1"; } }
+                AccordionItem { title: "Two"; Text { text: "Body 2"; } }
+            }
+            Row {
+                gap: 6px;
+                Sidebar {
+                    selected @= nav_idx;
+                    collapsed @= rail;
+                    title: "App";
+                    expanded_width: 160px;
+                    collapsed_width: 48px;
+                    height: 130px;
+                    changed(i) => { events += 1; }
+                    toggled(c) => { events += 1; }
+                    SidebarItem { label: "Home"; icon: dashboard; badge: "2"; }
+                    SidebarItem { label: "Files"; icon: folder; }
+                }
+                TreeView {
+                    selected @= tree_sel;
+                    item_height: 24px;
+                    width: 160px;
+                    height: 130px;
+                    selected(i) => { events += 1; }
+                    activated(i) => { events += 1; }
+                    TreeItem {
+                        label: "src";
+                        icon: folder;
+                        expanded: true;
+                        TreeItem { label: "lib.rs"; icon: code; }
+                    }
+                }
+            }
+            DescriptionList {
+                label_width: 90px;
+                striped: true;
+                bordered: true;
+                width: 280px;
+                DescriptionItem { label: "Core"; Text { text: "no_std"; } }
+                DescriptionItem { label: "UI"; Badge { text: "OK"; kind: success; } }
+            }
+            Carousel {
+                current @= slide;
+                width: 240px;
+                height: 80px;
+                show_arrows: true;
+                show_dots: true;
+                loop_around: true;
+                changed(i) => { events += 1; }
+                Text { text: "Slide A"; }
+                Text { text: "Slide B"; }
+            }
+            HoverCard {
+                delay_ms: 200;
+                close_delay_ms: 100;
+                Text { text: "@lipos"; }
+                Text { text: "UI toolkit"; }
+            }
+            CommandPalette {
+                items: ["Open File", "Save All", "Toggle Theme"];
+                query @= query;
+                placeholder: "Run command...";
+                width: 280px;
+                height: 130px;
+                activated(i) => { events += 1; }
+                dismissed => { events += 1; }
+            }
+            StatusBar {
+                left: "main";
+                center: "UTF8";
+                right: "Ln 1";
+                height: 24px;
+                width: fill;
+            }
+        }
+        Text { text: "Drawer body"; }
+    }
+}

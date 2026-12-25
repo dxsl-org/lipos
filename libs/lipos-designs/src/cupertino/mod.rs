@@ -40,6 +40,7 @@ impl Design for Cupertino {
 
 /// How Cupertino paints the controls; the colours it needs beyond the theme's.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub struct CupertinoLook {
     /// The soft shadow under buttons, fields and marks.
     pub control_shadow: BoxShadow,

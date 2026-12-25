@@ -48,6 +48,7 @@ impl Design for Material {
 /// How Material paints the controls: the scheme roles a [`Theme`] has no
 /// colour for.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub struct MaterialLook {
     /// The scheme's primary, to tell whether a system accent replaced it.
     pub primary: Color,

@@ -1,18 +1,18 @@
 [package]
 name = "lipos-winit"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
-description = "Desktop platform adapter for Lipos (winit window + softbuffer presentation)"
+description = "Desktop platform adapter for Lipos (winit window + softbuffer/wgpu presentation)"
 repository = "https://github.com/dxsl-org/lipos"
 readme = "README.md"
 keywords = ["ui", "gui", "winit", "desktop", "lipos"]
 categories = ["gui"]
 
 [dependencies]
-lipos = { path = "../lipos", version = "0.4.0", features = ["std", "color-glyphs"] }
-lipos-fonts = { path = "../lipos-fonts", version = "0.4.0" }
+lipos = { path = "../lipos", version = "0.5.0", features = ["std", "color-glyphs"] }
+lipos-fonts = { path = "../lipos-fonts", version = "0.5.0" }
 winit = "0.30"
 softbuffer = "0.4"
 arboard = { version = "3", default-features = false, features = ["image-data"] }
@@ -41,7 +41,7 @@ fontdb = { version = "0.24", optional = true, default-features = false, features
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 
 [dev-dependencies]
-lipos-designs = { path = "../lipos-designs", version = "0.4.0" }
+lipos-designs = { path = "../lipos-designs", version = "0.5.0" }
 tokio = { version = "1", default-features = false, features = ["rt", "time"] }
 
 [[example]]
@@ -80,4 +80,7 @@ system-appearance = ["dep:windows", "dep:objc2", "dep:block2", "dep:objc2-founda
 # Screen readers (Narrator/NVDA, VoiceOver, Orca) through AccessKit: the
 # app's accessibility tree is built only once one listens.
 accesskit = ["dep:accesskit", "dep:accesskit_winit"]
+
+[package.metadata.docs.rs]
+all-features = true
 

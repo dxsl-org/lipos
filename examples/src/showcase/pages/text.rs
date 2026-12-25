@@ -60,15 +60,16 @@ fn style() -> impl IntoNode {
                 t("Explicit colour").color(Color::rgb(200, 60, 60))
             ),
             sample(
-                ".style(TextStyle { .. })",
-                t("Whole TextStyle at once").style(TextStyle {
-                    size: Some(16.0),
-                    weight: FontWeight::SemiBold,
-                    italic: true,
-                    family: FontFamily::Mono,
-                    letter_spacing: 1.0,
-                    direction: TextDirection::Auto,
-                })
+                ".style(TextStyle::new()..)",
+                t("Whole TextStyle at once").style(
+                    TextStyle::new()
+                        .with_size(16.0)
+                        .with_weight(FontWeight::SemiBold)
+                        .with_italic(true)
+                        .with_family(FontFamily::Mono)
+                        .with_letter_spacing(1.0)
+                        .with_direction(TextDirection::Auto),
+                )
             ),
         ]
         .gap(8.0),

@@ -17,6 +17,7 @@ use crate::signal::Signal;
 /// Where a popup goes relative to its anchor rectangle. A side that has no
 /// room flips to the opposite one; the popup is then kept inside the window.
 #[derive(Copy, Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Placement {
     /// Under the anchor, left edges aligned (drop-down lists, menus).
     Below,

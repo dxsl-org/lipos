@@ -231,3 +231,61 @@ fn scroll_into_view_scrolls_nested_areas() {
         "{b:?} shows in the window"
     );
 }
+
+#[test]
+fn extended_widgets_expose_accessible_parts_and_actions() {
+    let seg_val = Signal::new(0);
+    let acc_val = Signal::new(0);
+    let tree_sel = Signal::new(0);
+    let otp = Signal::new(String::new());
+    let crumb_clicked = Rc::new(Cell::new(-1));
+    let cc = crumb_clicked.clone();
+
+    let ui = crate::column![
+        SegmentedControl::new(
+            &seg_val,
+            alloc::vec![String::from("Day"), String::from("Week")]
+        ),
+        Breadcrumb::new(alloc::vec![
+            String::from("Home"),
+            String::from("Docs"),
+            String::from("Current")
+        ])
+        .on_activated(move |i| cc.set(i)),
+        Accordion::new(&acc_val)
+            .section("Section A", Text::new("A"))
+            .section("Section B", Text::new("B")),
+        TreeView::new()
+            .selected(&tree_sel)
+            .item(TreeNode::new("Root").child(TreeNode::new("Leaf"))),
+        OtpInput::new(&otp).length(4),
+    ];
+    let mut h = Harness::new(ui, (320, 420));
+    let m = activate(&mut h);
+
+    let week = m.find(AccessRole::Button, "Week");
+    assert!(h.app().access_action(week, AccessAction::Click));
+    assert_eq!(*seg_val.get(), 1);
+
+    let docs = m.find(AccessRole::Button, "Docs");
+    assert!(h.app().access_action(docs, AccessAction::Click));
+    assert_eq!(crumb_clicked.get(), 1);
+
+    let sec_b = m.find(AccessRole::Button, "Section B");
+    assert!(h.app().access_action(sec_b, AccessAction::Click));
+    assert_eq!(*acc_val.get(), 1);
+
+    let root_item = m.find(AccessRole::ListItem, "Root");
+    assert!(h.app().access_action(root_item, AccessAction::Click));
+    assert_eq!(*tree_sel.get(), 0);
+
+    let otp_id = m
+        .nodes
+        .iter()
+        .find_map(|(&id, e)| (e.node.role == Some(AccessRole::TextInput)).then_some(id))
+        .expect("OtpInput accessible TextInput node");
+    assert!(h
+        .app()
+        .access_action(otp_id, AccessAction::SetValue(String::from("9876"))));
+    assert_eq!(*otp.get(), "9876");
+}

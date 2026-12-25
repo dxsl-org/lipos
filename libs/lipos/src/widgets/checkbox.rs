@@ -5,6 +5,7 @@ extern crate alloc;
 use alloc::{boxed::Box, string::String, vec::Vec};
 use core::cell::Cell;
 
+use crate::canvas::Paint;
 use crate::dirty::DirtyRegion;
 use crate::event::{Event, EventCx, MouseButton};
 use crate::layout::{Constraints, Point, Rect, Size};
@@ -12,6 +13,7 @@ use crate::node::Node;
 use crate::render_ctx::RenderCtx;
 use crate::signal::SubscriptionHandle;
 use crate::value::Value;
+use crate::widgets::style;
 
 /// Boolean toggle with a checkmark glyph and an optional text label.
 ///
@@ -21,6 +23,8 @@ pub struct Checkbox {
     focus: Option<crate::FocusHandle>,
     /// Current checked state.
     pub(crate) checked: Value<bool>,
+    /// Optional indeterminate (tristate / mixed) display state.
+    pub(crate) indeterminate: Value<bool>,
     /// Label shown to the right of the box. Empty string hides the label.
     pub(crate) label: Value<String>,
     on_toggle: Option<Box<dyn Fn(bool)>>,
@@ -33,10 +37,17 @@ impl Checkbox {
         Self {
             focus: None,
             checked: checked.into(),
+            indeterminate: Value::constant(false),
             label: Value::constant(String::new()),
             on_toggle: None,
             bounds_cache: Cell::new(Rect::ZERO),
         }
+    }
+
+    /// Show a mixed/indeterminate dash instead of the checkmark (tristate).
+    pub fn indeterminate(mut self, indeterminate: impl Into<Value<bool>>) -> Self {
+        self.indeterminate = indeterminate.into();
+        self
     }
 
     /// Label shown next to the box.
@@ -105,7 +116,22 @@ impl Node for Checkbox {
         };
 
         let theme = cx.theme;
-        theme.look().check_box(cx, box_rect, *self.checked.get());
+        if *self.indeterminate.get() {
+            let accent = theme.accent();
+            let shape = theme.shape();
+            cx.canvas
+                .fill_round_rect(box_rect, shape.control(), &Paint::from(accent));
+            let y = box_rect.y + box_rect.h * 0.5;
+            let pad = (box_rect.w * 0.24).max(3.0);
+            cx.canvas.stroke_line(
+                Point::new(box_rect.x + pad, y),
+                Point::new(box_rect.x + box_rect.w - pad, y),
+                2.0,
+                style::text_on(theme, accent),
+            );
+        } else {
+            theme.look().check_box(cx, box_rect, *self.checked.get());
+        }
 
         // Label text (if non-empty)
         let label = self.label.get();
@@ -129,11 +155,19 @@ impl Node for Checkbox {
         node.role = Some(crate::access::AccessRole::CheckBox);
         node.label.clone_from(&self.label.get());
         node.checked = Some(*self.checked.get());
+        if *self.indeterminate.get() {
+            node.description = String::from("mixed");
+        }
         node.clickable = true;
     }
 
     fn activate(&mut self, _cx: &EventCx<'_>) -> bool {
-        let new_val = !*self.checked.get();
+        let new_val = if *self.indeterminate.get() {
+            self.indeterminate.set(false);
+            true
+        } else {
+            !*self.checked.get()
+        };
         self.checked.set(new_val);
         if let Some(cb) = &self.on_toggle {
             cb(new_val);
@@ -154,7 +188,12 @@ impl Node for Checkbox {
         };
 
         if toggled {
-            let new_val = !*self.checked.get();
+            let new_val = if *self.indeterminate.get() {
+                self.indeterminate.set(false);
+                true
+            } else {
+                !*self.checked.get()
+            };
             self.checked.set(new_val);
             if let Some(cb) = &self.on_toggle {
                 cb(new_val);
@@ -171,14 +210,18 @@ impl Node for Checkbox {
             .map_or_else(Vec::new, |f| f.watch(&region));
         let bounds = self.bounds_cache.get();
         let region2 = region.clone();
+        let region3 = region.clone();
         let h1 = self.checked.subscribe(move || {
             region.borrow_mut().mark(bounds);
         });
+        let h2 = self.indeterminate.subscribe(move || {
+            region3.borrow_mut().mark(bounds);
+        });
         // A new label may need another width.
-        let h2 = self
+        let h3 = self
             .label
             .subscribe(move || region2.borrow_mut().request_layout());
-        handles.extend([h1, h2]);
+        handles.extend([h1, h2, h3]);
         handles
     }
 }

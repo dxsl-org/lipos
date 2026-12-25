@@ -141,6 +141,7 @@ pub enum AccessAction {
 /// An [`AccessAction`] for one node, delivered as
 /// [`Event::Access`](crate::event::Event::Access) to that node only.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct AccessRequest {
     /// What to do.
     pub action: AccessAction,
@@ -148,8 +149,16 @@ pub struct AccessRequest {
     pub part: Option<usize>,
 }
 
+impl AccessRequest {
+    /// Create an accessibility request targeting the node or one of its parts.
+    pub fn new(action: AccessAction, part: Option<usize>) -> Self {
+        Self { action, part }
+    }
+}
+
 /// One node of an [`AccessUpdate`].
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct AccessEntry {
     /// The node's stable id.
     pub id: u64,
@@ -159,10 +168,18 @@ pub struct AccessEntry {
     pub children: Vec<u64>,
 }
 
+impl AccessEntry {
+    /// Create one node entry for an [`AccessUpdate`].
+    pub fn new(id: u64, node: AccessNode, children: Vec<u64>) -> Self {
+        Self { id, node, children }
+    }
+}
+
 /// Nodes that are new or changed since the last update (every node, for
 /// [`App::access_tree`](crate::App::access_tree)). A node missing from the
 /// new tree is gone when its parent's `children` stop naming it.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct AccessUpdate {
     /// New and changed nodes.
     pub nodes: Vec<AccessEntry>,
@@ -170,6 +187,13 @@ pub struct AccessUpdate {
     pub root: u64,
     /// The node with the keyboard focus, or the root.
     pub focus: u64,
+}
+
+impl AccessUpdate {
+    /// Create an accessibility tree update.
+    pub fn new(nodes: Vec<AccessEntry>, root: u64, focus: u64) -> Self {
+        Self { nodes, root, focus }
+    }
 }
 
 /// The root's id.

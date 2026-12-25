@@ -47,7 +47,7 @@ pub(crate) fn app() -> (impl IntoNode, State) {
         })
         .on_row_activated({
             let (people, opened) = (s.people.clone(), s.opened.clone());
-            move |i| opened.set(people.value().row(i).name)
+            move |i| opened.set(people.value().row(i as usize).name)
         });
     let countries = ["Việt Nam", "Nhật Bản", "Pháp"].map(String::from).to_vec();
     let combo = ComboBox::new(s.country.clone(), countries)

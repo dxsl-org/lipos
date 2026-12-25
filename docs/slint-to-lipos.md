@@ -36,7 +36,7 @@ Written from Slint's public documentation; no Slint source is used.
 | `@linear-gradient(90deg, #f00 0%, #00f 100%)` | `linear_gradient(90, #ff0000, #0000ff)` | Stops are evenly spaced. Radial gradients: not supported. |
 | `250ms`, `1s` | `250ms`, `1s` | Ints of milliseconds. |
 | `100%` | `fill` (in `width`/`height`) | No percentages. |
-| `@image-url("a.png")` | `Image { source: my_bitmap; }` | Images are Rust values (`Signal<Option<Bitmap>>`); no file loading in `.lipos`. |
+| `@image-url("a.png")` | `Image { source: image_url("a.png"); }` | PNG/JPEG embedded at build time (feature `image-decode`; `Svg` also supports `image_url("icon.svg")` with feature `svg`), or a Rust `Signal<Option<Bitmap>>`. |
 | `@tr("Hello")` | `"Hello"` | Translations: not supported. |
 | `x++` | `x += 1;` | |
 | `cond ? a : b` | `cond ? a : b` | Same. |
@@ -76,10 +76,11 @@ Written from Slint's public documentation; no Slint source is used.
 
 | Slint | `.lipos` | Note |
 |---|---|---|
-| `Button { clicked => { } }` | `Button { clicked => { } }` | |
+| `Button { clicked => { } }` | `Button { variant: primary; icon: document; clicked => { } }` | Supports `variant` (`default`, `primary`, `outline`, `ghost`, `danger`) and built-in `icon`. For Slint's `checkable: true`, use `ToggleButton { checked @= on; label: ..; }`. |
+| `StandardButton { kind: ok; }` | `StandardButton { kind: ok; clicked => { } }` | Kinds: `ok`, `cancel`, `apply`, `close`, `reset`, `help`, `yes`, `no`, `abort`, `retry`, `ignore`. |
 | `LineEdit`, `TextInput` | `TextEdit` | `placeholder-text` → `placeholder`; `input-type: password` → `password: true`; `accepted` → `submitted(text)`; `edited(text)`. |
 | `TextEdit` (multiline) | `TextEdit { multiline: true; }` | |
-| `CheckBox` | `Checkbox` | `text` → `label`; `toggled(checked)`. |
+| `CheckBox` | `Checkbox` | `text` → `label`; `toggled(checked)`; supports `indeterminate: true` (tristate). |
 | `Slider { minimum: 0; maximum: 100; step: 5; orientation: vertical; }` | `Slider { minimum: 0; maximum: 100; step: 5; vertical: true; }` | `changed(value)`; default range 0–1. |
 | `ProgressIndicator` | `ProgressBar` | |
 | `Spinner { indeterminate: true; }`, `Spinner { progress: p; }` | `Spinner { }`, `Spinner { progress: p; }` | Turns unless `progress` is set. |
@@ -108,7 +109,7 @@ Written from Slint's public documentation; no Slint source is used.
 | `states [ hot when t > 30 : { color: red; } ]` | `states { hot when t > 30 { color: #ff0000; } }` | Inside the element whose properties change; each property needs its own binding too. |
 | `animate background { duration: 250ms; easing: ease-in-out; }` | `animate background { duration: 250ms; easing: ease_in_out; }` | Float, length, color and brush properties that follow values; a widget's fixed properties (§6.2) cannot be animated. |
 | `transitions [ … ]` | — | `animate` animates state changes. |
-| `element.focus()` | `name.focus();` | `TextEdit`, `KeyArea`, `Button`, `Checkbox`, `Switch`, `RadioGroup`, `Slider`, `TabWidget`. |
+| `element.focus()` | `name.focus();` | `TextEdit`, `KeyArea`, `Button`, `StandardButton`, `ToggleButton`, `SegmentedControl`, `Tag`, `Checkbox`, `Switch`, `RadioGroup`, `ComboBox`, `DatePicker`, `TimePicker`, `TableView`, `SpinBox`, `NumberInput`, `Slider`, `RangeSlider`, `Rating`, `OtpInput`, `ColorPicker`, `Calendar`, `TabWidget`, `Collapsible`, `Accordion`, `TreeView`, `Breadcrumb`, `Pagination`, `Sidebar`, `Carousel`, `CommandPalette`. |
 | `enabled: false` | `enabled: false` | On every element. |
 | `invoke_from_event_loop` / `Weak::upgrade_in_event_loop` | `App::channel` | Rust: a `Sender<T>` usable from any thread. |
 | `slint::quit_event_loop()` | `app.close_handle().close()` | Get the handle in `Window::run_app`; call it from a `.lipos` callback (`ui.on_close_window(move || close.close())`). |
@@ -124,8 +125,7 @@ Written from Slint's public documentation; no Slint source is used.
 | `VecModel`, `ModelRc` | `VecModel`, `ModelRc` | Lists are `Signal<ModelRc<T>>`. |
 | `slint!{ … }` | `lipos::lipos!{ … }` | |
 
-## Not supported (0.3)
+## Not supported
 
-Hover on elements other than `TouchArea`, per-side padding, absolute `x`/`y` positions, sizes that follow properties, Accessibility, translations, radial gradients, globals, `transitions`,
-two-way bindings between arbitrary properties (only a property and a widget's own value), and a GPU
-renderer (the CPU renderer is used everywhere).
+Hover on elements other than `TouchArea`, per-side padding, absolute `x`/`y` positions, sizes that follow properties, translations (`@tr`), radial gradients in `.lipos` (available in Rust via `Paint::radial`), globals, `transitions`,
+two-way bindings between arbitrary properties (only a property and a widget's own value), and GPU-side vector rasterization (widgets rasterize on the CPU; `lipos-winit` and `lipos-mobile` offer an optional `wgpu` dirty-row GPU presenter).

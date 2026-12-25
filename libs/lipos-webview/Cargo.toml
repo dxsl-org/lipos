@@ -1,6 +1,6 @@
 [package]
 name = "lipos-webview"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -11,7 +11,7 @@ keywords = ["ui", "gui", "webview", "desktop", "lipos"]
 categories = ["gui"]
 
 [dependencies]
-lipos-winit = { path = "../lipos-winit", version = "0.4.0" }
+lipos-winit = { path = "../lipos-winit", version = "0.5.0" }
 winit = "0.30"
 wry = { version = "0.57", default-features = false, features = ["os-webview"] }
 http = "1"
@@ -20,4 +20,4 @@ http = "1"
 gtk = "0.18"
 
 [dev-dependencies]
-lipos = { path = "../lipos", version = "0.4.0", features = ["std"] }
+lipos = { path = "../lipos", version = "0.5.0", features = ["std"] }

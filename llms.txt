@@ -18,7 +18,7 @@ When writing `.lipos`, read the one-page syntax first; port Slint code with the 
 
 ## Rust API
 
-- [lipos crate](libs/lipos/README.md): widgets, signals, models, themes, safe area, touch physics, the testing harness (`lipos::testing`)
+- [lipos crate](libs/lipos/README.md): 70+ widgets (controls, pickers, navigation, overlays, tree/table/diff, Markdown, charts), signals, models, themes, safe area, touch physics, the testing harness (`lipos::testing`)
 - [Desktop adapter](libs/lipos-winit): `lipos_winit::run(title, (w, h), || root)`
 - [Shared mobile runtime](libs/lipos-mobile): `MobileSession`, suspendable `SoftPresenter` / `GpuPresenter`, AccessKit consumer tree, URL/path services
 - [Android adapter](libs/lipos-android): `lipos_android::export_main!(build_ui)` + thin `LiposActivity.kt` bridge

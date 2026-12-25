@@ -136,6 +136,75 @@ const QR_LEVELS: &[(&str, &str)] = &[
 /// `labels: vietnamese;` — the ready-made `DateLabels`.
 const DATE_LABELS: &[(&str, &str)] = &[("english", "english()"), ("vietnamese", "vietnamese()")];
 
+const BUTTON_VARIANTS: &[(&str, &str)] = &[
+    ("default", "Default"),
+    ("primary", "Primary"),
+    ("outline", "Outline"),
+    ("ghost", "Ghost"),
+    ("danger", "Danger"),
+];
+
+pub(crate) const LINE_ICONS: &[(&str, &str)] = &[
+    ("application", "Application"),
+    ("appearance", "Appearance"),
+    ("blocks", "Blocks"),
+    ("code", "Code"),
+    ("counter", "Counter"),
+    ("dashboard", "Dashboard"),
+    ("document", "Document"),
+    ("folder", "Folder"),
+    ("globe", "Globe"),
+    ("image", "Image"),
+    ("pulse", "Pulse"),
+    ("search", "Search"),
+    ("terminal", "Terminal"),
+];
+
+const STANDARD_BUTTON_KINDS: &[(&str, &str)] = &[
+    ("ok", "Ok"),
+    ("cancel", "Cancel"),
+    ("apply", "Apply"),
+    ("close", "Close"),
+    ("reset", "Reset"),
+    ("help", "Help"),
+    ("yes", "Yes"),
+    ("no", "No"),
+    ("abort", "Abort"),
+    ("retry", "Retry"),
+    ("ignore", "Ignore"),
+];
+
+const BADGE_KINDS: &[(&str, &str)] = &[
+    ("accent", "Accent"),
+    ("neutral", "Neutral"),
+    ("info", "Info"),
+    ("success", "Success"),
+    ("warning", "Warning"),
+    ("error", "Error"),
+];
+
+const AVATAR_STATUSES: &[(&str, &str)] = &[
+    ("none", "None"),
+    ("online", "Online"),
+    ("busy", "Busy"),
+    ("away", "Away"),
+    ("offline", "Offline"),
+];
+
+const ALERT_KINDS: &[(&str, &str)] = &[
+    ("info", "Info"),
+    ("success", "Success"),
+    ("warning", "Warning"),
+    ("error", "Error"),
+];
+
+const DRAWER_SIDES: &[(&str, &str)] = &[
+    ("right", "Right"),
+    ("left", "Left"),
+    ("bottom", "Bottom"),
+    ("top", "Top"),
+];
+
 const ALIGN_CONTENT: &[(&str, &str)] = &[
     ("start", "Start"),
     ("end", "End"),
@@ -237,6 +306,12 @@ pub(crate) const WIDGETS: &[Widget] = &[
             arg("text", Slot::Value(Kind::Str), Some("\"\"")),
             FONT_SIZE,
             FONT_WEIGHT,
+            method(
+                "variant",
+                Slot::Enum("ui::ButtonVariant", BUTTON_VARIANTS),
+                "variant",
+            ),
+            method("icon", Slot::Enum("ui::LineIcon", LINE_ICONS), "icon"),
         ],
         &[on("clicked", "on_clicked", &[], Args::Direct)],
         Children::None,
@@ -282,6 +357,7 @@ pub(crate) const WIDGETS: &[Widget] = &[
         &[
             arg("checked", Slot::Bound(Kind::Bool), Some("false")),
             method("label", Slot::Value(Kind::Str), "label"),
+            method("indeterminate", Slot::Value(Kind::Bool), "indeterminate"),
         ],
         &[on("toggled", "on_toggled", &[Kind::Bool], Args::Direct)],
         Children::None,
@@ -418,33 +494,29 @@ pub(crate) const WIDGETS: &[Widget] = &[
             WIDTH,
             HEIGHT,
         ],
-        &[on("selected", "on_selected", &[Kind::Int], Args::Index)],
+        &[on("selected", "on_selected", &[Kind::Int], Args::Direct)],
         Children::None,
     ),
     widget(
         "Dropdown",
         "ui::Dropdown::new",
         &[
+            arg("selected", Slot::Bound(Kind::Str), Some("\"\"")),
             arg(
-                "selected",
-                Slot::Signal(Kind::Str),
-                Some("Signal::new(String::new())"),
+                "items",
+                Slot::Value(Kind::StrList),
+                Some("Vec::<String>::new()"),
             ),
-            arg("items", Slot::Fixed(Kind::StrList), Some("Vec::new()")),
             WIDTH,
         ],
-        &[],
+        &[on("selected", "on_selected", &[Kind::Str], Args::Direct)],
         Children::None,
     ),
     widget(
         "ComboBox",
         "ui::ComboBox::new",
         &[
-            arg(
-                "selected",
-                Slot::Signal(Kind::Str),
-                Some("Signal::new(String::new())"),
-            ),
+            arg("selected", Slot::Bound(Kind::Str), Some("\"\"")),
             arg(
                 "items",
                 Slot::Value(Kind::StrList),
@@ -460,11 +532,7 @@ pub(crate) const WIDGETS: &[Widget] = &[
         "DatePicker",
         "ui::DatePicker::new",
         &[
-            arg(
-                "value",
-                Slot::Signal(Kind::Date),
-                Some("Signal::new(Date::default())"),
-            ),
+            arg("value", Slot::Bound(Kind::Date), Some("Date::default()")),
             method("today", Slot::Fixed(Kind::Date), "today"),
             method("labels", Slot::Enum("DateLabels", DATE_LABELS), "labels"),
             method("minimum", Slot::Fixed(Kind::Date), "minimum"),
@@ -477,11 +545,7 @@ pub(crate) const WIDGETS: &[Widget] = &[
         "TimePicker",
         "ui::TimePicker::new",
         &[
-            arg(
-                "value",
-                Slot::Signal(Kind::Time),
-                Some("Signal::new(Time::default())"),
-            ),
+            arg("value", Slot::Bound(Kind::Time), Some("Time::default()")),
             method("twelve_hour", Slot::Flag, "twelve_hour"),
         ],
         &[],
@@ -501,13 +565,13 @@ pub(crate) const WIDGETS: &[Widget] = &[
                 "sort_requested",
                 "on_sort_requested",
                 &[Kind::Int, Kind::Bool],
-                Args::Index,
+                Args::Direct,
             ),
             on(
                 "row_activated",
                 "on_row_activated",
                 &[Kind::Int],
-                Args::Index,
+                Args::Direct,
             ),
         ],
         Children::Table,
@@ -714,6 +778,433 @@ pub(crate) const WIDGETS: &[Widget] = &[
         &[LINK],
         Children::None,
     ),
+    widget(
+        "Icon",
+        "ui::Icon::new",
+        &[
+            arg(
+                "icon",
+                Slot::Enum("ui::LineIcon", LINE_ICONS),
+                Some("ui::LineIcon::Blocks"),
+            ),
+            method("size", Slot::Fixed(Kind::Float), "size"),
+            method("color", Slot::Value(Kind::Color), "color"),
+        ],
+        &[],
+        Children::None,
+    ),
+    widget(
+        "StandardButton",
+        "ui::StandardButton::new",
+        &[arg(
+            "kind",
+            Slot::Enum("ui::StandardButtonKind", STANDARD_BUTTON_KINDS),
+            Some("ui::StandardButtonKind::Ok"),
+        )],
+        &[on("clicked", "on_clicked", &[], Args::Direct)],
+        Children::None,
+    ),
+    widget(
+        "ToggleButton",
+        "ui::ToggleButton::new",
+        &[
+            arg("checked", Slot::Bound(Kind::Bool), Some("false")),
+            arg("label", Slot::Value(Kind::Str), Some("\"\"")),
+            method("icon", Slot::Enum("ui::LineIcon", LINE_ICONS), "icon"),
+        ],
+        &[on("toggled", "on_toggled", &[Kind::Bool], Args::Direct)],
+        Children::None,
+    ),
+    widget(
+        "SegmentedControl",
+        "ui::SegmentedControl::new",
+        &[
+            arg("selected", Slot::Bound(Kind::Int), Some("0")),
+            arg("options", Slot::Value(Kind::StrList), None),
+            WIDTH,
+        ],
+        &[on("changed", "on_changed", &[Kind::Int], Args::Direct)],
+        Children::None,
+    ),
+    widget(
+        "Badge",
+        "ui::Badge::new",
+        &[
+            arg("text", Slot::Value(Kind::Str), Some("\"\"")),
+            method("kind", Slot::Enum("ui::BadgeKind", BADGE_KINDS), "kind"),
+            method("dot", Slot::Flag, "dot"),
+        ],
+        &[],
+        Children::None,
+    ),
+    widget(
+        "Tag",
+        "ui::Tag::new",
+        &[
+            arg("text", Slot::Value(Kind::Str), Some("\"\"")),
+            method("kind", Slot::Enum("ui::BadgeKind", BADGE_KINDS), "kind"),
+            method("selected", Slot::Value(Kind::Bool), "selected"),
+            method("closable", Slot::Flag, "closable"),
+        ],
+        &[
+            on("clicked", "on_clicked", &[], Args::Direct),
+            on("closed", "on_closed", &[], Args::Direct),
+        ],
+        Children::None,
+    ),
+    widget(
+        "Avatar",
+        "ui::Avatar::new",
+        &[
+            arg("name", Slot::Value(Kind::Str), Some("\"\"")),
+            method("size", Slot::Fixed(Kind::Float), "size"),
+            method(
+                "status",
+                Slot::Enum("ui::AvatarStatus", AVATAR_STATUSES),
+                "status",
+            ),
+            COLOR,
+        ],
+        &[],
+        Children::None,
+    ),
+    widget(
+        "Kbd",
+        "ui::Kbd::new",
+        &[arg("keys", Slot::Value(Kind::Str), Some("\"\""))],
+        &[],
+        Children::None,
+    ),
+    widget(
+        "Alert",
+        "ui::Alert::new",
+        &[
+            arg("message", Slot::Value(Kind::Str), Some("\"\"")),
+            method("title", Slot::Value(Kind::Str), "title"),
+            method("kind", Slot::Enum("ui::AlertKind", ALERT_KINDS), "kind"),
+            method("closable", Slot::Flag, "closable"),
+            WIDTH,
+        ],
+        &[on("dismissed", "on_dismissed", &[], Args::Direct)],
+        Children::None,
+    ),
+    widget(
+        "Skeleton",
+        "ui::Skeleton::new",
+        &[
+            WIDTH,
+            HEIGHT,
+            method("circle", Slot::Flag, "circle"),
+            method("animated", Slot::Fixed(Kind::Bool), "animated"),
+        ],
+        &[],
+        Children::None,
+    ),
+    widget(
+        "EmptyState",
+        "ui::EmptyState::new",
+        &[
+            arg("title", Slot::Value(Kind::Str), Some("\"\"")),
+            method("description", Slot::Value(Kind::Str), "description"),
+            method("icon", Slot::Enum("ui::LineIcon", LINE_ICONS), "icon"),
+            WIDTH,
+        ],
+        &[],
+        Children::Layers,
+    ),
+    widget(
+        "NumberInput",
+        "ui::NumberInput::new",
+        &[
+            arg("value", Slot::Bound(Kind::Float), Some("0.0")),
+            method("minimum", Slot::Fixed(Kind::Float), "minimum"),
+            method("maximum", Slot::Fixed(Kind::Float), "maximum"),
+            method("step", Slot::Fixed(Kind::Float), "step"),
+            method("decimals", Slot::Fixed(Kind::Count), "decimals"),
+            WIDTH,
+        ],
+        &[on("changed", "on_changed", &[Kind::Float], Args::Direct)],
+        Children::None,
+    ),
+    widget(
+        "RangeSlider",
+        "ui::RangeSlider::new",
+        &[
+            arg("low", Slot::Bound(Kind::Float), Some("0.0")),
+            arg("high", Slot::Bound(Kind::Float), Some("1.0")),
+            method("minimum", Slot::Fixed(Kind::Float), "minimum"),
+            method("maximum", Slot::Fixed(Kind::Float), "maximum"),
+            method("step", Slot::Fixed(Kind::Float), "step"),
+            WIDTH,
+        ],
+        &[on(
+            "changed",
+            "on_changed",
+            &[Kind::Float, Kind::Float],
+            Args::Direct,
+        )],
+        Children::None,
+    ),
+    widget(
+        "Rating",
+        "ui::Rating::new",
+        &[
+            arg("value", Slot::Bound(Kind::Int), Some("0")),
+            method("maximum", Slot::Fixed(Kind::Int), "maximum"),
+            method("read_only", Slot::Fixed(Kind::Bool), "read_only"),
+            method("size", Slot::Fixed(Kind::Float), "size"),
+        ],
+        &[on("changed", "on_changed", &[Kind::Int], Args::Direct)],
+        Children::None,
+    ),
+    widget(
+        "OtpInput",
+        "ui::OtpInput::new",
+        &[
+            arg("text", Slot::Bound(Kind::Str), Some("\"\"")),
+            method("length", Slot::Fixed(Kind::Count), "length"),
+            method("password", Slot::Fixed(Kind::Bool), "password"),
+        ],
+        &[
+            on("edited", "on_edited", &[Kind::Str], Args::Direct),
+            on("completed", "on_completed", &[Kind::Str], Args::Direct),
+        ],
+        Children::None,
+    ),
+    widget(
+        "ColorPicker",
+        "ui::ColorPicker::new",
+        &[
+            arg("value", Slot::Bound(Kind::Color), Some("Color::BLACK")),
+            method("show_hex", Slot::Fixed(Kind::Bool), "show_hex"),
+            method("show_alpha", Slot::Fixed(Kind::Bool), "show_alpha"),
+        ],
+        &[on("changed", "on_changed", &[Kind::Color], Args::Direct)],
+        Children::None,
+    ),
+    widget(
+        "Calendar",
+        "ui::Calendar::new",
+        &[
+            arg("value", Slot::Bound(Kind::Date), Some("Date::default()")),
+            method("today", Slot::Fixed(Kind::Date), "today"),
+            method("labels", Slot::Enum("DateLabels", DATE_LABELS), "labels"),
+            method("minimum", Slot::Fixed(Kind::Date), "minimum"),
+            method("maximum", Slot::Fixed(Kind::Date), "maximum"),
+        ],
+        &[on("selected", "on_selected", &[Kind::Date], Args::Direct)],
+        Children::None,
+    ),
+    widget(
+        "Collapsible",
+        "ui::Collapsible::new",
+        &[
+            arg("title", Slot::Value(Kind::Str), None),
+            method("open", Slot::Bound(Kind::Bool), "open"),
+        ],
+        &[on("toggled", "on_toggled", &[Kind::Bool], Args::Direct)],
+        Children::One,
+    ),
+    widget(
+        "Accordion",
+        "ui::Accordion::new",
+        &[
+            arg("current", Slot::Bound(Kind::Int), Some("-1")),
+            method("multiple", Slot::Flag, "multiple"),
+            WIDTH,
+        ],
+        &[on("changed", "on_changed", &[Kind::Int], Args::Direct)],
+        Children::Accordion,
+    ),
+    widget(
+        "TreeView",
+        "ui::TreeView::new",
+        &[
+            method("selected", Slot::Bound(Kind::Int), "selected"),
+            method("item_height", Slot::Fixed(Kind::Float), "item_height"),
+            WIDTH,
+            HEIGHT,
+        ],
+        &[
+            on("selected", "on_selected", &[Kind::Int], Args::Direct),
+            on("activated", "on_activated", &[Kind::Int], Args::Direct),
+        ],
+        Children::Tree,
+    ),
+    widget(
+        "Breadcrumb",
+        "ui::Breadcrumb::new",
+        &[
+            arg(
+                "items",
+                Slot::Value(Kind::StrList),
+                Some("Vec::<String>::new()"),
+            ),
+            method("separator", Slot::Fixed(Kind::Str), "separator"),
+        ],
+        &[on("activated", "on_activated", &[Kind::Int], Args::Direct)],
+        Children::None,
+    ),
+    widget(
+        "Pagination",
+        "ui::Pagination::new",
+        &[
+            arg("page", Slot::Bound(Kind::Int), Some("1")),
+            arg("total_pages", Slot::Value(Kind::Int), Some("1")),
+        ],
+        &[on("changed", "on_changed", &[Kind::Int], Args::Direct)],
+        Children::None,
+    ),
+    widget(
+        "Sidebar",
+        "ui::Sidebar::new",
+        &[
+            arg("selected", Slot::Bound(Kind::Int), Some("0")),
+            method("collapsed", Slot::Bound(Kind::Bool), "collapsed"),
+            method("title", Slot::Value(Kind::Str), "title"),
+            method("expanded_width", Slot::Fixed(Kind::Float), "expanded_width"),
+            method(
+                "collapsed_width",
+                Slot::Fixed(Kind::Float),
+                "collapsed_width",
+            ),
+            HEIGHT,
+        ],
+        &[
+            on("changed", "on_changed", &[Kind::Int], Args::Direct),
+            on("toggled", "on_toggled", &[Kind::Bool], Args::Direct),
+        ],
+        Children::Sidebar,
+    ),
+    widget(
+        "Toolbar",
+        "ui::Toolbar::new()",
+        &[PADDING, GAP, WIDTH, HEIGHT],
+        &[],
+        Children::Flex,
+    ),
+    widget(
+        "StatusBar",
+        "ui::StatusBar::new",
+        &[
+            method("left", Slot::Value(Kind::Str), "left"),
+            method("center", Slot::Value(Kind::Str), "center"),
+            method("right", Slot::Value(Kind::Str), "right"),
+            HEIGHT,
+            WIDTH,
+        ],
+        &[],
+        Children::None,
+    ),
+    widget(
+        "DescriptionList",
+        "ui::DescriptionList::new",
+        &[
+            method("label_width", Slot::Fixed(Kind::Float), "label_width"),
+            method("striped", Slot::Flag, "striped"),
+            method("bordered", Slot::Flag, "bordered"),
+            WIDTH,
+        ],
+        &[],
+        Children::Descriptions,
+    ),
+    widget(
+        "Carousel",
+        "ui::Carousel::new",
+        &[
+            arg("current", Slot::Bound(Kind::Int), Some("0")),
+            WIDTH,
+            HEIGHT,
+            method("show_arrows", Slot::Fixed(Kind::Bool), "show_arrows"),
+            method("show_dots", Slot::Fixed(Kind::Bool), "show_dots"),
+            method("loop_around", Slot::Flag, "loop_around"),
+        ],
+        &[on("changed", "on_changed", &[Kind::Int], Args::Direct)],
+        Children::Layers,
+    ),
+    widget(
+        "Drawer",
+        "ui::Drawer::new",
+        &[
+            method("open", Slot::Bound(Kind::Bool), "open"),
+            method("side", Slot::Enum("ui::DrawerSide", DRAWER_SIDES), "side"),
+            method("size", Slot::Fixed(Kind::Float), "size"),
+            method("title", Slot::Value(Kind::Str), "title"),
+        ],
+        &[on("closed", "on_closed", &[], Args::Direct)],
+        Children::Two,
+    ),
+    widget(
+        "HoverCard",
+        "ui::HoverCard::new",
+        &[
+            method("delay_ms", Slot::Fixed(Kind::Int), "delay_ms"),
+            method("close_delay_ms", Slot::Fixed(Kind::Int), "close_delay_ms"),
+        ],
+        &[],
+        Children::HoverCard,
+    ),
+    widget(
+        "CommandPalette",
+        "ui::CommandPalette::new",
+        &[
+            arg(
+                "items",
+                Slot::Value(Kind::StrList),
+                Some("Vec::<String>::new()"),
+            ),
+            method("query", Slot::Bound(Kind::Str), "query"),
+            method("placeholder", Slot::Value(Kind::Str), "placeholder"),
+            WIDTH,
+            HEIGHT,
+        ],
+        &[
+            on("activated", "on_activated", &[Kind::Int], Args::Direct),
+            on("dismissed", "on_dismissed", &[], Args::Direct),
+        ],
+        Children::None,
+    ),
+    widget(
+        "DiffView",
+        "ui::DiffView::new",
+        &[
+            arg("diff", Slot::Value(Kind::Str), Some("\"\"")),
+            method(
+                "show_line_numbers",
+                Slot::Fixed(Kind::Bool),
+                "show_line_numbers",
+            ),
+            WIDTH,
+            HEIGHT,
+        ],
+        &[],
+        Children::None,
+    ),
+    widget(
+        "PieChart",
+        "ui::PieChart::new",
+        &[
+            method("hole_ratio", Slot::Fixed(Kind::Float), "hole_ratio"),
+            method("show_legend", Slot::Fixed(Kind::Bool), "show_legend"),
+            WIDTH,
+            HEIGHT,
+        ],
+        &[],
+        Children::Pie,
+    ),
+    widget(
+        "Sparkline",
+        "ui::Sparkline::new",
+        &[
+            arg("data", Slot::RustValue, None),
+            COLOR,
+            method("fill_area", Slot::Fixed(Kind::Bool), "fill_area"),
+            WIDTH,
+            HEIGHT,
+        ],
+        &[],
+        Children::None,
+    ),
 ];
 
 #[cfg(test)]
@@ -788,6 +1279,8 @@ mod tests {
             include_str!("../../tests/fixtures/pickers.lipos"),
             include_str!("../../tests/fixtures/media.lipos"),
             include_str!("../../tests/fixtures/mobile.lipos"),
+            include_str!("../../tests/fixtures/catalog.lipos"),
+            include_str!("../../tests/fixtures/navigation.lipos"),
         ]
         .concat();
         let has = |needle: String| fixture.contains(&needle);

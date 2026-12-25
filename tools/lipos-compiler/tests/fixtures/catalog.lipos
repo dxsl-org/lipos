@@ -1,0 +1,151 @@
+// Extended controls, display, feedback, pickers and charts.
+component Catalog {
+    pub property <bool> bold: true;
+    pub property <bool> mixed: true;
+    pub property <int> mode: 1;
+    pub property <float> price: 12.5;
+    pub property <float> low: 20;
+    pub property <float> high: 80;
+    pub property <int> stars: 4;
+    pub property <string> otp: "12";
+    pub property <color> tint: #3b82f6;
+    pub property <Date> cal_day: Date { year: 2025, month: 3, day: 14 };
+    pub property <int> events;
+
+    Column {
+        gap: 6px;
+        Row {
+            gap: 6px;
+            Button {
+                text: "Save";
+                variant: primary;
+                icon: document;
+                clicked => { events += 1; }
+            }
+            StandardButton {
+                kind: ok;
+                clicked => { events += 1; }
+            }
+            ToggleButton {
+                checked @= bold;
+                label: "Code";
+                icon: code;
+                toggled(on) => { events += 1; }
+            }
+            Checkbox {
+                checked: false;
+                indeterminate: mixed;
+                label: "All";
+                toggled(on) => { mixed = false; }
+            }
+        }
+        Row {
+            gap: 6px;
+            Icon { icon: search; size: 18px; color: #3b82f6; }
+            Badge { text: "Live"; kind: success; dot: true; }
+            Tag {
+                text: "rust";
+                kind: info;
+                selected: bold;
+                closable: true;
+                clicked => { events += 1; }
+                closed => { events += 1; }
+            }
+            Avatar { name: "Ann Lee"; size: 32px; status: online; color: #3b82f6; }
+            Kbd { keys: "Ctrl+K"; }
+        }
+        Alert {
+            title: "Notice";
+            message: "All checks passed.";
+            kind: info;
+            closable: true;
+            width: 280px;
+            dismissed => { events += 1; }
+        }
+        Row {
+            gap: 6px;
+            Skeleton { width: 32px; height: 32px; circle: true; animated: false; }
+            Skeleton { width: 120px; height: 14px; animated: false; }
+        }
+        EmptyState {
+            title: "Nothing here";
+            description: "Create an entry.";
+            icon: folder;
+            width: 260px;
+            Button { text: "Add"; clicked => { events += 1; } }
+        }
+        SegmentedControl {
+            selected @= mode;
+            options: ["Day", "Week", "Month"];
+            width: 200px;
+            changed(i) => { events += 1; }
+        }
+        NumberInput {
+            value @= price;
+            minimum: 0;
+            maximum: 100;
+            step: 0.5;
+            decimals: 2;
+            width: 150px;
+            changed(v) => { events += 1; }
+        }
+        RangeSlider {
+            low @= low;
+            high @= high;
+            minimum: 0;
+            maximum: 100;
+            step: 5;
+            width: 180px;
+            changed(lo, hi) => { events += 1; }
+        }
+        Rating {
+            value @= stars;
+            maximum: 5;
+            read_only: false;
+            size: 18px;
+            changed(v) => { events += 1; }
+        }
+        OtpInput {
+            text @= otp;
+            length: 4;
+            password: false;
+            edited(t) => { events += 1; }
+            completed(t) => { events += 1; }
+        }
+        ColorPicker {
+            value @= tint;
+            show_hex: true;
+            show_alpha: false;
+            changed(c) => { events += 1; }
+        }
+        Calendar {
+            value @= cal_day;
+            today: Date { year: 2025, month: 3, day: 14 };
+            labels: english;
+            minimum: Date { year: 2025, month: 1, day: 1 };
+            maximum: Date { year: 2025, month: 12, day: 31 };
+            selected(d) => { events += 1; }
+        }
+        DiffView {
+            diff: "@@ -1,1 +1,1 @@\n-old\n+new";
+            show_line_numbers: true;
+            width: 260px;
+            height: 80px;
+        }
+        PieChart {
+            hole_ratio: 0.5;
+            show_legend: true;
+            width: 240px;
+            height: 110px;
+            PieSlice { label: "Rust"; value: 70; color: #3b82f6; }
+            PieSlice { label: "Docs"; value: 30; }
+        }
+        Sparkline {
+            data: trend_data;
+            color: #10b981;
+            fill_area: true;
+            width: 160px;
+            height: 32px;
+        }
+    }
+}
