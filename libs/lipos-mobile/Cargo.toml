@@ -1,6 +1,6 @@
 [package]
 name = "lipos-mobile"
-version = "0.5.0"
+version = "0.5.1"
 edition = "2021"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -11,9 +11,9 @@ keywords = ["ui", "gui", "mobile", "android", "ios"]
 categories = ["gui"]
 
 [dependencies]
-lipos = { path = "../lipos", version = "0.5.0", features = ["std", "color-glyphs"] }
-lipos-fonts = { path = "../lipos-fonts", version = "0.5.0" }
-lipos-designs = { path = "../lipos-designs", version = "0.5.0" }
+lipos = { path = "../lipos", version = "0.5.1", features = ["std", "color-glyphs"] }
+lipos-fonts = { path = "../lipos-fonts", version = "0.5.1" }
+lipos-designs = { path = "../lipos-designs", version = "0.5.1" }
 raw-window-handle = "0.6"
 softbuffer = "0.4"
 pollster = { version = "1", optional = true }

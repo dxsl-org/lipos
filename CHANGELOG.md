@@ -7,15 +7,26 @@ version may break the API).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-26
+
 ### Added
 
 - New `PAPER` design system in `lipos-designs` (`Paper`, `PaperLook`, `PAPER`,
   `PAPER_LIGHT`, `PAPER_DARK`, feature `paper` enabled by default): Cellos's
-  calm reading design (usable on any platform), sharing `LIPOS`'s linear
+  calm reading design (usable on any platform), sharing `CELLOS`'s linear
   iconography while styling colours, borders, and framing after printed pages
   and books — preserving `PaperTheme`'s warm cream-paper & terracotta palette
   for light mode paired with a WCAG-AA walnut/parchment night-reading dark mode,
   plus `cargo run -p lipos-examples --bin paper`.
+- Published `cargo-lipos` to `crates.io` (`cargo install cargo-lipos` for
+  `cargo lipos mobile doctor | init | build | dev`).
+
+### Changed
+
+- Renamed the `LIPOS` design system in `lipos-designs` to `CELLOS` (`Cellos`,
+  `CellosLook`, `CELLOS`, `CELLOS_LIGHT`, `CELLOS_DARK`, feature `cellos`) with
+  backwards-compatible deprecated aliases for `LIPOS`, `LIPOS_LIGHT`,
+  `LIPOS_DARK`, `LiposDesign`, `LiposLook`, and feature `lipos = ["cellos"]`.
 
 ## [0.5.0] - 2026-12-25
 
@@ -616,6 +627,7 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
 - `examples/`: 21 feature examples, the 7GUIs tasks and four demo apps, each
   frame-checked and tested in CI.
 
+[0.5.1]: https://github.com/dxsl-org/lipos/releases/tag/v0.5.1
 [0.5.0]: https://github.com/dxsl-org/lipos/releases/tag/v0.5.0
 [0.4.0]: https://github.com/dxsl-org/lipos/releases/tag/v0.4.0
 [0.3.0]: https://github.com/dxsl-org/lipos/releases/tag/v0.3.0

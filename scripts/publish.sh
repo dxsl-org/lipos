@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Safe, resumable, rate-limit-aware publisher for all 13 publishable Lipos crates.
+# Safe, resumable, rate-limit-aware publisher for all 14 publishable Lipos crates.
 # Defaults to --dry-run; pass --execute to upload to crates.io.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -25,6 +25,8 @@ CRATES=(
     lipos-webview
     lipos-android
     lipos-ios
+    # Tier 7 (mobile CLI)
+    cargo-lipos
 )
 
 MODE="dry-run"
@@ -39,7 +41,7 @@ usage() {
     cat <<'EOF'
 Usage: scripts/publish.sh [OPTIONS]
 
-Publishes all 13 publishable Lipos crates to crates.io in dependency order.
+Publishes all 14 publishable Lipos crates to crates.io in dependency order.
 Safe by default: runs in --dry-run mode unless --execute is explicitly passed.
 
 Options:

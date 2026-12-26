@@ -1,6 +1,6 @@
 [package]
 name = "lipos-winit"
-version = "0.5.0"
+version = "0.5.1"
 edition = "2021"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -11,8 +11,8 @@ keywords = ["ui", "gui", "winit", "desktop", "lipos"]
 categories = ["gui"]
 
 [dependencies]
-lipos = { path = "../lipos", version = "0.5.0", features = ["std", "color-glyphs"] }
-lipos-fonts = { path = "../lipos-fonts", version = "0.5.0" }
+lipos = { path = "../lipos", version = "0.5.1", features = ["std", "color-glyphs"] }
+lipos-fonts = { path = "../lipos-fonts", version = "0.5.1" }
 winit = "0.30"
 softbuffer = "0.4"
 arboard = { version = "3", default-features = false, features = ["image-data"] }
@@ -41,7 +41,7 @@ fontdb = { version = "0.24", optional = true, default-features = false, features
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 
 [dev-dependencies]
-lipos-designs = { path = "../lipos-designs", version = "0.5.0" }
+lipos-designs = { path = "../lipos-designs", version = "0.5.1" }
 tokio = { version = "1", default-features = false, features = ["rt", "time"] }
 
 [[example]]

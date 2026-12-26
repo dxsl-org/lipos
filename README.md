@@ -15,13 +15,14 @@ or in `.lipos` markup compiled to that Rust at build time (or inline with `lipos
 | [`lipos-compiler`](tools/lipos-compiler) | The `.lipos` compiler: source to Rust builder code | MIT OR Apache-2.0 |
 | [`lipos-build`](tools/lipos-build) | `build.rs` helper that compiles `*.lipos` files | MIT OR Apache-2.0 |
 | [`lipos-winit`](libs/lipos-winit) | Desktop adapter: winit window plus softbuffer/wgpu presentation | MIT OR Apache-2.0 |
-| [`lipos-designs`](libs/lipos-designs) | Design systems: Fluent, Material 3, Cupertino, Lipos, Classic, Paper | MIT OR Apache-2.0 |
+| [`lipos-designs`](libs/lipos-designs) | Design systems: Fluent, Material 3, Cupertino, Cellos, Classic, Paper | MIT OR Apache-2.0 |
 | [`lipos-webview`](libs/lipos-webview) | Embedded desktop WebView bridge (`wry`) | MIT OR Apache-2.0 |
 | [`lipos-mobile`](libs/lipos-mobile) | Shared mobile runtime: suspendable presenters (`softbuffer`/`wgpu`), AccessKit, OS services | MIT OR Apache-2.0 |
 | [`lipos-android`](libs/lipos-android) | Native Android adapter: `android-activity` (`GameActivity`) + thin Kotlin bridge | MIT OR Apache-2.0 |
 | [`lipos-ios`](libs/lipos-ios) | Native iOS adapter: C-ABI + `accesskit_ios` + thin Swift `UIKit`/`CAMetalLayer` shell | MIT OR Apache-2.0 |
+| [`cargo-lipos`](tools/cargo-lipos) | Mobile CLI subcommand (`cargo lipos mobile doctor \| init \| build \| dev`) | MIT OR Apache-2.0 |
 
-`tools/cargo-lipos` (mobile `doctor`/`init`/`build`/`dev` CLI), `tools/lipos-eject-tests`, and `examples/mobile-showcase` are workspace-only crates (`publish = false`).
+`tools/lipos-eject-tests`, `examples`, and `examples/mobile-showcase` are workspace-only crates (`publish = false`).
 
 ## Quick start
 
@@ -83,7 +84,7 @@ rustdoc `-D warnings`; `cargo publish --dry-run --workspace`; and the tests and
 the `no_std` build on the MSRV (1.89). `scripts/release-check.sh` adds the
 pre-publish release gate (workspace version alignment, per-crate license files,
 `CHANGELOG.md`, `cargo deny`, and optional `cargo semver-checks`), and
-`scripts/publish.sh` publishes all 13 crates in dependency order (`--dry-run`
+`scripts/publish.sh` publishes all 14 crates in dependency order (`--dry-run`
 by default, `--execute` to upload with resumable rate-limit handling).
 
 ## License

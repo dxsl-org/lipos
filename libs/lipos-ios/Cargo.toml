@@ -1,6 +1,6 @@
 [package]
 name = "lipos-ios"
-version = "0.5.0"
+version = "0.5.1"
 edition = "2021"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -11,8 +11,8 @@ keywords = ["ui", "gui", "ios", "mobile", "lipos"]
 categories = ["gui"]
 
 [dependencies]
-lipos = { path = "../lipos", version = "0.5.0", features = ["std", "color-glyphs"] }
-lipos-mobile = { path = "../lipos-mobile", version = "0.5.0", default-features = false }
+lipos = { path = "../lipos", version = "0.5.1", features = ["std", "color-glyphs"] }
+lipos-mobile = { path = "../lipos-mobile", version = "0.5.1", default-features = false }
 raw-window-handle = "0.6"
 
 [target.'cfg(target_os = "ios")'.dependencies]
