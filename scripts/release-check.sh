@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pre-publish release gate for all 14 publishable Lipos crates.
+# Pre-publish release gate for all 16 publishable Lipos crates.
 # Verifies version alignment, per-crate license files, CHANGELOG coverage,
 # cargo-deny policy, optional cargo-semver-checks, and the full CI suite
 # (`scripts/check.sh`).
@@ -27,6 +27,8 @@ DUAL_CRATES=(
     "libs/lipos-android"
     "libs/lipos-ios"
     "tools/cargo-lipos"
+    "tools/tree-sitter-lipos"
+    "tools/lipos-lsp"
 )
 
 ALL_CRATES=("${OFL_CRATES[@]}" "${MPL_CRATES[@]}" "${DUAL_CRATES[@]}")
@@ -51,10 +53,10 @@ for dir in "${ALL_CRATES[@]}"; do
             echo "ERROR: $manifest pins internal dependency at '$dep_ver', expected '$VERSION': $line" >&2
             exit 1
         fi
-    done < <(grep -E '^lipos(-[a-z]+)?[[:space:]]*=' "$manifest" || true)
+    done < <(grep -E '^(lipos(-[a-z]+)?|tree-sitter-lipos)[[:space:]]*=' "$manifest" || true)
 done
 
-echo "==> Checking license files in all 14 publishable crates"
+echo "==> Checking license files in all 16 publishable crates"
 for dir in "${OFL_CRATES[@]}"; do
     if [[ ! -f "$dir/fonts/inter/OFL.txt" || ! -f "$dir/fonts/jetbrains-mono/OFL.txt" ]]; then
         echo "ERROR: missing OFL.txt license files in $dir" >&2

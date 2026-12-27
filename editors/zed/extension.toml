@@ -1,0 +1,16 @@
+id = "lipos"
+name = "Lipos"
+version = "0.5.2"
+schema_version = 1
+authors = ["DXSL <dev@dxsl.org>"]
+description = "Lipos (.lipos) UI language syntax highlighting (Tree-sitter) and lipos-lsp integration"
+repository = "https://github.com/dxsl-org/lipos"
+
+[grammars.lipos]
+repository = "https://github.com/dxsl-org/lipos"
+rev = "main"
+path = "tools/tree-sitter-lipos"
+
+[language_servers.lipos-lsp]
+name = "Lipos LSP"
+languages = ["Lipos"]

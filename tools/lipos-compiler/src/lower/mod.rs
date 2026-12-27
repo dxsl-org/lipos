@@ -10,7 +10,7 @@
 
 mod assets;
 mod assign;
-mod brush;
+pub(crate) mod brush;
 mod calls;
 mod component;
 mod component_use;
@@ -20,11 +20,11 @@ mod element_checks;
 mod emit;
 mod expr;
 mod expr_ops;
-mod focus;
+pub(crate) mod focus;
 mod functions;
 mod grid;
 mod handler;
-mod iface;
+pub(crate) mod iface;
 mod lists;
 mod menus;
 mod methods;
@@ -34,14 +34,14 @@ mod popups;
 mod records;
 mod repeat;
 mod scope;
-mod slot;
-mod slots;
+pub(crate) mod slot;
+pub(crate) mod slots;
 mod table;
 mod tabs;
-mod ty;
-mod types;
-mod widget_table;
-mod widgets;
+pub(crate) mod ty;
+pub(crate) mod types;
+pub(crate) mod widget_table;
+pub(crate) mod widgets;
 
 use std::collections::HashMap;
 

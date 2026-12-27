@@ -61,8 +61,8 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           needs=false
-          for c in lipos-fonts lipos-raster lipos-compiler lipos-text lipos-build lipos-macros \
-                   lipos lipos-designs lipos-winit lipos-mobile lipos-webview lipos-android lipos-ios; do
+          for c in lipos-fonts lipos-raster lipos-compiler tree-sitter-lipos lipos-text lipos-build lipos-macros \
+                   lipos lipos-designs lipos-winit lipos-mobile lipos-webview lipos-android lipos-ios cargo-lipos lipos-lsp; do
             code="$(curl -s -o /dev/null -w "%{http_code}" \
               -A "lipos-release-workflow (https://github.com/dxsl-org/lipos)" \
               "https://crates.io/api/v1/crates/${c}/${VERSION}")"

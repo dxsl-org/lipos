@@ -1,0 +1,178 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Lipos",
+  "scopeName": "source.lipos",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#rust-block" },
+    { "include": "#strings" },
+    { "include": "#keywords" },
+    { "include": "#types" },
+    { "include": "#widgets" },
+    { "include": "#handlers" },
+    { "include": "#bindings" },
+    { "include": "#builtins" },
+    { "include": "#literals" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.lipos",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.lipos",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "rust-block": {
+      "name": "meta.embedded.block.rust",
+      "begin": "\\b(rust)\\s*(\\{)",
+      "beginCaptures": {
+        "1": { "name": "keyword.other.rust.lipos" },
+        "2": { "name": "punctuation.section.block.begin.lipos" }
+      },
+      "end": "(\\})",
+      "endCaptures": {
+        "1": { "name": "punctuation.section.block.end.lipos" }
+      },
+      "patterns": [
+        { "include": "#rust-nested-braces" },
+        { "include": "source.rust" }
+      ]
+    },
+    "rust-nested-braces": {
+      "begin": "\\{",
+      "end": "\\}",
+      "patterns": [
+        { "include": "#rust-nested-braces" },
+        { "include": "source.rust" }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.lipos",
+      "begin": "\"",
+      "end": "\"|$",
+      "patterns": [
+        {
+          "name": "constant.character.escape.lipos",
+          "match": "\\\\[\"\\\\nt]"
+        },
+        {
+          "name": "meta.interpolation.lipos",
+          "begin": "\\\\\\{",
+          "beginCaptures": {
+            "0": { "name": "punctuation.section.interpolation.begin.lipos" }
+          },
+          "end": "\\}",
+          "endCaptures": {
+            "0": { "name": "punctuation.section.interpolation.end.lipos" }
+          },
+          "patterns": [
+            { "include": "$self" }
+          ]
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.lipos",
+          "match": "\\b(import|from|if|else|for|in|return|when|states|animate)\\b"
+        },
+        {
+          "name": "keyword.declaration.lipos",
+          "match": "\\b(component|property|callback|fn|struct|enum|type|slot)\\b"
+        },
+        {
+          "name": "storage.modifier.lipos",
+          "match": "\\b(pub|extern)\\b"
+        },
+        {
+          "name": "keyword.operator.word.lipos",
+          "match": "\\bas\\b"
+        },
+        {
+          "name": "variable.language.self.lipos",
+          "match": "\\bself\\b"
+        },
+        {
+          "name": "constant.language.boolean.lipos",
+          "match": "\\b(true|false)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "support.type.primitive.lipos",
+          "match": "\\b(int|float|length|duration|string|bool|color|brush|Date|Time|KeyEvent)\\b"
+        }
+      ]
+    },
+    "widgets": {
+      "patterns": [
+        {
+          "name": "support.class.widget.lipos",
+          "match": "\\b(Accordion|AccordionItem|Alert|Align|Avatar|Badge|Breadcrumb|Button|Calendar|Card|Carousel|Checkbox|Collapsible|ColorPicker|Column|ComboBox|CommandPalette|ContextMenuArea|DatePicker|DescriptionItem|DescriptionList|DiffView|Divider|Drawer|Drawing|Dropdown|EmptyState|FlexColumn|FlexRow|Grid|GroupBox|HoverCard|Icon|Image|Kbd|KeyArea|ListView|Markdown|Menu|MenuBar|MenuItem|MenuSeparator|NumberInput|OtpInput|Pagination|PieChart|PieSlice|PopupWindow|ProgressBar|QrCode|RadioGroup|RangeSlider|Rating|RichText|Row|SafeArea|ScrollArea|SegmentedControl|Sidebar|SidebarItem|Skeleton|Slider|Space|Sparkline|SpinBox|Spinner|Splitter|Stack|StandardButton|StatusBar|Svg|Switch|Tab|TabWidget|TableColumn|TableView|Tag|Text|TextEdit|TimePicker|Timer|ToggleButton|Toolbar|TouchArea|TreeItem|TreeView)\\b"
+        },
+        {
+          "name": "entity.name.type.lipos",
+          "match": "\\b[A-Z][A-Za-z0-9_]*\\b"
+        }
+      ]
+    },
+    "handlers": {
+      "match": "\\b([a-z_][A-Za-z0-9_]*)\\s*(?=(\\([^)]*\\)\\s*)?=>)",
+      "captures": {
+        "1": { "name": "entity.name.function.handler.lipos" }
+      }
+    },
+    "bindings": {
+      "match": "\\b([a-z_][A-Za-z0-9_]*)\\s*(?=(@=|:(?!:)))",
+      "captures": {
+        "1": { "name": "variable.other.property.lipos" }
+      }
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "name": "support.function.builtin.lipos",
+          "match": "\\b(min|max|abs|clamp|round|floor|ceil|linear_gradient|image_url)(?=\\s*\\()"
+        },
+        {
+          "name": "entity.name.function.call.lipos",
+          "match": "\\b([a-z_][A-Za-z0-9_]*)(?=\\s*\\()"
+        }
+      ]
+    },
+    "literals": {
+      "patterns": [
+        {
+          "name": "constant.other.color.hex.lipos",
+          "match": "#[0-9a-fA-F]{3,8}\\b"
+        },
+        {
+          "name": "constant.numeric.unit.lipos",
+          "match": "\\b\\d+(?:\\.\\d+)?(?:px|ms|s)\\b"
+        },
+        {
+          "name": "constant.numeric.float.lipos",
+          "match": "\\b\\d+\\.\\d+\\b"
+        },
+        {
+          "name": "constant.numeric.integer.lipos",
+          "match": "\\b\\d+\\b"
+        }
+      ]
+    },
+    "operators": {
+      "name": "keyword.operator.lipos",
+      "match": "(@=|=>|->|\\+=|-=|==|!=|<=|>=|&&|\\|\\||::|[=+\\-*/%<>!?])"
+    }
+  }
+}

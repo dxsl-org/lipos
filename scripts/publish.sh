@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Safe, resumable, rate-limit-aware publisher for all 14 publishable Lipos crates.
+# Safe, resumable, rate-limit-aware publisher for all 16 publishable Lipos crates.
 # Defaults to --dry-run; pass --execute to upload to crates.io.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -10,6 +10,7 @@ CRATES=(
     lipos-fonts
     lipos-raster
     lipos-compiler
+    tree-sitter-lipos
     # Tier 2
     lipos-text
     lipos-build
@@ -25,8 +26,9 @@ CRATES=(
     lipos-webview
     lipos-android
     lipos-ios
-    # Tier 7 (mobile CLI)
+    # Tier 7 (CLI & editor tooling)
     cargo-lipos
+    lipos-lsp
 )
 
 MODE="dry-run"
@@ -41,7 +43,7 @@ usage() {
     cat <<'EOF'
 Usage: scripts/publish.sh [OPTIONS]
 
-Publishes all 14 publishable Lipos crates to crates.io in dependency order.
+Publishes all 16 publishable Lipos crates to crates.io in dependency order.
 Safe by default: runs in --dry-run mode unless --execute is explicitly passed.
 
 Options:
@@ -113,7 +115,7 @@ fi
 # ── Execute mode ─────────────────────────────────────────────────────────────
 
 if [[ "$ALLOW_DIRTY" -eq 0 ]]; then
-    if [[ -n "$(git status --porcelain)" ]]; then
+    if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
         echo "ERROR: git working tree is dirty. Commit changes first (or pass --allow-dirty)." >&2
         exit 1
     fi
@@ -182,7 +184,7 @@ publish_one() {
             echo "    RATE-LIMITED by crates.io for ${crate}@${VERSION}; sleeping ${wait_s}s (until ${resume_at})..."
             sleep "$wait_s"
             attempt=$(( attempt + 1 ))
-        elif printf '%s\n' "$out" | grep -qiE "no matching package named \`lipos|failed to select a version for the requirement \`lipos"; then
+        elif printf '%s\n' "$out" | grep -qiE "no matching package named \`(lipos|tree-sitter-lipos)|failed to select a version for the requirement \`(lipos|tree-sitter-lipos)"; then
             echo "    INDEX-LAG: waiting ${INDEX_LAG_WAIT_SECS}s for crates.io index propagation before retrying ${crate}@${VERSION}..."
             sleep "$INDEX_LAG_WAIT_SECS"
             attempt=$(( attempt + 1 ))

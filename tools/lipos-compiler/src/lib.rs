@@ -25,6 +25,7 @@
 
 #![deny(missing_docs)]
 
+pub mod analysis;
 mod diagnostic;
 mod lower;
 mod project;

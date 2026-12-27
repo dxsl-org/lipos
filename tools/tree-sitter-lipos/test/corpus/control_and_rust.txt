@@ -1,0 +1,176 @@
+==================
+Control flow, states, animate and rust blocks
+==================
+
+component Motion {
+    pub property <float> load: 0.5;
+    Column {
+        if load > 0.8 {
+            Text { text: "high"; }
+        } else {
+            Text { text: "ok"; }
+        }
+        for item[i] in items {
+            Text {
+                text: "\{i}: \{item.name}";
+                background: #dddddd;
+                states {
+                    busy when load > 0.8 {
+                        background: #ff8800;
+                    }
+                }
+                animate background {
+                    duration: 200ms;
+                    easing: ease_out;
+                }
+            }
+        }
+        Drawing {
+            paint: rust {
+                let s = r#"{"nested": "}"#;
+                let c = '{';
+                /* /* nested } comment */ */
+                move |ctx: &mut RenderCtx<'_>, rect| { let _ = (s, c, ctx, rect); }
+            };
+        }
+    }
+}
+
+---
+
+(source_file
+  (component_declaration
+    name: (type_identifier)
+    (property_declaration
+      type: (primitive_type)
+      name: (identifier)
+      default: (float_literal))
+    (element
+      type: (element_name)
+      (if_node
+        condition: (binary_expr
+          left: (identifier)
+          right: (float_literal))
+        consequence: (node_block
+          (element
+            type: (element_name)
+            (binding
+              name: (identifier)
+              value: (string_literal
+                (string_content)))))
+        alternative: (node_block
+          (element
+            type: (element_name)
+            (binding
+              name: (identifier)
+              value: (string_literal
+                (string_content))))))
+      (for_node
+        variable: (identifier)
+        index: (identifier)
+        iterable: (identifier)
+        body: (node_block
+          (element
+            type: (element_name)
+            (binding
+              name: (identifier)
+              value: (string_literal
+                (interpolation
+                  (identifier))
+                (string_content)
+                (interpolation
+                  (field_expr
+                    value: (identifier)
+                    field: (identifier)))))
+            (binding
+              name: (identifier)
+              value: (color_literal))
+            (states_block
+              (state_arm
+                name: (identifier)
+                condition: (binary_expr
+                  left: (identifier)
+                  right: (float_literal))
+                (binding
+                  name: (identifier)
+                  value: (color_literal))))
+            (animation
+              property: (identifier)
+              (animation_option
+                value: (duration_literal))
+              (animation_option
+                easing: (identifier))))))
+      (element
+        type: (element_name)
+        (binding
+          name: (identifier)
+          value: (rust_block
+            (rust_code)))))))
+
+==================
+Nested string interpolation and statements
+==================
+
+component HandlerTest {
+    Button {
+        text: "url://example.com \{flag ? "yes" : "no"}";
+        clicked => {
+            self.count += 1;
+            tasks[0].done = true;
+            tasks.push(Task { title: "new", });
+            if flag {
+                rust { let x = 1; };
+            }
+        }
+    }
+}
+
+---
+
+(source_file
+  (component_declaration
+    name: (type_identifier)
+    (element
+      type: (element_name)
+      (binding
+        name: (identifier)
+        value: (string_literal
+          (string_content)
+          (interpolation
+            (ternary_expr
+              condition: (identifier)
+              consequence: (string_literal
+                (string_content))
+              alternative: (string_literal
+                (string_content))))))
+      (handler
+        name: (identifier)
+        body: (statement_block
+          (assign_stmt
+            target: (assign_target
+              (self_keyword)
+              root: (identifier))
+            value: (int_literal))
+          (assign_stmt
+            target: (assign_target
+              root: (identifier)
+              index: (int_literal)
+              field: (identifier))
+            value: (boolean_literal))
+          (call_stmt
+            call: (method_call_expr
+              object: (identifier)
+              method: (identifier)
+              arguments: (argument_list
+                (struct_literal
+                  type: (type_identifier)
+                  (struct_field_init
+                    name: (identifier)
+                    value: (string_literal
+                      (string_content)))))))
+          (if_stmt
+            condition: (identifier)
+            consequence: (statement_block
+              (rust_stmt
+                (rust_block
+                  (rust_code))))))))))

@@ -1,6 +1,6 @@
 [package]
 name = "cargo-lipos"
-version = "0.5.1"
+version = "0.5.2"
 edition = "2021"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -12,8 +12,8 @@ keywords = ["lipos", "mobile", "android", "ios", "cargo-subcommand"]
 categories = ["development-tools::cargo-plugins", "gui"]
 
 [dependencies]
-lipos-android = { path = "../../libs/lipos-android", version = "0.5.1", default-features = false }
-lipos-ios = { path = "../../libs/lipos-ios", version = "0.5.1", default-features = false }
+lipos-android = { path = "../../libs/lipos-android", version = "0.5.2", default-features = false }
+lipos-ios = { path = "../../libs/lipos-ios", version = "0.5.2", default-features = false }
 
 [package.metadata.docs.rs]
 all-features = true

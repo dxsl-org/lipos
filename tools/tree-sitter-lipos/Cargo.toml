@@ -1,0 +1,47 @@
+[package]
+name = "tree-sitter-lipos"
+version = "0.5.2"
+edition = "2021"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+description = "Lipos .lipos UI language grammar for the tree-sitter parsing library"
+repository = "https://github.com/dxsl-org/lipos"
+documentation = "https://docs.rs/tree-sitter-lipos"
+readme = "README.md"
+keywords = ["lipos", "tree-sitter", "incremental", "parsing", "ui"]
+categories = ["parsing", "text-editors", "development-tools"]
+build = "bindings/rust/build.rs"
+include = [
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "README.md",
+    "Cargo.toml",
+    "bindings/rust/*",
+    "grammar.js",
+    "queries/*",
+    "extras/*",
+    "src/*",
+    "src/tree_sitter/*",
+    "tree-sitter.json",
+]
+autolib = false
+autobins = false
+autoexamples = false
+autobenches = false
+
+[lib]
+name = "tree_sitter_lipos"
+path = "bindings/rust/lib.rs"
+
+[dependencies]
+tree-sitter-language = ">=0.1.0, <0.1.8"
+
+[build-dependencies]
+cc = "1.2"
+
+[dev-dependencies]
+tree-sitter = "0.25"
+lipos-compiler = { path = "../lipos-compiler" }
+
+[package.metadata.docs.rs]
+all-features = true

@@ -7,6 +7,28 @@ version may break the API).
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-27
+
+### Added
+
+- New [`tree-sitter-lipos`](tools/tree-sitter-lipos) crate: Tree-sitter grammar
+  (ABI 14), stateless C11 external scanner (`rust { ... }` balanced blocks and
+  single-line `\{expr}` interpolated strings), and full query suite (`highlights`,
+  `injections`, `extras/rust-injections.scm` for `lipos!(r#"..."#)`, `locals`,
+  `folds`, `indents`, `textobjects`, `tags`).
+- New `lipos_compiler::analysis` module (zero external dependencies): exposes the
+  compiler's widget/sub-element/box/flex catalog and multi-file semantic analysis
+  with in-memory buffer overlays.
+- New [`lipos-lsp`](tools/lipos-lsp) crate and binary (`cargo install lipos-lsp`):
+  Language Server Protocol server for `.lipos` providing live multi-file
+  diagnostics, semantic tokens, fault-tolerant context-aware completion, hover
+  with Rust ABI signatures, go-to-definition, find references, workspace rename,
+  document symbols, folding ranges, hex color swatches, and Slint-to-Lipos
+  quick-fix code actions.
+- Editor integrations under `editors/` for Neovim, Helix, Zed, and VS Code /
+  Cursor / Antigravity (including TextMate grammars with two-way Rust ↔ `.lipos`
+  injection), documented in `docs/editor-setup.md`.
+
 ## [0.5.1] - 2026-12-26
 
 ### Added
@@ -627,6 +649,7 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
 - `examples/`: 21 feature examples, the 7GUIs tasks and four demo apps, each
   frame-checked and tested in CI.
 
+[0.5.2]: https://github.com/dxsl-org/lipos/releases/tag/v0.5.2
 [0.5.1]: https://github.com/dxsl-org/lipos/releases/tag/v0.5.1
 [0.5.0]: https://github.com/dxsl-org/lipos/releases/tag/v0.5.0
 [0.4.0]: https://github.com/dxsl-org/lipos/releases/tag/v0.4.0

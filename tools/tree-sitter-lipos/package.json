@@ -1,0 +1,18 @@
+{
+  "name": "tree-sitter-lipos",
+  "version": "0.5.2",
+  "description": "Lipos .lipos UI language grammar for tree-sitter",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dxsl-org/lipos.git",
+    "directory": "tools/tree-sitter-lipos"
+  },
+  "scripts": {
+    "generate": "tree-sitter generate --abi 14",
+    "test": "tree-sitter test"
+  },
+  "devDependencies": {
+    "tree-sitter-cli": "^0.25.0"
+  }
+}

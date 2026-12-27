@@ -1,0 +1,21 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "scopeName": "lipos.rust.injection",
+  "injectionSelector": "L:source.rust -comment -string",
+  "patterns": [
+    {
+      "name": "meta.embedded.block.lipos",
+      "begin": "\\b(?:lipos::)?lipos!\\s*\\(\\s*r(#*)\"",
+      "beginCaptures": {
+        "0": { "name": "meta.macro.lipos.rust" }
+      },
+      "end": "\"\\1\\s*\\)",
+      "endCaptures": {
+        "0": { "name": "meta.macro.lipos.rust" }
+      },
+      "patterns": [
+        { "include": "source.lipos" }
+      ]
+    }
+  ]
+}
