@@ -19,15 +19,30 @@ use crate::value::Value;
 const HANDLE: f32 = 6.0;
 /// How far an arrow key moves the handle.
 const KEY_STEP: f32 = 8.0;
+/// Fine step when Alt is held with an arrow key.
+const FINE_KEY_STEP: f32 = 1.0;
 
-/// `first` and `second` sharing the splitter's room: `ratio` (0 to 1,
-/// default 0.5) is the first pane's share. Dragging the handle, or the arrow
-/// keys while it has the focus, change it; each pane keeps at least its
-/// minimum. The splitter fills the room it gets.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SplitMode {
+    Ratio,
+    FixedFirst,
+    FixedSecond,
+}
+
+/// `first` and `second` sharing the splitter's room: either proportionally via
+/// `ratio` (0 to 1, default 0.5) or with one pixel-sized workbench pane via
+/// [`fixed_first`](Self::fixed_first) / [`fixed_second`](Self::fixed_second).
+/// Dragging the handle, arrow keys (`Alt+Arrow` for 1 px steps), or `Home` /
+/// double-clicking the handle to reset change the split; each pane keeps at
+/// least its minimum.
 pub struct Splitter {
     first: Box<dyn Node>,
     second: Box<dyn Node>,
+    mode: SplitMode,
     ratio: Value<f32>,
+    fixed_px: Option<Value<f32>>,
+    max_fixed: Option<f32>,
+    default_size: Option<f32>,
     vertical: bool,
     min_first: f32,
     min_second: f32,
@@ -42,13 +57,53 @@ impl Splitter {
         Self {
             first: first.into_node(),
             second: second.into_node(),
+            mode: SplitMode::Ratio,
             ratio: Value::constant(0.5),
+            fixed_px: None,
+            max_fixed: None,
+            default_size: None,
             vertical: false,
             min_first: 40.0,
             min_second: 40.0,
             bounds: Rect::ZERO,
             handle: Rect::ZERO,
             dragging: Cell::new(false),
+        }
+    }
+
+    /// `first` holds a pixel size (`size_px`, e.g. a 256 px sidebar) that stays
+    /// stable when the outer window resizes, compressing only when needed to
+    /// preserve `second`'s minimum floor.
+    pub fn fixed_first(
+        size_px: impl Into<Value<f32>>,
+        first: impl IntoNode,
+        second: impl IntoNode,
+    ) -> Self {
+        let size_px = size_px.into();
+        let default = *size_px.get();
+        Self {
+            mode: SplitMode::FixedFirst,
+            fixed_px: Some(size_px),
+            default_size: Some(default),
+            ..Self::new(first, second)
+        }
+    }
+
+    /// `second` holds a pixel size (`size_px`, e.g. a 560 px viewer/inspector)
+    /// that stays stable when the outer window resizes, compressing only when
+    /// needed to preserve `first`'s minimum floor.
+    pub fn fixed_second(
+        size_px: impl Into<Value<f32>>,
+        first: impl IntoNode,
+        second: impl IntoNode,
+    ) -> Self {
+        let size_px = size_px.into();
+        let default = *size_px.get();
+        Self {
+            mode: SplitMode::FixedSecond,
+            fixed_px: Some(size_px),
+            default_size: Some(default),
+            ..Self::new(first, second)
         }
     }
 
@@ -71,6 +126,20 @@ impl Splitter {
         self
     }
 
+    /// Maximum pixel size of the fixed pane in [`fixed_first`](Self::fixed_first)
+    /// or [`fixed_second`](Self::fixed_second) mode.
+    pub fn maximum_fixed(mut self, px: f32) -> Self {
+        self.max_fixed = Some(px.max(0.0));
+        self
+    }
+
+    /// Default size restored by pressing `Home` or double-clicking the handle
+    /// (pixels in fixed mode, ratio 0..1 in ratio mode).
+    pub fn default_size(mut self, value: f32) -> Self {
+        self.default_size = Some(value);
+        self
+    }
+
     /// (start, length) of the room the panes share.
     fn axis(&self) -> (f32, f32) {
         let b = self.bounds;
@@ -79,20 +148,80 @@ impl Splitter {
         (start, (len - HANDLE).max(0.0))
     }
 
-    /// The first pane's size for `ratio`, kept between the minimums.
-    fn first_size(&self, ratio: f32) -> f32 {
+    /// The first pane's laid-out size along the split axis.
+    fn current_first_size(&self) -> f32 {
         let (_, room) = self.axis();
-        let hi = (room - self.min_second).max(0.0);
-        (room * ratio).clamp(self.min_first.min(hi), hi)
+        match self.mode {
+            SplitMode::Ratio => {
+                let hi = (room - self.min_second).max(0.0);
+                (room * *self.ratio.get()).clamp(self.min_first.min(hi), hi)
+            }
+            SplitMode::FixedFirst => {
+                let desired = self.fixed_px.as_ref().map_or(self.min_first, |v| *v.get());
+                let max_allowed = (room - self.min_second).max(0.0);
+                let hi = self.max_fixed.map_or(max_allowed, |m| m.min(max_allowed));
+                desired.clamp(self.min_first.min(hi), hi)
+            }
+            SplitMode::FixedSecond => {
+                let desired_second = self.fixed_px.as_ref().map_or(self.min_second, |v| *v.get());
+                let max_second = (room - self.min_first).max(0.0);
+                let hi_second = self.max_fixed.map_or(max_second, |m| m.min(max_second));
+                let second = desired_second.clamp(self.min_second.min(hi_second), hi_second);
+                (room - second).max(0.0)
+            }
+        }
     }
 
-    /// Set the first pane's size (in pixels) as the new ratio.
+    /// Set the first pane's size (in pixels) into the bound signal.
     fn set_first(&self, size: f32) {
         let (_, room) = self.axis();
-        if room > 0.0 {
-            let ratio = self.first_size(size / room) / room;
-            if (ratio - *self.ratio.get()).abs() > f32::EPSILON {
-                self.ratio.set(ratio);
+        if room <= 0.0 {
+            return;
+        }
+        match self.mode {
+            SplitMode::Ratio => {
+                let hi = (room - self.min_second).max(0.0);
+                let clamped = size.clamp(self.min_first.min(hi), hi);
+                let ratio = clamped / room;
+                if (ratio - *self.ratio.get()).abs() > f32::EPSILON {
+                    self.ratio.set(ratio);
+                }
+            }
+            SplitMode::FixedFirst => {
+                let max_allowed = (room - self.min_second).max(0.0);
+                let hi = self.max_fixed.map_or(max_allowed, |m| m.min(max_allowed));
+                let clamped = size.clamp(self.min_first.min(hi), hi);
+                if let Some(fixed) = &self.fixed_px {
+                    if (clamped - *fixed.get()).abs() > f32::EPSILON {
+                        fixed.set(clamped);
+                    }
+                }
+            }
+            SplitMode::FixedSecond => {
+                let second = room - size;
+                let max_second = (room - self.min_first).max(0.0);
+                let hi_second = self.max_fixed.map_or(max_second, |m| m.min(max_second));
+                let clamped = second.clamp(self.min_second.min(hi_second), hi_second);
+                if let Some(fixed) = &self.fixed_px {
+                    if (clamped - *fixed.get()).abs() > f32::EPSILON {
+                        fixed.set(clamped);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Reset the split to its default size.
+    fn reset_default(&self) {
+        match self.mode {
+            SplitMode::Ratio => {
+                let target = self.default_size.unwrap_or(0.5).clamp(0.0, 1.0);
+                self.ratio.set(target);
+            }
+            SplitMode::FixedFirst | SplitMode::FixedSecond => {
+                if let (Some(fixed), Some(default)) = (&self.fixed_px, self.default_size) {
+                    fixed.set(default);
+                }
             }
         }
     }
@@ -114,7 +243,7 @@ impl Node for Splitter {
         );
         let o = constraints.origin;
         self.bounds = Rect::from_origin_size(o, size);
-        let a = self.first_size(*self.ratio.get());
+        let a = self.current_first_size();
         let tight = |at: Point, s: Size| {
             let mut c = Constraints::new(at, s);
             c.min = s;
@@ -190,15 +319,30 @@ impl Node for Splitter {
                 return true;
             }
             Event::MouseMove { pos } if self.handle.contains(*pos) => cx.set_cursor(cursor),
+            Event::DoubleClick { pos } if self.handle.contains(*pos) => {
+                self.reset_default();
+                cx.relayout();
+                return true;
+            }
             Event::MouseRelease { .. } if self.dragging.replace(false) => {
                 cx.repaint(self.handle);
                 return true;
             }
-            Event::KeyPress { key, .. } => {
-                let now = self.first_size(*self.ratio.get());
+            Event::KeyPress { key, modifiers } => {
+                if *key == KeyCode::Home {
+                    self.reset_default();
+                    cx.relayout();
+                    return true;
+                }
+                let step = if modifiers.alt || cx.modifiers().alt {
+                    FINE_KEY_STEP
+                } else {
+                    KEY_STEP
+                };
+                let now = self.current_first_size();
                 let by = match (key, self.vertical) {
-                    (KeyCode::Left, false) | (KeyCode::Up, true) => -KEY_STEP,
-                    (KeyCode::Right, false) | (KeyCode::Down, true) => KEY_STEP,
+                    (KeyCode::Left, false) | (KeyCode::Up, true) => -step,
+                    (KeyCode::Right, false) | (KeyCode::Down, true) => step,
                     _ => return false,
                 };
                 self.set_first(now + by);
@@ -234,9 +378,14 @@ impl Node for Splitter {
     }
 
     fn collect_dirty_handles(&mut self, region: DirtyRegion) -> Vec<SubscriptionHandle> {
-        alloc::vec![self
+        let r1 = region.clone();
+        let mut handles = alloc::vec![self
             .ratio
-            .subscribe(move || region.borrow_mut().request_layout())]
+            .subscribe(move || r1.borrow_mut().request_layout())];
+        if let Some(fixed) = &self.fixed_px {
+            handles.push(fixed.subscribe(move || region.borrow_mut().request_layout()));
+        }
+        handles
     }
 
     fn child_count(&self) -> usize {
@@ -257,5 +406,51 @@ impl Node for Splitter {
             1 => Some(&mut *self.second),
             _ => None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::event::Modifiers;
+    use crate::font_context::FontContext;
+    use crate::layout::{Constraints, LayoutCx};
+    use crate::signal::Signal;
+    use crate::testing::Harness;
+    use crate::theme::LIGHT_THEME;
+    use crate::widgets::Space;
+
+    #[test]
+    fn fixed_first_preserves_sidebar_px_and_compresses_at_center_floor() {
+        let sidebar = Signal::new(256.0);
+        let mut s = Splitter::fixed_first(&sidebar, Space::new(10.0, 10.0), Space::new(10.0, 10.0))
+            .minimum(180.0, 480.0)
+            .maximum_fixed(360.0);
+        let mut font = FontContext::from_fonts(crate::text::Fonts::new());
+        let mut lcx = LayoutCx::with_theme(&mut font, &LIGHT_THEME);
+
+        // Wide window (1200px): sidebar stays exactly 256px.
+        s.layout(Constraints::root(Size::new(1200.0, 600.0)), &mut lcx);
+        assert!((s.first.bounds().w - 256.0).abs() < 0.5);
+
+        // Narrow window (680px): 680 - 6 handle - 480 center floor = 194px sidebar.
+        s.layout(Constraints::root(Size::new(680.0, 600.0)), &mut lcx);
+        assert!((s.first.bounds().w - 194.0).abs() < 0.5);
+        assert!((s.second.bounds().w - 480.0).abs() < 0.5);
+    }
+
+    #[test]
+    fn alt_arrow_steps_1px_and_home_resets_to_default() {
+        let sidebar = Signal::new(256.0);
+        let s = Splitter::fixed_first(&sidebar, Space::new(10.0, 10.0), Space::new(10.0, 10.0))
+            .minimum(180.0, 200.0)
+            .default_size(256.0);
+        let mut h = Harness::new(s, (800, 400));
+        h.frame();
+        h.press(KeyCode::Tab);
+        h.press_with(KeyCode::Right, Modifiers::new(false, false, true, false));
+        assert!((*sidebar.get() - 257.0).abs() < 0.1);
+        h.press(KeyCode::Home);
+        assert!((*sidebar.get() - 256.0).abs() < 0.1);
     }
 }

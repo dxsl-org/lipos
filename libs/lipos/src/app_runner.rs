@@ -333,9 +333,12 @@ impl App {
     /// pops its history). Returns `true` when the app handled it, `false` when
     /// the host OS should handle it (e.g. minimise or close).
     pub fn back_requested(&mut self) -> bool {
-        if !self.overlays.is_empty() {
-            self.pop_top();
-            self.drain_action_queue();
+        if let Some(top) = self.overlays.last() {
+            let allow = top.can_dismiss.as_ref().is_none_or(|f| f());
+            if allow {
+                self.pop_top();
+                self.drain_action_queue();
+            }
             return true;
         }
         let platform = Rc::clone(&self.platform);
@@ -351,6 +354,20 @@ impl App {
     /// keyboard focus until it is popped (Escape pops it).
     pub fn push_modal(&mut self, widget: impl crate::node::IntoNode) {
         self.overlays.push(OverlayEntry::modal(widget.into_node()));
+        self.layout_dirty = true;
+    }
+
+    /// Like [`push_modal`](Self::push_modal), with a guard consulted before
+    /// Escape or system Back pops the overlay.
+    pub fn push_modal_guarded(
+        &mut self,
+        widget: impl crate::node::IntoNode,
+        can_dismiss: impl Fn() -> bool + 'static,
+    ) {
+        self.overlays.push(OverlayEntry::modal_guarded(
+            widget.into_node(),
+            Rc::new(can_dismiss),
+        ));
         self.layout_dirty = true;
     }
 

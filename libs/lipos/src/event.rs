@@ -580,6 +580,19 @@ impl<'a> EventCx<'a> {
         self.push(OverlayEntry::modal(widget.into_node()));
     }
 
+    /// Like [`push_modal`](Self::push_modal), but Escape / system Back consults
+    /// `can_dismiss` before popping; returning `false` keeps the modal open.
+    pub fn push_modal_guarded(
+        &self,
+        widget: impl IntoNode,
+        can_dismiss: impl Fn() -> bool + 'static,
+    ) {
+        self.push(OverlayEntry::modal_guarded(
+            widget.into_node(),
+            alloc::rc::Rc::new(can_dismiss),
+        ));
+    }
+
     /// Show `widget` as a popup after this event pass: input it does not use
     /// passes to the tree below, and a press outside it closes it.
     pub fn push_popup(&self, widget: impl IntoNode) {
