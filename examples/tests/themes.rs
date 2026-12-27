@@ -45,6 +45,8 @@ fn frames(set: fn(&mut App)) -> Vec<Vec<u8>> {
     let mut ui = Harness::new(gallery(), SIZE);
     set(ui.app());
     let mut out = vec![ui.frame()];
+    // Dropdown is first in focus order; two Tabs reach Button as recorded.
+    ui.press(KeyCode::Tab);
     ui.press(KeyCode::Tab);
     out.push(ui.frame());
     ui.hover(30.0, 50.0);
