@@ -8,14 +8,17 @@ use core::cell::Cell;
 
 use lipos_raster::icons::LineIcon;
 
+use super::menu::{Menu, MenuPopup};
 use super::touch_scroll::{TouchScrollAction, TouchScroller};
-use crate::canvas::Paint;
+use crate::canvas::{Color, Paint, Radii};
 use crate::dirty::{Clock, DirtyRegion};
 use crate::event::{Event, EventCx, KeyCode, MouseButton, ScrollUnit};
 use crate::layout::{Constraints, Length, Point, Rect, Size};
 use crate::node::Node;
+use crate::popup::Placement;
 use crate::render_ctx::RenderCtx;
 use crate::signal::SubscriptionHandle;
+use crate::text::TextStyle;
 use crate::value::Value;
 use crate::widgets::icon_draw::{paint_chevron, paint_line_icon};
 
@@ -34,6 +37,14 @@ pub struct TreeNode {
     pub icon: Option<LineIcon>,
     /// Whether this branch starts expanded.
     pub expanded: bool,
+    /// Explicit flag indicating this node has lazy/unloaded children even when
+    /// `children` is currently empty (shows an expand chevron and fires
+    /// [`TreeView::on_toggled`]).
+    pub has_children: bool,
+    /// Optional right-aligned colored badge (e.g. git status `"M"`, `"A"`, `"?"`).
+    pub badge: Option<(String, Color)>,
+    /// Optional tooltip string (e.g. full path).
+    pub tooltip: Option<String>,
     /// Child nodes under this node.
     pub children: Vec<TreeNode>,
 }
@@ -45,6 +56,9 @@ impl TreeNode {
             label: label.into(),
             icon: None,
             expanded: false,
+            has_children: false,
+            badge: None,
+            tooltip: None,
             children: Vec::new(),
         }
     }
@@ -58,6 +72,24 @@ impl TreeNode {
     /// Whether this branch starts expanded (default: `false`).
     pub fn expanded(mut self, expanded: bool) -> Self {
         self.expanded = expanded;
+        self
+    }
+
+    /// Mark this node as expandable even before `children` are loaded.
+    pub fn has_children(mut self, has_children: bool) -> Self {
+        self.has_children = has_children;
+        self
+    }
+
+    /// Attach a right-aligned colored badge pill.
+    pub fn badge(mut self, text: impl Into<String>, color: Color) -> Self {
+        self.badge = Some((text.into(), color));
+        self
+    }
+
+    /// Attach a tooltip description.
+    pub fn tooltip(mut self, text: impl Into<String>) -> Self {
+        self.tooltip = Some(text.into());
         self
     }
 
@@ -82,9 +114,13 @@ struct VisibleRow {
     depth: usize,
     label: String,
     icon: Option<LineIcon>,
+    badge: Option<(String, Color)>,
+    tooltip: Option<String>,
     has_children: bool,
     expanded: bool,
 }
+
+type TreeContextMenu = Rc<dyn Fn(i32, Point) -> Option<Menu>>;
 
 /// Hierarchical virtualized tree view with keyboard & pointer navigation.
 ///
@@ -97,6 +133,7 @@ pub struct TreeView {
     /// Per-node expand overrides indexed by DFS pre-order index.
     overrides: Vec<Option<bool>>,
     item_height: f32,
+    show_chevrons: bool,
     width: Length,
     height: Length,
     scroll_y: Cell<f32>,
@@ -105,6 +142,8 @@ pub struct TreeView {
     hovered_row: Option<usize>,
     on_select: Option<Box<dyn Fn(i32)>>,
     on_activate: Option<Box<dyn Fn(i32)>>,
+    on_toggle: Option<Box<dyn Fn(i32, bool)>>,
+    on_context_menu: Option<TreeContextMenu>,
     bounds: Cell<Rect>,
     visible: Vec<VisibleRow>,
 }
@@ -125,6 +164,7 @@ impl TreeView {
             roots: Value::constant(Vec::new()),
             overrides: Vec::new(),
             item_height: 28.0,
+            show_chevrons: true,
             width: Length::Fill,
             height: Length::Fixed(180.0),
             scroll_y: Cell::new(0.0),
@@ -133,6 +173,8 @@ impl TreeView {
             hovered_row: None,
             on_select: None,
             on_activate: None,
+            on_toggle: None,
+            on_context_menu: None,
             bounds: Cell::new(Rect::ZERO),
             visible: Vec::new(),
         }
@@ -186,6 +228,26 @@ impl TreeView {
         self
     }
 
+    /// Show or hide expand/collapse chevrons (default: `true`).
+    pub fn show_chevrons(mut self, show: bool) -> Self {
+        self.show_chevrons = show;
+        self
+    }
+
+    /// Callback fired with `(dfs_index, expanded)` whenever a branch expands
+    /// or collapses (useful for lazy directory loading when `has_children` is
+    /// `true` and `children` is initially empty).
+    pub fn on_toggled(mut self, f: impl Fn(i32, bool) + 'static) -> Self {
+        self.on_toggle = Some(Box::new(f));
+        self
+    }
+
+    /// Callback invoked lazily on right-clicking a row (`(dfs_index, window_pos) -> Option<Menu>`).
+    pub fn on_context_menu(mut self, f: impl Fn(i32, Point) -> Option<Menu> + 'static) -> Self {
+        self.on_context_menu = Some(Rc::new(f));
+        self
+    }
+
     /// Let `handle.focus()` give this tree the keyboard focus.
     pub fn focus_handle(mut self, handle: &crate::FocusHandle) -> Self {
         self.focus = Some(handle.clone());
@@ -207,7 +269,7 @@ impl TreeView {
             for n in nodes {
                 let idx = *next_idx;
                 *next_idx += 1;
-                let has_children = !n.children.is_empty();
+                let has_children = n.has_children || !n.children.is_empty();
                 let expanded = overrides.get(idx).and_then(|o| *o).unwrap_or(n.expanded);
                 out.push(VisibleRow {
                     index: idx,
@@ -215,10 +277,12 @@ impl TreeView {
                     depth,
                     label: n.label.clone(),
                     icon: n.icon,
+                    badge: n.badge.clone(),
+                    tooltip: n.tooltip.clone(),
                     has_children,
                     expanded,
                 });
-                if has_children {
+                if !n.children.is_empty() {
                     if expanded {
                         walk(&n.children, Some(idx), depth + 1, next_idx, overrides, out);
                     } else {
@@ -273,6 +337,9 @@ impl TreeView {
         }
         self.overrides[index] = Some(expanded);
         self.rebuild_visible();
+        if let Some(cb) = &self.on_toggle {
+            cb(index as i32, expanded);
+        }
     }
 
     fn select(&mut self, index: i32) {
@@ -361,6 +428,7 @@ impl Node for TreeView {
         let visible_count = (b.h / self.item_height) as usize + 2;
         let end = (first + visible_count).min(self.visible.len());
         let selected = *self.selected.get();
+        let mut hovered_tip: Option<(Rect, &str)> = None;
 
         for vis_i in first..end {
             let row = &self.visible[vis_i];
@@ -372,13 +440,20 @@ impl Node for TreeView {
             } else if self.hovered_row == Some(vis_i) {
                 cx.canvas.fill_rect(row_rect, theme.button_hovered());
             }
+            if self.hovered_row == Some(vis_i) {
+                if let Some(tip) = row.tooltip.as_deref() {
+                    hovered_tip = Some((row_rect, tip));
+                }
+            }
 
             let mut x = b.x + PAD_X + row.depth as f32 * INDENT;
-            if row.has_children {
-                let chev = Rect::new(x, ry + (self.item_height - 14.0) * 0.5, 14.0, 14.0);
-                paint_chevron(cx.canvas, chev, row.expanded, theme.text_secondary());
+            if self.show_chevrons {
+                if row.has_children {
+                    let chev = Rect::new(x, ry + (self.item_height - 14.0) * 0.5, 14.0, 14.0);
+                    paint_chevron(cx.canvas, chev, row.expanded, theme.text_secondary());
+                }
+                x += CHEVRON_W + 2.0;
             }
-            x += CHEVRON_W + 2.0;
 
             if let Some(icon) = row.icon {
                 let ir = Rect::new(x, ry + (self.item_height - ICON_W) * 0.5, ICON_W, ICON_W);
@@ -393,6 +468,29 @@ impl Node for TreeView {
             };
             let ty = ry + (self.item_height - cx.line_height()) * 0.5;
             cx.draw_text(Point::new(x, ty), &row.label, fg);
+
+            if let Some((badge_text, badge_color)) = &row.badge {
+                let bs = TextStyle {
+                    size: Some(11.0),
+                    ..TextStyle::default()
+                };
+                let bo = cx.font.options(&bs);
+                let run = cx.font.fonts().shape(badge_text, bo.font, bo.px);
+                let bw = run.width + 8.0;
+                let bh = (run.line_height + 4.0).min(self.item_height - 6.0);
+                let bx = b.x + b.w - bw - 10.0;
+                let by = ry + (self.item_height - bh) * 0.5;
+                cx.canvas.fill_round_rect(
+                    Rect::new(bx, by, bw, bh),
+                    Radii::all(4.0),
+                    &Paint::from(badge_color.with_alpha(32)),
+                );
+                cx.draw_run(
+                    Point::new(bx + 4.0, by + (bh - run.line_height) * 0.5),
+                    &run,
+                    *badge_color,
+                );
+            }
         }
 
         let total_h = self.visible.len() as f32 * self.item_height;
@@ -407,6 +505,31 @@ impl Node for TreeView {
         }
 
         cx.canvas.pop_clip();
+        if let Some((row_rect, tip_text)) = hovered_tip {
+            let tw = cx.measure(tip_text) + 12.0;
+            let th = cx.line_height() + 8.0;
+            let tip_y = if row_rect.y - th - 2.0 >= b.y {
+                row_rect.y - th - 2.0
+            } else {
+                (row_rect.y + row_rect.h + 2.0).min((b.y + b.h - th).max(b.y))
+            };
+            let tip = Rect::new(
+                (row_rect.x + PAD_X).min((b.x + b.w - tw).max(b.x)),
+                tip_y,
+                tw.min(b.w),
+                th,
+            );
+            crate::theme::draw_elevation(cx, crate::theme::Elevation::Popup, tip, Radii::all(4.0));
+            cx.canvas
+                .fill_round_rect(tip, Radii::all(4.0), &Paint::from(theme.surface()));
+            cx.canvas
+                .stroke_round_rect(tip, Radii::all(4.0), 1.0, &Paint::from(theme.border()));
+            cx.draw_text(
+                Point::new(tip.x + 6.0, tip.y + 4.0),
+                tip_text,
+                theme.text_primary(),
+            );
+        }
         cx.canvas
             .stroke_round_rect(b, radii, 1.0, &Paint::from(theme.border()));
     }
@@ -494,6 +617,23 @@ impl Node for TreeView {
                 pos,
                 button: MouseButton::Left,
             } => self.tap_row(*pos, cx),
+            Event::MousePress {
+                pos,
+                button: MouseButton::Right,
+            } => {
+                if let (Some(vis_i), Some(build)) =
+                    (self.row_at(*pos), self.on_context_menu.clone())
+                {
+                    let idx = self.visible[vis_i].index as i32;
+                    self.select(idx);
+                    if let Some(menu) = build(idx, *pos) {
+                        let popup = MenuPopup::new(Rc::new(menu), 0, None);
+                        cx.push_menu_at(Rect::ZERO, Placement::At(*pos), popup);
+                        return true;
+                    }
+                }
+                false
+            }
             Event::DoubleClick { pos } => {
                 let Some(vis_i) = self.row_at(*pos) else {
                     return false;
@@ -721,5 +861,51 @@ mod tests {
         assert_eq!(activated.get(), 0);
         assert!(send(&mut tree, &Event::DoubleClick { pos }));
         assert_eq!(activated.get(), 1);
+    }
+
+    #[test]
+    fn lazy_has_children_fires_on_toggled_and_right_click_opens_context_menu() {
+        use super::super::menu::MenuItem;
+        use crate::testing::Harness;
+        use core::cell::RefCell;
+
+        let toggled = Rc::new(RefCell::new(Vec::new()));
+        let menu_clicked = Rc::new(Cell::new(0usize));
+        let t_cb = toggled.clone();
+        let m_cb = menu_clicked.clone();
+
+        let tree = TreeView::new()
+            .item(
+                TreeNode::new("src")
+                    .has_children(true)
+                    .badge("M", Color::rgb(200, 140, 0))
+                    .tooltip("/repo/src"),
+            )
+            .on_toggled(move |idx, exp| t_cb.borrow_mut().push((idx, exp)))
+            .on_context_menu(move |_idx, _pos| {
+                let mc = m_cb.clone();
+                Some(
+                    Menu::new("").item(MenuItem::new("Rename").on_activated(move || {
+                        mc.set(mc.get() + 1);
+                    })),
+                )
+            });
+
+        let mut h = Harness::new(tree, (260, 180));
+        h.frame();
+
+        // Click chevron on row 0 -> fires on_toggled(0, true) even though children is empty.
+        h.click(12.0, 14.0);
+        assert_eq!(*toggled.borrow(), [(0, true)]);
+
+        // Right-click row 0 -> opens context menu; press Enter on first item.
+        h.send(&[Event::MousePress {
+            pos: Point::new(50.0, 14.0),
+            button: MouseButton::Right,
+        }]);
+        h.frame();
+        h.press(KeyCode::Down);
+        h.press(KeyCode::Enter);
+        assert_eq!(menu_clicked.get(), 1);
     }
 }

@@ -23,6 +23,8 @@ use crate::widgets::TextEdit;
 
 const INPUT_PAD: f32 = 8.0;
 const ROW_H: f32 = 32.0;
+const SECTION_H: f32 = 22.0;
+const SUBTITLE_EXTRA_H: f32 = 16.0;
 
 /// One structured command in a [`CommandPalette`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,6 +32,11 @@ const ROW_H: f32 = 32.0;
 pub struct CommandItem {
     /// Display title.
     pub title: String,
+    /// Optional muted second line rendered below `title`.
+    pub subtitle: Option<String>,
+    /// Optional section group header (consecutive items sharing `section` appear
+    /// under one non-selectable section header).
+    pub section: Option<String>,
     /// Optional shortcut hint shown on the right (e.g. `"Ctrl+S"`).
     pub shortcut: Option<String>,
     /// Optional category prefix (e.g. `"File"`).
@@ -43,10 +50,24 @@ impl CommandItem {
     pub fn new(title: impl Into<String>) -> Self {
         Self {
             title: title.into(),
+            subtitle: None,
+            section: None,
             shortcut: None,
             category: None,
             icon: None,
         }
+    }
+
+    /// Muted secondary line rendered below the title.
+    pub fn subtitle(mut self, text: impl Into<String>) -> Self {
+        self.subtitle = Some(text.into());
+        self
+    }
+
+    /// Group this item under a non-selectable section header.
+    pub fn section(mut self, name: impl Into<String>) -> Self {
+        self.section = Some(name.into());
+        self
     }
 
     /// Shortcut hint displayed on the right.
@@ -122,21 +143,37 @@ fn fuzzy_score(haystack: &str, needle: &str) -> Option<i32> {
 type OnActivate = RefCell<Option<Box<dyn Fn(i32)>>>;
 type OnDismiss = RefCell<Option<Box<dyn Fn()>>>;
 
+enum PaletteRow {
+    Section(String),
+    Match { vis_idx: usize, orig_idx: usize },
+}
+
+struct PlacedPaletteRow {
+    kind: PaletteRow,
+    y: f32,
+    h: f32,
+}
+
 struct Shared {
     items: Value<Vec<String>>,
-    commands: RefCell<Vec<CommandItem>>,
+    commands: RefCell<Value<Vec<CommandItem>>>,
+    external_filter: Cell<bool>,
     query_sig: RefCell<Signal<String>>,
     highlight: Signal<usize>,
     matches: RefCell<Vec<usize>>,
+    rows: RefCell<Vec<PlacedPaletteRow>>,
+    content_h: Cell<f32>,
     on_activate: OnActivate,
+    on_secondary: OnActivate,
     on_dismiss: OnDismiss,
 }
 
 impl Shared {
     fn entry_count(&self) -> usize {
         let cmds = self.commands.borrow();
-        if !cmds.is_empty() {
-            cmds.len()
+        let n = cmds.get().len();
+        if n > 0 {
+            n
         } else {
             self.items.get().len()
         }
@@ -144,7 +181,8 @@ impl Shared {
 
     fn entry_text(&self, i: usize) -> String {
         let cmds = self.commands.borrow();
-        if let Some(c) = cmds.get(i) {
+        let list = cmds.get();
+        if let Some(c) = list.get(i) {
             match &c.category {
                 Some(cat) => alloc::format!("{cat}: {}", c.title),
                 None => c.title.clone(),
@@ -157,15 +195,58 @@ impl Shared {
     fn refilter(&self) {
         let q = self.query_sig.borrow().get().clone();
         let n = self.entry_count();
-        let mut scored: Vec<(usize, i32)> = (0..n)
-            .filter_map(|i| fuzzy_score(&self.entry_text(i), &q).map(|s| (i, s)))
-            .collect();
-        if !q.is_empty() {
-            scored.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-        }
-        let ids: Vec<usize> = scored.into_iter().map(|(i, _)| i).collect();
+        let ids: Vec<usize> = if self.external_filter.get() {
+            (0..n).collect()
+        } else {
+            let mut scored: Vec<(usize, i32)> = (0..n)
+                .filter_map(|i| fuzzy_score(&self.entry_text(i), &q).map(|s| (i, s)))
+                .collect();
+            if !q.is_empty() {
+                scored.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+            }
+            scored.into_iter().map(|(i, _)| i).collect()
+        };
         let len = ids.len();
+        let mut rows = Vec::new();
+        let mut y = 0.0;
+        let mut last_section: Option<String> = None;
+        let cmds = self.commands.borrow();
+        let cmd_list = cmds.get();
+        for (vis_idx, &orig_idx) in ids.iter().enumerate() {
+            let (sec, has_sub) = match cmd_list.get(orig_idx) {
+                Some(c) => (c.section.as_deref(), c.subtitle.is_some()),
+                None => (None, false),
+            };
+            if let Some(sec) = sec {
+                if last_section.as_deref() != Some(sec) {
+                    rows.push(PlacedPaletteRow {
+                        kind: PaletteRow::Section(String::from(sec)),
+                        y,
+                        h: SECTION_H,
+                    });
+                    y += SECTION_H;
+                    last_section = Some(String::from(sec));
+                }
+            } else {
+                last_section = None;
+            }
+            let h = if has_sub {
+                ROW_H + SUBTITLE_EXTRA_H
+            } else {
+                ROW_H
+            };
+            rows.push(PlacedPaletteRow {
+                kind: PaletteRow::Match { vis_idx, orig_idx },
+                y,
+                h,
+            });
+            y += h;
+        }
+        drop(cmd_list);
+        drop(cmds);
         *self.matches.borrow_mut() = ids;
+        *self.rows.borrow_mut() = rows;
+        self.content_h.set(y);
         if len == 0 || *self.highlight.get() >= len {
             self.highlight.set(0);
         }
@@ -180,14 +261,25 @@ impl Shared {
             }
         }
     }
+
+    fn activate_secondary(&self) {
+        let h = *self.highlight.get();
+        let orig = self.matches.borrow().get(h).copied();
+        if let Some(idx) = orig {
+            if let Some(cb) = &*self.on_secondary.borrow() {
+                cb(idx as i32);
+            }
+        }
+    }
 }
 
-/// Searchable fuzzy-filtered command palette.
+/// Searchable fuzzy-filtered or externally-filtered command palette.
 pub struct CommandPalette {
     shared: Rc<Shared>,
     query: Value<String>,
     input: Box<dyn Node>,
     placeholder: Signal<String>,
+    empty_text: Value<String>,
     width: Length,
     height: Length,
     scroll_y: f32,
@@ -206,10 +298,18 @@ impl CommandPalette {
     ) -> Box<dyn Node> {
         let s_edit = shared.clone();
         let s_sub = shared.clone();
+        let s_key = shared.clone();
         let mut field = TextEdit::new(Signal::clone(query))
             .placeholder(placeholder)
             .width(Length::Fill)
             .on_edited(move |_| s_edit.refilter())
+            .on_key_down(move |ev| {
+                if ev.key == "Enter" && ev.shift && s_key.on_secondary.borrow().is_some() {
+                    s_key.activate_secondary();
+                    return true;
+                }
+                false
+            })
             .on_submitted(move |_| s_sub.activate_highlighted());
         if let Some(f) = focus {
             field = field.focus_handle(f);
@@ -232,11 +332,15 @@ impl CommandPalette {
         let placeholder = Signal::new(String::from("Type a command…"));
         let shared = Rc::new(Shared {
             items: items.into(),
-            commands: RefCell::new(Vec::new()),
+            commands: RefCell::new(Value::constant(Vec::new())),
+            external_filter: Cell::new(false),
             query_sig: RefCell::new(Signal::clone(&query)),
             highlight: Signal::new(0),
             matches: RefCell::new(Vec::new()),
+            rows: RefCell::new(Vec::new()),
+            content_h: Cell::new(0.0),
             on_activate: RefCell::new(None),
+            on_secondary: RefCell::new(None),
             on_dismiss: RefCell::new(None),
         });
         shared.refilter();
@@ -246,6 +350,7 @@ impl CommandPalette {
             query,
             input,
             placeholder,
+            empty_text: Value::constant(String::from("No matching commands")),
             width: Length::Fixed(360.0),
             height: Length::Fixed(240.0),
             scroll_y: 0.0,
@@ -256,10 +361,40 @@ impl CommandPalette {
         }
     }
 
-    /// Supply structured [`CommandItem`]s (with icons, categories, and shortcuts).
+    /// Supply structured [`CommandItem`]s (with icons, sections, subtitles,
+    /// categories, and shortcuts).
     pub fn commands(self, commands: Vec<CommandItem>) -> Self {
-        *self.shared.commands.borrow_mut() = commands;
+        *self.shared.commands.borrow_mut() = Value::constant(commands);
         self.shared.refilter();
+        self
+    }
+
+    /// Bind reactive structured [`CommandItem`]s (ideal for async/daemon search
+    /// results together with [`external_filter`](Self::external_filter)).
+    pub fn commands_value(self, commands: impl Into<Value<Vec<CommandItem>>>) -> Self {
+        *self.shared.commands.borrow_mut() = commands.into();
+        self.shared.refilter();
+        self
+    }
+
+    /// When `true`, display items in their provided order without applying the
+    /// built-in local fuzzy filter (preserves async/semantic search results).
+    pub fn external_filter(self, external: bool) -> Self {
+        self.shared.external_filter.set(external);
+        self.shared.refilter();
+        self
+    }
+
+    /// Custom message shown when no results are present (e.g. localized
+    /// searching/empty states).
+    pub fn empty_text(mut self, text: impl Into<Value<String>>) -> Self {
+        self.empty_text = text.into();
+        self
+    }
+
+    /// Callback fired with the highlighted item's original index on `Shift+Enter`.
+    pub fn on_secondary_selected(self, f: impl Fn(i32) + 'static) -> Self {
+        *self.shared.on_secondary.borrow_mut() = Some(Box::new(f));
         self
     }
 
@@ -312,8 +447,16 @@ impl CommandPalette {
 
     fn reveal_highlighted(&mut self) {
         let hl = *self.shared.highlight.get();
-        let top = hl as f32 * ROW_H;
-        let bot = top + ROW_H;
+        let rows = self.shared.rows.borrow();
+        let Some(row) = rows
+            .iter()
+            .find(|r| matches!(r.kind, PaletteRow::Match { vis_idx, .. } if vis_idx == hl))
+        else {
+            return;
+        };
+        let top = row.y;
+        let bot = row.y + row.h;
+        drop(rows);
         let view_h = self.list_rect.get().h;
         if top < self.scroll_y {
             self.scroll_y = top;
@@ -324,8 +467,7 @@ impl CommandPalette {
     }
 
     fn max_scroll(&self) -> f32 {
-        let total = self.shared.matches.borrow().len() as f32 * ROW_H;
-        (total - self.list_rect.get().h).max(0.0)
+        (self.shared.content_h.get() - self.list_rect.get().h).max(0.0)
     }
 
     fn row_at(&self, pos: Point) -> Option<usize> {
@@ -333,8 +475,17 @@ impl CommandPalette {
         if !lr.contains(pos) {
             return None;
         }
-        let idx = ((pos.y - lr.y + self.scroll_y) / ROW_H) as usize;
-        (idx < self.shared.matches.borrow().len()).then_some(idx)
+        let y = pos.y - lr.y + self.scroll_y;
+        self.shared.rows.borrow().iter().find_map(|r| {
+            if y >= r.y && y < r.y + r.h {
+                match r.kind {
+                    PaletteRow::Match { vis_idx, .. } => Some(vis_idx),
+                    PaletteRow::Section(_) => None,
+                }
+            } else {
+                None
+            }
+        })
     }
 }
 
@@ -409,79 +560,107 @@ impl Node for CommandPalette {
         cx.canvas.push_clip(lr, Radii::ZERO);
         let matches = self.shared.matches.borrow();
         if matches.is_empty() {
-            let empty = "No matching commands";
-            let tx = lr.x + (lr.w - cx.measure(empty)) * 0.5;
+            let empty = self.empty_text.get();
+            let tx = lr.x + (lr.w - cx.measure(&empty)) * 0.5;
             let ty = lr.y + 18.0;
-            cx.draw_text(Point::new(tx, ty), empty, theme.text_secondary());
+            cx.draw_text(Point::new(tx, ty), &empty, theme.text_secondary());
         } else {
             let hl = *self.shared.highlight.get();
-            let cmds = self.shared.commands.borrow();
+            let cmds_val = self.shared.commands.borrow();
+            let cmds = cmds_val.get();
             let items = self.shared.items.get();
-            let first = (self.scroll_y / ROW_H) as usize;
-            let count = (lr.h / ROW_H) as usize + 2;
-            let end = (first + count).min(matches.len());
+            let rows = self.shared.rows.borrow();
             let sc_style = TextStyle {
                 size: Some(11.0),
                 family: FontFamily::Mono,
                 ..TextStyle::default()
             };
             let sco = cx.font.options(&sc_style);
+            let sub_style = TextStyle {
+                size: Some((cx.font.size_px() - 2.0).max(10.0)),
+                ..TextStyle::default()
+            };
+            let sub_o = cx.font.options(&sub_style);
 
-            for vis_i in first..end {
-                let orig = matches[vis_i];
-                let ry = lr.y + vis_i as f32 * ROW_H - self.scroll_y;
-                let row = Rect::new(lr.x, ry, lr.w, ROW_H);
-                if vis_i == hl {
-                    cx.canvas.fill_rect(row, theme.list_selected_bg());
-                } else if self.hovered_row == Some(vis_i) {
-                    cx.canvas.fill_rect(row, theme.button_hovered());
+            for placed in rows.iter() {
+                let ry = lr.y + placed.y - self.scroll_y;
+                if ry + placed.h < lr.y || ry > lr.y + lr.h {
+                    continue;
                 }
-                let mut x = row.x + 10.0;
-                if let Some(cmd) = cmds.get(orig) {
-                    if let Some(icon) = cmd.icon {
-                        let ir = Rect::new(x, ry + (ROW_H - 16.0) * 0.5, 16.0, 16.0);
-                        paint_line_icon(cx.canvas, icon, ir, theme.text_secondary());
-                        x += 22.0;
-                    }
-                    if let Some(cat) = &cmd.category {
-                        let cat_s = alloc::format!("{cat} › ");
-                        cx.draw_text(
-                            Point::new(x, ry + (ROW_H - cx.line_height()) * 0.5),
-                            &cat_s,
-                            theme.text_secondary(),
-                        );
-                        x += cx.measure(&cat_s);
-                    }
-                    cx.draw_text(
-                        Point::new(x, ry + (ROW_H - cx.line_height()) * 0.5),
-                        &cmd.title,
-                        theme.text_primary(),
-                    );
-                    if let Some(sc) = &cmd.shortcut {
-                        let run = cx.font.fonts().shape(sc, sco.font, sco.px);
-                        let badge = Rect::new(
-                            row.x + row.w - run.width - 20.0,
-                            ry + (ROW_H - (run.line_height + 4.0)) * 0.5,
-                            run.width + 10.0,
-                            run.line_height + 4.0,
-                        );
-                        cx.canvas.fill_round_rect(
-                            badge,
-                            Radii::all(4.0),
-                            &Paint::from(theme.button_normal()),
-                        );
+                match &placed.kind {
+                    PaletteRow::Section(title) => {
+                        let run = cx.font.fonts().shape(title, sub_o.font, sub_o.px);
                         cx.draw_run(
-                            Point::new(badge.x + 5.0, badge.y + 2.0),
+                            Point::new(lr.x + 10.0, ry + (placed.h - run.line_height) * 0.5),
                             &run,
                             theme.text_secondary(),
                         );
                     }
-                } else if let Some(label) = items.get(orig) {
-                    cx.draw_text(
-                        Point::new(x, ry + (ROW_H - cx.line_height()) * 0.5),
-                        label,
-                        theme.text_primary(),
-                    );
+                    PaletteRow::Match { vis_idx, orig_idx } => {
+                        let row = Rect::new(lr.x, ry, lr.w, placed.h);
+                        if *vis_idx == hl {
+                            cx.canvas.fill_rect(row, theme.list_selected_bg());
+                        } else if self.hovered_row == Some(*vis_idx) {
+                            cx.canvas.fill_rect(row, theme.button_hovered());
+                        }
+                        let mut x = row.x + 10.0;
+                        if let Some(cmd) = cmds.get(*orig_idx) {
+                            if let Some(icon) = cmd.icon {
+                                let ir = Rect::new(x, ry + (placed.h - 16.0) * 0.5, 16.0, 16.0);
+                                paint_line_icon(cx.canvas, icon, ir, theme.text_secondary());
+                                x += 22.0;
+                            }
+                            let text_x = x;
+                            let title_y = if cmd.subtitle.is_some() {
+                                ry + 5.0
+                            } else {
+                                ry + (placed.h - cx.line_height()) * 0.5
+                            };
+                            if let Some(cat) = &cmd.category {
+                                let cat_s = alloc::format!("{cat} › ");
+                                cx.draw_text(
+                                    Point::new(x, title_y),
+                                    &cat_s,
+                                    theme.text_secondary(),
+                                );
+                                x += cx.measure(&cat_s);
+                            }
+                            cx.draw_text(Point::new(x, title_y), &cmd.title, theme.text_primary());
+                            if let Some(sub) = &cmd.subtitle {
+                                let run = cx.font.fonts().shape(sub, sub_o.font, sub_o.px);
+                                cx.draw_run(
+                                    Point::new(text_x, title_y + cx.line_height()),
+                                    &run,
+                                    theme.text_secondary(),
+                                );
+                            }
+                            if let Some(sc) = &cmd.shortcut {
+                                let run = cx.font.fonts().shape(sc, sco.font, sco.px);
+                                let badge = Rect::new(
+                                    row.x + row.w - run.width - 20.0,
+                                    ry + (placed.h - (run.line_height + 4.0)) * 0.5,
+                                    run.width + 10.0,
+                                    run.line_height + 4.0,
+                                );
+                                cx.canvas.fill_round_rect(
+                                    badge,
+                                    Radii::all(4.0),
+                                    &Paint::from(theme.button_normal()),
+                                );
+                                cx.draw_run(
+                                    Point::new(badge.x + 5.0, badge.y + 2.0),
+                                    &run,
+                                    theme.text_secondary(),
+                                );
+                            }
+                        } else if let Some(label) = items.get(*orig_idx) {
+                            cx.draw_text(
+                                Point::new(x, ry + (placed.h - cx.line_height()) * 0.5),
+                                label,
+                                theme.text_primary(),
+                            );
+                        }
+                    }
                 }
             }
         }
@@ -573,10 +752,17 @@ impl Node for CommandPalette {
         let r2 = region.clone();
         let s2 = self.shared.clone();
         let r3 = region.clone();
+        let r4 = region.clone();
+        let s4 = self.shared.clone();
+        let r5 = region.clone();
         alloc::vec![
             self.shared.items.subscribe(move || {
                 s1.refilter();
                 r1.borrow_mut().mark(b);
+            }),
+            self.shared.commands.borrow().subscribe(move || {
+                s4.refilter();
+                r4.borrow_mut().mark(b);
             }),
             self.query.subscribe(move || {
                 s2.refilter();
@@ -585,6 +771,7 @@ impl Node for CommandPalette {
             self.shared
                 .highlight
                 .subscribe(move || r3.borrow_mut().mark(b)),
+            self.empty_text.subscribe(move || r5.borrow_mut().mark(b)),
         ]
     }
 
@@ -660,5 +847,39 @@ mod tests {
         h.frame();
         h.press(KeyCode::Enter);
         assert_eq!(picked.get(), 0);
+    }
+
+    #[test]
+    fn external_filter_sections_subtitles_and_shift_enter_secondary_action() {
+        let q = Signal::new(String::from("ngữ nghĩa không khớp ASCII"));
+        let cmds = Signal::new(alloc::vec![
+            CommandItem::new("Semantic Hit A")
+                .subtitle("session-1")
+                .section("Hội thoại"),
+            CommandItem::new("Semantic Hit B")
+                .subtitle("docs/guide.md")
+                .section("Tài liệu"),
+        ]);
+        let secondary = Rc::new(Cell::new(-1));
+        let sec = secondary.clone();
+        let fh = crate::FocusHandle::new();
+        let mut h = Harness::new(
+            CommandPalette::new(Vec::<String>::new())
+                .commands_value(&cmds)
+                .query(&q)
+                .external_filter(true)
+                .empty_text("Không có kết quả")
+                .focus_handle(&fh)
+                .on_secondary_selected(move |i| sec.set(i)),
+            (400, 260),
+        );
+        fh.focus();
+        h.frame();
+        h.press(KeyCode::Down);
+        h.press_with(
+            KeyCode::Enter,
+            crate::event::Modifiers::new(true, false, false, false),
+        );
+        assert_eq!(secondary.get(), 1);
     }
 }

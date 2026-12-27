@@ -121,6 +121,7 @@ pub(crate) mod when;
 mod window_chrome;
 #[cfg(test)]
 mod window_chrome_tests;
+pub(crate) mod zoom_pan_area;
 
 pub use accordion::Accordion;
 pub use alert::{Alert, AlertKind};
@@ -199,7 +200,7 @@ pub use status_bar::StatusBar;
 pub use svg::Svg;
 pub use switch::Switch;
 pub use tab_widget::TabWidget;
-pub use table::{TableColumn, TableView};
+pub use table::{TableCell, TableColumn, TableView};
 pub use tag::Tag;
 pub use text::{RichText, SelectableText, TextSpan};
 pub use text_edit::{TextEdit, TextEditHandle};
@@ -214,6 +215,7 @@ pub use transform::Transform;
 pub use tree_view::{TreeNode, TreeView};
 pub use when::When;
 pub use window_chrome::{DragRegion, ResizeBorder, TitleBarButtons};
+pub use zoom_pan_area::{PositionedGlyph, PositionedTextLayer, ZoomMode, ZoomPanArea};
 
 #[cfg(test)]
 mod layout_tests;
