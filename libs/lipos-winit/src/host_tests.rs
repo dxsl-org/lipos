@@ -11,13 +11,18 @@ use crate::host_windows::{Slot, Windows};
 use crate::{Error, Window};
 
 /// A window that closes when asked to.
-struct Fake;
+struct Fake {
+    focused: u32,
+}
 
 impl Slot for Fake {
     fn event(&mut self, event: &WindowEvent) -> Result<bool, Error> {
         Ok(matches!(event, WindowEvent::CloseRequested))
     }
     fn wake(&mut self) {}
+    fn focus(&mut self) {
+        self.focused += 1;
+    }
     fn about_to_wait(&mut self) -> Option<Instant> {
         None
     }
@@ -32,7 +37,7 @@ fn create(windows: &mut Windows<Fake>, next: &mut u64) {
     windows
         .open_pending(|_| {
             *next += 1;
-            Ok(Some((WindowId::from(*next), Fake)))
+            Ok(Some((WindowId::from(*next), Fake { focused: 0 })))
         })
         .unwrap();
 }
@@ -93,4 +98,12 @@ fn host_close_by_id_drops_the_window() {
     windows.close_requested();
     assert_eq!(windows.len(), 1);
     assert!(!windows.finished());
+}
+
+#[test]
+fn host_focus_by_id_raises_the_target_window() {
+    let (host, mut windows) = host_with(2);
+    host.opener().focus(WindowId::from(2));
+    windows.focus_requested();
+    assert_eq!(windows.len(), 2);
 }

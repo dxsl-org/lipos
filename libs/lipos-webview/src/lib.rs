@@ -36,7 +36,7 @@ mod nav;
 mod protocol;
 mod window;
 
-pub use window::{WebviewBuilder, WebviewHandle, WebviewWindow};
+pub use window::{AssetResponse, WebviewBuilder, WebviewHandle, WebviewTheme, WebviewWindow};
 
 /// The policy content gets unless [`WebviewBuilder::csp`] sets another:
 /// everything (frames and fetches too) from its own origin only, inline

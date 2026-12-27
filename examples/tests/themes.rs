@@ -11,7 +11,7 @@ use lipos::testing::Harness;
 use lipos::theme::{DarkTheme, KioskTheme, LightTheme, PaperTheme, RobotTheme};
 use lipos::widgets::{
     Button, Card, Checkbox, Dialog, Dropdown, GroupBox, ListView, Markdown, ProgressBar,
-    RadioGroup, Slider, Switch, TextEdit, ToastConfig, ToastKind,
+    RadioGroup, Slider, Switch, TextEdit, ToastConfig,
 };
 
 const SIZE: (u32, u32) = (480, 640);
@@ -45,6 +45,8 @@ fn frames(set: fn(&mut App)) -> Vec<Vec<u8>> {
     let mut ui = Harness::new(gallery(), SIZE);
     set(ui.app());
     let mut out = vec![ui.frame()];
+    // Dropdown is first in focus order; two Tabs reach Button as recorded.
+    ui.press(KeyCode::Tab);
     ui.press(KeyCode::Tab);
     out.push(ui.frame());
     ui.hover(30.0, 50.0);
@@ -58,11 +60,8 @@ fn frames(set: fn(&mut App)) -> Vec<Vec<u8>> {
             .button("Cancel", || {})
             .primary_button("OK", || {}),
     );
-    ui.app().show_toast(ToastConfig {
-        message: String::from("Toast"),
-        kind: ToastKind::Success,
-        duration_ms: 0,
-    });
+    ui.app()
+        .show_toast(ToastConfig::success("Toast").duration_ms(0));
     out.push(ui.frame());
     out
 }

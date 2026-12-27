@@ -135,11 +135,7 @@ fn toast(
     duration_ms: u32,
 ) -> impl IntoNode {
     Button::new(label).on_clicked_cx(move |cx, _| {
-        cx.show_toast(ToastConfig {
-            message: String::from(message),
-            kind: kind.clone(),
-            duration_ms,
-        });
+        cx.show_toast(ToastConfig::new(message, kind).duration_ms(duration_ms));
     })
 }
 

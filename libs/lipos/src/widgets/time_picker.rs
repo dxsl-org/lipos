@@ -13,7 +13,8 @@ use crate::event::{Event, EventCx, KeyCode};
 use crate::layout::{Constraints, Point, Rect, Size};
 use crate::node::Node;
 use crate::render_ctx::RenderCtx;
-use crate::signal::{Signal, SubscriptionHandle};
+use crate::signal::SubscriptionHandle;
+use crate::value::Value;
 
 const PAD: f32 = 8.0;
 
@@ -24,28 +25,36 @@ const PAD: f32 = 8.0;
 /// and a pause is fine: the next part's digit starts over). `a`/`p` set AM
 /// or PM.
 pub struct TimePicker {
-    value: Signal<Time>,
+    value: Value<Time>,
     twelve: bool,
     part: Cell<usize>,
     /// A first digit typed into the active part, waiting for a second.
     typed: Cell<Option<i32>>,
     focused: Cell<bool>,
+    focus: Option<crate::FocusHandle>,
     bounds: Rect,
     parts: Vec<Rect>,
 }
 
 impl TimePicker {
     /// A picker editing `value`.
-    pub fn new(value: Signal<Time>) -> Self {
+    pub fn new(value: impl Into<Value<Time>>) -> Self {
         Self {
-            value,
+            value: value.into(),
             twelve: false,
             part: Cell::new(0),
             typed: Cell::new(None),
             focused: Cell::new(false),
+            focus: None,
             bounds: Rect::ZERO,
             parts: Vec::new(),
         }
+    }
+
+    /// Let `handle.focus()` give this time picker the keyboard focus.
+    pub fn focus_handle(mut self, handle: &crate::FocusHandle) -> Self {
+        self.focus = Some(handle.clone());
+        self
     }
 
     /// Show 1–12 with AM/PM instead of 0–23.
@@ -149,6 +158,10 @@ impl Node for TimePicker {
 
     fn is_focusable(&self) -> bool {
         true
+    }
+
+    fn take_focus_request(&mut self) -> bool {
+        self.focus.as_ref().is_some_and(crate::FocusHandle::take)
     }
 
     fn paint(&self, cx: &mut RenderCtx<'_>) {
@@ -255,13 +268,19 @@ impl Node for TimePicker {
 
     fn collect_dirty_handles(&mut self, region: DirtyRegion) -> Vec<SubscriptionHandle> {
         let b = self.bounds;
-        alloc::vec![self.value.subscribe(move || region.borrow_mut().mark(b))]
+        let r = region.clone();
+        let mut handles = alloc::vec![self.value.subscribe(move || r.borrow_mut().mark(b))];
+        if let Some(f) = &self.focus {
+            handles.extend(f.watch(&region));
+        }
+        handles
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::signal::Signal;
     use crate::testing::Harness;
 
     fn harness(p: TimePicker) -> Harness {

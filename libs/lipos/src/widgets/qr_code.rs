@@ -17,6 +17,7 @@ use crate::value::Value;
 
 /// How much of a damaged code can still be read.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum QrErrorCorrection {
     /// About 7%.
     Low,

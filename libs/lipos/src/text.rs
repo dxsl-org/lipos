@@ -15,6 +15,7 @@ pub use lipos_text::run::{BidiRun, ShapedGlyph, TextRun};
 
 /// How heavy a face is drawn. Each maps to the nearest face available.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum FontWeight {
     /// Regular.
     #[default]
@@ -27,6 +28,7 @@ pub enum FontWeight {
 
 /// Which family text is drawn in.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum FontFamily {
     /// The bundled UI face (Inter).
     #[default]
@@ -51,6 +53,7 @@ impl From<&str> for FontFamily {
 
 /// The look of a piece of text, apart from its color.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct TextStyle {
     /// Size in pixels; `None` is the app's text size.
     pub size: Option<f32>,
@@ -68,6 +71,47 @@ pub struct TextStyle {
 }
 
 impl TextStyle {
+    /// Default text style (inherits app font size, UI family, normal weight).
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Set the text size in logical pixels.
+    pub fn with_size(mut self, size: f32) -> Self {
+        self.size = Some(size);
+        self
+    }
+
+    /// Set the font weight.
+    pub fn with_weight(mut self, weight: FontWeight) -> Self {
+        self.weight = weight;
+        self
+    }
+
+    /// Enable or disable italic slant.
+    pub fn with_italic(mut self, italic: bool) -> Self {
+        self.italic = italic;
+        self
+    }
+
+    /// Set the font family.
+    pub fn with_family(mut self, family: impl Into<FontFamily>) -> Self {
+        self.family = family.into();
+        self
+    }
+
+    /// Set extra spacing after each glyph in pixels.
+    pub fn with_letter_spacing(mut self, px: f32) -> Self {
+        self.letter_spacing = px;
+        self
+    }
+
+    /// Set the paragraph base text direction.
+    pub fn with_direction(mut self, direction: TextDirection) -> Self {
+        self.direction = direction;
+        self
+    }
+
     /// The font in `fonts` this style draws with.
     pub fn font(&self, fonts: &Fonts) -> FontId {
         let heavy = self.weight != FontWeight::Normal;
@@ -132,6 +176,7 @@ pub enum TextWrap {
 
 /// What happens to a line wider than its box.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TextOverflow {
     /// It is cut at the box's edge.
     #[default]

@@ -132,6 +132,9 @@ impl MenuPopup {
                 if let Some(f) = &item.on_activate {
                     f();
                 }
+                if let Some(f) = &item.on_activate_cx {
+                    f(cx);
+                }
             }
             MenuEntry::Submenu(menu) => self.open_sub(i, menu.clone(), cx),
             MenuEntry::Separator => {}
@@ -170,18 +173,26 @@ impl Node for MenuPopup {
         let pad = cx.theme.metrics().popup_pad;
         let mut w = MIN_W;
         for entry in &self.menu.entries {
-            let (title, shortcut) = match entry {
-                MenuEntry::Item(item) => (item.title.as_str(), item.shortcut.as_str()),
-                MenuEntry::Submenu(m) => (m.title.as_str(), "›"),
+            let (title, right_w) = match entry {
+                MenuEntry::Item(item) => {
+                    let rw = match (item.hint.is_empty(), item.shortcut.is_empty()) {
+                        (true, true) => 0.0,
+                        (false, true) => SHORTCUT_GAP + cx.font.measure(&item.hint),
+                        (true, false) => SHORTCUT_GAP + cx.font.measure(&item.shortcut),
+                        (false, false) => {
+                            SHORTCUT_GAP
+                                + cx.font.measure(&item.hint)
+                                + 10.0
+                                + cx.font.measure(&item.shortcut)
+                        }
+                    };
+                    (item.title.as_str(), rw)
+                }
+                MenuEntry::Submenu(m) => (m.title.as_str(), SHORTCUT_GAP + cx.font.measure("›")),
                 MenuEntry::Separator => continue,
             };
-            let keys = if shortcut.is_empty() {
-                0.0
-            } else {
-                SHORTCUT_GAP + cx.font.measure(shortcut)
-            };
             let title = mnemonic::parse(title).text;
-            w = w.max(MARK_W + cx.font.measure(&title) + keys + 12.0 + pad * 2.0);
+            w = w.max(MARK_W + cx.font.measure(&title) + right_w + 12.0 + pad * 2.0);
         }
         let origin = constraints.origin;
         self.rows.clear();
@@ -231,7 +242,7 @@ impl Node for MenuPopup {
         look.popup(cx, self.bounds);
         let line_h = cx.line_height();
         for (i, (row, entry)) in self.rows.iter().zip(&self.menu.entries).enumerate() {
-            let (title, right, checked, enabled) = match entry {
+            let (title, right, hint, checked, enabled, destructive) = match entry {
                 MenuEntry::Separator => {
                     let y = row.y + row.h * 0.5;
                     cx.canvas.draw_line(
@@ -244,17 +255,21 @@ impl Node for MenuPopup {
                 MenuEntry::Item(item) => (
                     item.title.as_str(),
                     item.shortcut.as_str(),
+                    item.hint.as_str(),
                     item.checked.as_ref().is_some_and(|c| *c.get()),
                     *item.enabled.get(),
+                    item.destructive,
                 ),
-                MenuEntry::Submenu(m) => (m.title.as_str(), "›", false, true),
+                MenuEntry::Submenu(m) => (m.title.as_str(), "›", "", false, true, false),
             };
             let hovered = self.current.get() == Some(i) || self.open.get() == Some(i);
             let row_color = look.popup_row(cx, *row, hovered, false);
-            let color = if enabled {
-                row_color
-            } else {
+            let color = if !enabled {
                 theme.text_secondary()
+            } else if destructive && !hovered {
+                theme.badge_error()
+            } else {
+                row_color
             };
             let ty = row.y + (row.h - line_h) * 0.5;
             if checked {
@@ -268,13 +283,16 @@ impl Node for MenuPopup {
                 let (a, b) = mnemonic::underline_at(at, line_h, span);
                 cx.canvas.draw_line(a, b, color);
             }
+            let mut right_edge = row.x + row.w - 8.0;
             if !right.is_empty() {
                 let w = cx.measure(right);
-                cx.draw_text(
-                    Point::new(row.x + row.w - 8.0 - w, ty),
-                    right,
-                    theme.text_secondary(),
-                );
+                right_edge -= w;
+                cx.draw_text(Point::new(right_edge, ty), right, theme.text_secondary());
+                right_edge -= 10.0;
+            }
+            if !hint.is_empty() {
+                let w = cx.measure(hint);
+                cx.draw_text(Point::new(right_edge - w, ty), hint, theme.text_secondary());
             }
         }
     }

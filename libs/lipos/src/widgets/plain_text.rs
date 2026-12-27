@@ -35,12 +35,10 @@ struct Shape {
 
 impl Shape {
     fn options(&self, font: &FontContext, max_width: f32) -> LayoutOptions {
-        LayoutOptions {
-            max_width,
-            wrap: self.wrap == TextWrap::WordWrap,
-            elide: self.overflow == TextOverflow::Elide,
-            ..font.options(&self.style)
-        }
+        font.options(&self.style)
+            .with_max_width(max_width)
+            .with_wrap(self.wrap == TextWrap::WordWrap)
+            .with_elide(self.overflow == TextOverflow::Elide)
     }
 
     /// The lines of `text` and the box they ask for within `max`.

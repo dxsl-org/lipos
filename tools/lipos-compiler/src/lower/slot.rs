@@ -30,7 +30,7 @@ impl Kind {
 /// is what a named element exposes as a member (`input.text`).
 pub(crate) fn exposed(slot: Slot) -> Option<(Ty, Conv)> {
     match slot {
-        Slot::Bound(kind) | Slot::Signal(kind) | Slot::Out(kind) => Some((kind.ty(), Conv::Plain)),
+        Slot::Bound(kind) | Slot::Out(kind) => Some((kind.ty(), Conv::Plain)),
         Slot::Index => Some((Ty::Int, Conv::Index)),
         _ => None,
     }
@@ -55,7 +55,7 @@ impl Lower<'_> {
             );
             return None;
         }
-        if binding.two_way && !matches!(slot, Slot::Bound(_) | Slot::Signal(_) | Slot::Out(_)) {
+        if binding.two_way && !matches!(slot, Slot::Bound(_) | Slot::Out(_)) {
             self.error(
                 binding.name.span.clone(),
                 format!(
@@ -74,7 +74,7 @@ impl Lower<'_> {
                 self.shared(value, kind).map(|p| format!("&{p}"))
             }
             Slot::Bound(kind) => self.reactive(value, kind, true),
-            Slot::Signal(kind) | Slot::Out(kind) if binding.two_way => {
+            Slot::Out(kind) if binding.two_way => {
                 self.shared(value, kind).map(|p| format!("{p}.clone()"))
             }
             Slot::Out(_) => {
@@ -87,21 +87,6 @@ impl Lower<'_> {
                     ),
                 );
                 None
-            }
-            Slot::Signal(kind) => {
-                if let Some(p) = self.prop_name(value) {
-                    self.error(
-                        value.span.clone(),
-                        format!(
-                            "the widget writes `{}` back: share `{p}` with `@=`, or give a \
-                             starting value",
-                            binding.name.text
-                        ),
-                    );
-                    return None;
-                }
-                let v = self.fixed_kind(value, kind)?;
-                Some(format!("Signal::new({})", owned(&v, kind)))
             }
             // Builders take `impl Into<String>`, so text stays a `&str` here.
             Slot::Fixed(kind) => self.fixed_kind(value, kind).map(|v| match kind {

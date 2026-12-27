@@ -15,6 +15,7 @@ mod panels;
 mod tests;
 
 /// The classic desktop design: grey 3D bevels and square corners.
+#[derive(Clone, Copy, Debug)]
 pub struct Classic;
 
 /// The classic desktop design.
@@ -48,6 +49,7 @@ impl Design for Classic {
 /// The classic look: the four bevel shades every raised and sunken edge is
 /// drawn with, beyond the theme's face, well and text colours.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub struct ClassicLook {
     /// The outer top-left edge of raised parts (white in the light palette).
     pub highlight: Color,

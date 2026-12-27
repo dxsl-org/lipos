@@ -21,7 +21,7 @@ use map::{displayed, Map};
 
 use crate::font_context::FontContext;
 use crate::layout::{Point, Rect};
-use crate::text::{FontId, LayoutOptions, Line, TextDirection, TextLayout, TextRun, TextStyle};
+use crate::text::{FontId, LayoutOptions, Line, TextDirection, TextLayout, TextStyle};
 use lipos_text::run::visual_neighbor;
 
 /// The character a password shows for each of its characters.
@@ -99,8 +99,7 @@ impl LayoutKey {
 
 #[derive(Clone)]
 struct CachedParaLine {
-    rel_range: Range<usize>,
-    run: TextRun,
+    line: Line,
     rel_stops: Vec<(usize, f32)>,
     line_x: f32,
 }
@@ -228,8 +227,7 @@ impl View {
                         .map(|&(b, x)| (l_start + b, shift + x))
                         .collect();
                     built.push(CachedParaLine {
-                        rel_range: line.range,
-                        run: line.run,
+                        line,
                         rel_stops,
                         line_x: shift,
                     });
@@ -238,11 +236,11 @@ impl View {
             };
 
             for cl in &cached_lines {
-                max_w = max_w.max(cl.run.width);
-                lines.push(Line {
-                    range: para_start + cl.rel_range.start..para_start + cl.rel_range.end,
-                    run: cl.run.clone(),
-                });
+                max_w = max_w.max(cl.line.run.width);
+                let mut shifted = cl.line.clone();
+                shifted.range =
+                    (para_start + cl.line.range.start)..(para_start + cl.line.range.end);
+                lines.push(shifted);
                 stops.push(
                     cl.rel_stops
                         .iter()
@@ -259,12 +257,11 @@ impl View {
         }
         cache.entries = next_entries;
 
-        let layout = TextLayout {
-            height: line_height * lines.len() as f32,
-            lines,
-            width: max_w,
-            line_height,
-        };
+        let mut layout = TextLayout::default();
+        layout.height = line_height * lines.len() as f32;
+        layout.lines = lines;
+        layout.width = max_w;
+        layout.line_height = line_height;
         let preedit = preedit
             .filter(|(p, _)| !p.is_empty())
             .map(|(p, at)| map.display(at)..map.display(at) + p.len());
@@ -458,9 +455,7 @@ impl View {
 }
 
 fn layout_options(look: &Look, font: &FontContext, width: f32) -> LayoutOptions {
-    LayoutOptions {
-        max_width: if look.multiline { width } else { f32::INFINITY },
-        wrap: look.multiline,
-        ..font.options(&look.style)
-    }
+    font.options(&look.style)
+        .with_max_width(if look.multiline { width } else { f32::INFINITY })
+        .with_wrap(look.multiline)
 }

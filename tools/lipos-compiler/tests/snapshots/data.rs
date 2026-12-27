@@ -57,26 +57,20 @@ mod __lipos_Data {
                     .height(120.0)
                     .on_sort_requested({
                         let people = people.clone();
-                        move |column, ascending| {
-                            let column = column as i32;
-                            if column == 1 {
-                                people.value().insert((0) as usize, Person { name: String::from("Di"), age: 50 });
-                            }
+                        move |column, ascending| if column == 1 {
+                            people.value().insert((0) as usize, Person { name: String::from("Di"), age: 50 });
                         }
                     })
                     .on_row_activated({
                         let opened = opened.clone();
                         let people = people.clone();
                         move |index| {
-                            let index = index as i32;
-                            {
-                                let value = people.value().row((index) as usize).name;
-                                opened.set(value);
-                            }
+                            let value = people.value().row((index) as usize).name;
+                            opened.set(value);
                         }
                     }),
                 ui::ComboBox::new(
-                    country.clone(),
+                    &country,
                     Vec::from(["Việt Nam", "Nhật Bản", "Pháp"].map(String::from)),
                 )
                 .allow_custom()

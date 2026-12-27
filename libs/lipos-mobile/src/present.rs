@@ -13,6 +13,7 @@ compile_error!("lipos-mobile converts BGRA bytes as little-endian 0RGB words");
 
 /// Presentation backend preference for a mobile surface.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Backend {
     /// Prefer hardware GPU presentation (`wgpu`) when enabled and available,
     /// falling back to CPU presentation (`softbuffer`).

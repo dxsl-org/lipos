@@ -25,6 +25,16 @@ pub struct Compiled {
     pub rust: String,
 }
 
+/// Internal per-file analysis state collected across a project.
+pub(crate) struct AnalyzedUnit {
+    pub path: PathBuf,
+    pub relative: String,
+    pub file: Option<File>,
+    pub deps: Vec<Option<PathBuf>>,
+    pub diagnostics: Vec<Diagnostic>,
+    pub imported: Imported,
+}
+
 struct Unit {
     path: PathBuf,
     relative: String,
@@ -32,6 +42,8 @@ struct Unit {
     file: Option<File>,
     /// The resolved file of each import, in order (`None`: not resolved).
     deps: Vec<Option<usize>>,
+    /// Per-file diagnostics collected while reading, parsing, resolving, and lowering.
+    diags: Vec<Diagnostic>,
 }
 
 /// Compile `files` and every `.lipos` file they import, transitively. Import
@@ -41,6 +53,48 @@ struct Unit {
 /// Every problem in every file: syntax, imports (missing files, paths outside
 /// `root`, cycles, unknown names), and each file's own errors.
 pub fn compile_files(root: &Path, files: &[PathBuf]) -> Result<Vec<Compiled>, Vec<Diagnostic>> {
+    let mut loader = |p: &Path| std::fs::read_to_string(p);
+    let (units, compiled, diags) = run_project(root, files, &mut loader, true);
+    let _ = units;
+    if diags.is_empty() {
+        let mut out = compiled;
+        out.sort_by(|a, b| a.relative.cmp(&b.relative));
+        Ok(out)
+    } else {
+        Err(diags)
+    }
+}
+
+/// Parse, resolve, and check `files` (and transitive imports) using `read_file`
+/// for file contents (supporting unsaved in-memory editor buffers).
+pub(crate) fn analyze_units_with<F>(
+    root: &Path,
+    files: &[PathBuf],
+    mut read_file: F,
+) -> Vec<AnalyzedUnit>
+where
+    F: FnMut(&Path) -> std::io::Result<String>,
+{
+    let (units, _, _) = run_project(root, files, &mut read_file, false);
+    units
+}
+
+fn run_project(
+    root: &Path,
+    files: &[PathBuf],
+    read_file: &mut dyn FnMut(&Path) -> std::io::Result<String>,
+    collect_compiled: bool,
+) -> (Vec<AnalyzedUnit>, Vec<Compiled>, Vec<Diagnostic>) {
+    let mut cache: HashMap<PathBuf, Result<String, String>> = HashMap::new();
+    let mut load = |path: &Path| -> Result<String, String> {
+        if let Some(cached) = cache.get(path) {
+            return cached.clone();
+        }
+        let res = read_file(path).map_err(|e| e.to_string());
+        cache.insert(path.to_path_buf(), res.clone());
+        res
+    };
+
     let mut units: Vec<Unit> = Vec::new();
     let mut diags = Vec::new();
     let mut queue: Vec<PathBuf> = files.to_vec();
@@ -49,13 +103,21 @@ pub fn compile_files(root: &Path, files: &[PathBuf]) -> Result<Vec<Compiled>, Ve
             continue;
         }
         let relative = relative(root, &path);
-        let src = match std::fs::read_to_string(&path) {
+        let mut unit_diags = Vec::new();
+        let src = match load(&path) {
             Ok(src) => src,
             Err(e) => {
-                diags.push(file_error(
-                    &relative,
-                    format!("cannot read {relative}: {e}"),
-                ));
+                let d = file_error(&relative, format!("cannot read {relative}: {e}"));
+                diags.push(d.clone());
+                unit_diags.push(d);
+                units.push(Unit {
+                    path,
+                    relative,
+                    src: String::new(),
+                    file: None,
+                    deps: Vec::new(),
+                    diags: unit_diags,
+                });
                 continue;
             }
         };
@@ -63,16 +125,19 @@ pub fn compile_files(root: &Path, files: &[PathBuf]) -> Result<Vec<Compiled>, Ve
             Ok(file) => Some(file),
             Err(mut d) => {
                 d.file = Some(relative.clone());
-                diags.push(d);
+                diags.push(d.clone());
+                unit_diags.push(d);
                 None
             }
         };
         if let Some(file) = &file {
             for import in &file.imports {
-                match resolve(root, &path, &import.path) {
+                match resolve_with(root, &path, &import.path, &mut load) {
                     Ok(target) => queue.push(target),
                     Err(message) => {
-                        diags.push(at(&src, &relative, import.path_span.clone(), message))
+                        let d = at(&src, &relative, import.path_span.clone(), message);
+                        diags.push(d.clone());
+                        unit_diags.push(d);
                     }
                 }
             }
@@ -83,6 +148,7 @@ pub fn compile_files(root: &Path, files: &[PathBuf]) -> Result<Vec<Compiled>, Ve
             src,
             file,
             deps: Vec::new(),
+            diags: unit_diags,
         });
     }
     for i in 0..units.len() {
@@ -91,7 +157,7 @@ pub fn compile_files(root: &Path, files: &[PathBuf]) -> Result<Vec<Compiled>, Ve
                 .imports
                 .iter()
                 .map(|im| {
-                    let target = resolve(root, &units[i].path, &im.path).ok()?;
+                    let target = resolve_with(root, &units[i].path, &im.path, &mut load).ok()?;
                     units.iter().position(|u| u.path == target)
                 })
                 .collect(),
@@ -99,46 +165,55 @@ pub fn compile_files(root: &Path, files: &[PathBuf]) -> Result<Vec<Compiled>, Ve
         };
         units[i].deps = deps;
     }
-    let order = topological(&units, &mut diags);
+    let order = topological(&mut units, &mut diags);
     let mut exports: HashMap<usize, Exports> = HashMap::new();
+    let mut imported_by_unit: HashMap<usize, Imported> = HashMap::new();
     let mut declared: HashMap<String, String> = HashMap::new();
     let mut out = Vec::new();
-    for i in order {
-        let unit = &units[i];
-        let Some(file) = &unit.file else { continue };
-        for name in lower::declared_names(file) {
+    for &i in &order {
+        let Some(file) = units[i].file.clone() else {
+            continue;
+        };
+        for name in lower::declared_names(&file) {
             match declared.get(&name.text) {
-                Some(other) => diags.push(at(
-                    &unit.src,
-                    &unit.relative,
-                    name.span.clone(),
-                    format!(
-                        "`{}` is also declared in {other}; files compiled together share one \
-                         namespace",
-                        name.text
-                    ),
-                )),
+                Some(other) => {
+                    let d = at(
+                        &units[i].src,
+                        &units[i].relative,
+                        name.span.clone(),
+                        format!(
+                            "`{}` is also declared in {other}; files compiled together share one \
+                             namespace",
+                            name.text
+                        ),
+                    );
+                    diags.push(d.clone());
+                    units[i].diags.push(d);
+                }
                 None => {
-                    declared.insert(name.text.clone(), unit.relative.clone());
+                    declared.insert(name.text.clone(), units[i].relative.clone());
                 }
             }
         }
         let mut imported = Imported::default();
-        let folder = unit.path.parent().unwrap_or(root).to_path_buf();
+        let folder = units[i].path.parent().unwrap_or(root).to_path_buf();
         imported.assets = Some((root.to_path_buf(), folder));
-        for (import, dep) in file.imports.iter().zip(&unit.deps) {
+        let deps = units[i].deps.clone();
+        for (import, dep) in file.imports.iter().zip(&deps) {
             let Some(dep_exports) = dep.and_then(|d| exports.get(&d)) else {
                 continue;
             };
             imported.types.defs.extend(dep_exports.types.clone());
             for name in &import.names {
                 if !dep_exports.names.contains(&name.text) {
-                    diags.push(at(
-                        &unit.src,
-                        &unit.relative,
+                    let d = at(
+                        &units[i].src,
+                        &units[i].relative,
                         name.span.clone(),
                         format!("`{}` is not declared in {}", name.text, import.path),
-                    ));
+                    );
+                    diags.push(d.clone());
+                    units[i].diags.push(d);
                 } else if let Some(iface) = dep_exports.ifaces.get(&name.text) {
                     imported.ifaces.insert(name.text.clone(), iface.clone());
                 } else {
@@ -146,31 +221,60 @@ pub fn compile_files(root: &Path, files: &[PathBuf]) -> Result<Vec<Compiled>, Ve
                 }
             }
         }
-        let (result, own) = lower::generate(&unit.src, file, imported);
+        let imported_copy = Imported {
+            types: imported.types.clone(),
+            ifaces: imported.ifaces.clone(),
+            assets: imported.assets.clone(),
+        };
+        let (result, own) = lower::generate(&units[i].src, &file, imported);
         exports.insert(i, own);
+        imported_by_unit.insert(i, imported_copy);
         match result {
-            Ok(rust) => out.push(Compiled {
-                path: unit.path.clone(),
-                relative: unit.relative.clone(),
-                rust,
-            }),
-            Err(errors) => diags.extend(errors.into_iter().map(|mut d| {
-                d.file = Some(unit.relative.clone());
-                d
-            })),
+            Ok(rust) => {
+                if collect_compiled {
+                    out.push(Compiled {
+                        path: units[i].path.clone(),
+                        relative: units[i].relative.clone(),
+                        rust,
+                    });
+                }
+            }
+            Err(errors) => {
+                for mut d in errors {
+                    d.file = Some(units[i].relative.clone());
+                    diags.push(d.clone());
+                    units[i].diags.push(d);
+                }
+            }
         }
     }
-    if diags.is_empty() {
-        out.sort_by(|a, b| a.relative.cmp(&b.relative));
-        Ok(out)
-    } else {
-        Err(diags)
-    }
+    let dep_paths: Vec<Vec<Option<PathBuf>>> = units
+        .iter()
+        .map(|u| {
+            u.deps
+                .iter()
+                .map(|d| d.map(|idx| units[idx].path.clone()))
+                .collect()
+        })
+        .collect();
+    let analyzed = units
+        .into_iter()
+        .enumerate()
+        .map(|(idx, u)| AnalyzedUnit {
+            path: u.path,
+            relative: u.relative,
+            file: u.file,
+            deps: dep_paths[idx].clone(),
+            diagnostics: u.diags,
+            imported: imported_by_unit.remove(&idx).unwrap_or_default(),
+        })
+        .collect();
+    (analyzed, out, diags)
 }
 
 /// The files in an order where each comes after those it imports; a cycle is
 /// reported at the import that closes it.
-fn topological(units: &[Unit], diags: &mut Vec<Diagnostic>) -> Vec<usize> {
+fn topological(units: &mut [Unit], diags: &mut Vec<Diagnostic>) -> Vec<usize> {
     #[derive(Clone, Copy, PartialEq)]
     enum Mark {
         New,
@@ -179,7 +283,7 @@ fn topological(units: &[Unit], diags: &mut Vec<Diagnostic>) -> Vec<usize> {
     }
     fn visit(
         i: usize,
-        units: &[Unit],
+        units: &mut [Unit],
         marks: &mut [Mark],
         stack: &mut Vec<usize>,
         order: &mut Vec<usize>,
@@ -187,23 +291,35 @@ fn topological(units: &[Unit], diags: &mut Vec<Diagnostic>) -> Vec<usize> {
     ) {
         marks[i] = Mark::Open;
         stack.push(i);
-        let imports = units[i].file.as_ref().map_or(&[][..], |f| &f.imports[..]);
-        for (import, dep) in imports.iter().zip(&units[i].deps) {
-            let Some(d) = *dep else { continue };
+        let imports: Vec<(std::ops::Range<usize>, Option<usize>)> = units[i]
+            .file
+            .as_ref()
+            .map(|f| {
+                f.imports
+                    .iter()
+                    .zip(&units[i].deps)
+                    .map(|(im, &d)| (im.path_span.clone(), d))
+                    .collect()
+            })
+            .unwrap_or_default();
+        for (path_span, dep) in imports {
+            let Some(d) = dep else { continue };
             match marks[d] {
                 Mark::Open => {
                     let from = stack.iter().position(|&s| s == d).unwrap_or(0);
-                    let mut cycle: Vec<&str> = stack[from..]
+                    let mut cycle: Vec<String> = stack[from..]
                         .iter()
-                        .map(|&s| units[s].relative.as_str())
+                        .map(|&s| units[s].relative.clone())
                         .collect();
-                    cycle.push(&units[d].relative);
-                    diags.push(at(
+                    cycle.push(units[d].relative.clone());
+                    let diag = at(
                         &units[i].src,
                         &units[i].relative,
-                        import.path_span.clone(),
+                        path_span,
                         format!("import cycle: {}", cycle.join(" → ")),
-                    ));
+                    );
+                    diags.push(diag.clone());
+                    units[i].diags.push(diag);
                 }
                 Mark::New => visit(d, units, marks, stack, order, diags),
                 Mark::Done => {}
@@ -224,7 +340,12 @@ fn topological(units: &[Unit], diags: &mut Vec<Diagnostic>) -> Vec<usize> {
 }
 
 /// The file `path` (as written in an import of `from`) names, kept inside `root`.
-fn resolve(root: &Path, from: &Path, path: &str) -> Result<PathBuf, String> {
+fn resolve_with(
+    root: &Path,
+    from: &Path,
+    path: &str,
+    load: &mut dyn FnMut(&Path) -> Result<String, String>,
+) -> Result<PathBuf, String> {
     if !path.ends_with(".lipos") {
         return Err(format!("`{path}` is not a .lipos file"));
     }
@@ -249,7 +370,7 @@ fn resolve(root: &Path, from: &Path, path: &str) -> Result<PathBuf, String> {
     if !target.starts_with(root) {
         return Err(format!("`{path}` is outside the crate"));
     }
-    if !target.is_file() {
+    if !target.is_file() && load(&target).is_err() {
         return Err(format!("no file `{path}` next to this one"));
     }
     Ok(target)

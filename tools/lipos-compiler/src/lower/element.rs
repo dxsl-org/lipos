@@ -316,6 +316,35 @@ impl Lower<'_> {
                 calls.splice(0..0, columns);
                 call(widget.builder, &args)
             }
+            Children::Accordion => {
+                let sections = self.accordion_sections(el);
+                calls.splice(0..0, sections);
+                call(widget.builder, &args)
+            }
+            Children::Tree => {
+                let items = self.tree_items(el);
+                calls.splice(0..0, items);
+                call(widget.builder, &args)
+            }
+            Children::Sidebar => {
+                let items = self.sidebar_items(el);
+                calls.splice(0..0, items);
+                call(widget.builder, &args)
+            }
+            Children::Descriptions => {
+                let rows = self.description_rows(el);
+                calls.splice(0..0, rows);
+                call(widget.builder, &args)
+            }
+            Children::HoverCard => {
+                let pair = self.hover_card_args(el);
+                call(widget.builder, &[pair, args].concat())
+            }
+            Children::Pie => {
+                let slices = self.pie_slices(el);
+                calls.splice(0..0, slices);
+                call(widget.builder, &args)
+            }
             Children::Two => {
                 if el.children.len() != 2 {
                     self.error(el.name.span.clone(), format!("{name} holds two children"));

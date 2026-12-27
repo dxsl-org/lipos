@@ -35,6 +35,7 @@ pub fn break_opportunities(text: &str) -> impl Iterator<Item = usize> + '_ {
 
 /// How [`Fonts::layout`] breaks and fits text.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct LayoutOptions {
     /// The font.
     pub font: FontId,
@@ -68,10 +69,41 @@ impl LayoutOptions {
             direction: TextDirection::Auto,
         }
     }
+
+    /// Set extra spacing after every glyph in pixels.
+    pub fn with_letter_spacing(mut self, px: f32) -> Self {
+        self.letter_spacing = px;
+        self
+    }
+
+    /// Set the maximum width lines must fit.
+    pub fn with_max_width(mut self, max_width: f32) -> Self {
+        self.max_width = max_width;
+        self
+    }
+
+    /// Enable or disable word wrapping at `max_width`.
+    pub fn with_wrap(mut self, wrap: bool) -> Self {
+        self.wrap = wrap;
+        self
+    }
+
+    /// Enable or disable eliding lines wider than `max_width` with [`ELLIPSIS`].
+    pub fn with_elide(mut self, elide: bool) -> Self {
+        self.elide = elide;
+        self
+    }
+
+    /// Set the base paragraph direction.
+    pub fn with_direction(mut self, direction: TextDirection) -> Self {
+        self.direction = direction;
+        self
+    }
 }
 
 /// One laid-out line.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Line {
     /// The bytes of the source text it shows (an elided line shows fewer,
     /// then the ellipsis).
@@ -93,6 +125,7 @@ struct Wrapped<'a> {
 
 /// Text broken into lines.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct TextLayout {
     /// The lines, top to bottom.
     pub lines: Vec<Line>,

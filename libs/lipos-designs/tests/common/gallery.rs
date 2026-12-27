@@ -75,7 +75,7 @@ const PRESSED: (f32, f32) = (128.0, 60.0);
 const DROPDOWN: (f32, f32) = (48.0, 22.0);
 /// Tab presses from nothing focused to the text field (its place in the
 /// focus order; control heights differ between designs, the order does not).
-const TABS_TO_FIELD: usize = 11;
+const TABS_TO_FIELD: usize = 12;
 
 /// The frames of `design` in `palette`: idle, focused field, hovered button,
 /// pressed button, open drop-down.
@@ -110,7 +110,7 @@ pub fn frames(design: &'static dyn Design, palette: SystemPalette) -> Vec<Vec<u8
 
 /// The designs this build has, by name.
 pub fn designs() -> Vec<(&'static str, &'static dyn Design)> {
-    let all: [Option<(&'static str, &'static dyn Design)>; 5] = [
+    let all: [Option<(&'static str, &'static dyn Design)>; 6] = [
         #[cfg(feature = "classic")]
         Some(("classic", &lipos_designs::CLASSIC)),
         #[cfg(not(feature = "classic"))]
@@ -123,13 +123,17 @@ pub fn designs() -> Vec<(&'static str, &'static dyn Design)> {
         Some(("fluent", &lipos_designs::FLUENT)),
         #[cfg(not(feature = "fluent"))]
         None,
-        #[cfg(feature = "lipos")]
-        Some(("lipos", &lipos_designs::LIPOS)),
-        #[cfg(not(feature = "lipos"))]
+        #[cfg(feature = "cellos")]
+        Some(("cellos", &lipos_designs::CELLOS)),
+        #[cfg(not(feature = "cellos"))]
         None,
         #[cfg(feature = "material")]
         Some(("material", &lipos_designs::MATERIAL)),
         #[cfg(not(feature = "material"))]
+        None,
+        #[cfg(feature = "paper")]
+        Some(("paper", &lipos_designs::PAPER)),
+        #[cfg(not(feature = "paper"))]
         None,
     ];
     all.into_iter().flatten().collect()

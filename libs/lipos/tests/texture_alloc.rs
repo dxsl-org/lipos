@@ -105,14 +105,8 @@ fn identity_layer_allocates_nothing() {
     let bounds = Rect::new(8.0, 8.0, 32.0, 32.0);
     let styles = [
         LayerStyle::default(),
-        LayerStyle {
-            opacity: 1.0,
-            transform: Affine::translate(4.0, 2.0),
-        },
-        LayerStyle {
-            opacity: 1.0,
-            transform: Affine::scale(2.0, 2.0),
-        },
+        LayerStyle::new(1.0, Affine::translate(4.0, 2.0)),
+        LayerStyle::new(1.0, Affine::scale(2.0, 2.0)),
     ];
     let (count, _) = counted(|| {
         for style in &styles {

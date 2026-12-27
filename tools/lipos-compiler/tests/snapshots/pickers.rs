@@ -31,7 +31,7 @@ mod __lipos_Pickers {
             let picks: Signal<i32> = Signal::new(0);
             let shown: Signal<String> = Signal::new(String::new());
             let __lipos_root = ui::column![
-                ui::DatePicker::new(day.clone())
+                ui::DatePicker::new(&day)
                     .today(Date { year: 2024, month: 1, day: 12 })
                     .labels(DateLabels::vietnamese())
                     .minimum(Date { year: 2023, month: 1, day: 1 })
@@ -44,7 +44,7 @@ mod __lipos_Pickers {
                             shown.set(format!("{}/{}", date.day, date.month));
                         }
                     }),
-                ui::TimePicker::new(alarm.clone()).twelve_hour(),
+                ui::TimePicker::new(&alarm).twelve_hour(),
                 ui::Text::new(
                     alarm.zip(&shown).map(|(alarm, shown)| format!("{}:{} {shown}", alarm.hour, alarm.minute)),
                 ),
