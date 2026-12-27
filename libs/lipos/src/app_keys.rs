@@ -116,7 +116,9 @@ impl App {
     fn activate_mnemonic(&mut self, key: char) -> bool {
         let (actions, platform) = (Rc::clone(&self.action_queue), Rc::clone(&self.platform));
         let region = Rc::clone(&self.dirty_region);
-        let cx = EventCx::new(&region, &actions).with_platform(&*platform);
+        let cx = EventCx::new(&region, &actions)
+            .with_platform(&*platform)
+            .with_input_state(self.modifiers, self.mouse_buttons);
         let layer: &mut dyn Node = match self.focus.layer {
             super::app_focus::Layer::Root => &mut *self.root,
             super::app_focus::Layer::Overlay(i) => match self.overlays.get_mut(i) {

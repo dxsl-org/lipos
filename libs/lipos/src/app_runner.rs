@@ -184,6 +184,14 @@ pub struct App {
     cursor: crate::platform::CursorIcon,
     /// Minimised / maximised / restored, as the adapter last reported it.
     window_state: crate::signal::Signal<crate::platform::WindowState>,
+    /// Whether the OS window currently has focus.
+    window_focused: crate::signal::Signal<bool>,
+    /// Current viewport size in logical pixels.
+    viewport_size: crate::signal::Signal<Size>,
+    /// Last modifier state observed by this app.
+    pub(super) modifiers: Modifiers,
+    /// Mouse buttons currently held down.
+    pub(super) mouse_buttons: crate::event::MouseButtons,
     /// Safe-area insets (notches, status bar, home indicator), logical px.
     safe_area: crate::signal::Signal<crate::insets::EdgeInsets>,
     /// Virtual keyboard occlusion insets, logical px.
@@ -228,6 +236,8 @@ impl App {
             .set_window_state(window_state.clone());
         let shortcuts = crate::shortcuts::Shortcuts::default();
         dirty_region.borrow_mut().set_shortcuts(shortcuts.clone());
+        let (init_w, init_h) = renderer.size();
+        let viewport_size = crate::signal::Signal::new(Size::new(init_w as f32, init_h as f32));
         Self {
             root: root.into_node(),
             renderer,
@@ -263,6 +273,10 @@ impl App {
             active_touches: Vec::new(),
             cursor: crate::platform::CursorIcon::Default,
             window_state,
+            window_focused: crate::signal::Signal::new(true),
+            viewport_size,
+            modifiers: Modifiers::NONE,
+            mouse_buttons: crate::event::MouseButtons::NONE,
             safe_area: crate::signal::Signal::new(crate::insets::EdgeInsets::ZERO),
             keyboard_insets: crate::signal::Signal::new(crate::insets::EdgeInsets::ZERO),
             reveal_keyboard_pending: false,
@@ -325,7 +339,9 @@ impl App {
             return true;
         }
         let platform = Rc::clone(&self.platform);
-        let cx = EventCx::new(&self.dirty_region, &self.action_queue).with_platform(&*platform);
+        let cx = EventCx::new(&self.dirty_region, &self.action_queue)
+            .with_platform(&*platform)
+            .with_input_state(self.modifiers, self.mouse_buttons);
         let handled = self.root.event(&Event::BackRequested, &cx);
         self.drain_action_queue();
         handled
@@ -439,6 +455,7 @@ impl App {
     }
 
     fn tick_frame(&mut self, events: &[Event], dt_ms: u32) -> bool {
+        self.sync_viewport_size();
         // Pointer positions arrive in physical pixels; widgets work in logical ones.
         let logical: Vec<Event>;
         let events = if self.scale == 1.0 {
@@ -491,11 +508,13 @@ impl App {
         // ── Process input events ──────────────────────────────────────────────
         for ev in events {
             self.note_input(ev);
-            if let Event::ModifiersChanged(_) = ev {
+            if let Event::ModifiersChanged(m) = ev {
+                self.modifiers = *m;
                 continue;
             }
             // Keys and characters go to the focused node only.
             if let Event::KeyPress { key, modifiers } = ev {
+                self.modifiers = *modifiers;
                 self.key_repeat.held_key = Some(*key);
                 self.key_repeat.held_mods = *modifiers;
                 self.key_repeat.held_ms = 0;
@@ -503,6 +522,9 @@ impl App {
             }
             if let Event::KeyRelease { .. } = ev {
                 self.key_repeat.held_key = None;
+            }
+            if let Event::MousePress { button, .. } = ev {
+                self.mouse_buttons = self.mouse_buttons.with(*button, true);
             }
             if matches!(
                 ev,
@@ -524,6 +546,8 @@ impl App {
                 self.active_touches.clear();
                 self.touch_hold = None;
                 self.key_repeat.held_key = None;
+                self.modifiers = Modifiers::NONE;
+                self.mouse_buttons = crate::event::MouseButtons::NONE;
             }
 
             let started_in_overlay = match ev {
@@ -641,6 +665,9 @@ impl App {
             }
             self.after_press(ev);
             self.after_move(ev);
+            if let Event::MouseRelease { button, .. } = ev {
+                self.mouse_buttons = self.mouse_buttons.with(*button, false);
+            }
         }
 
         // ── Stationary touch long-press synthesis ─────────────────────────────
@@ -974,7 +1001,9 @@ impl App {
 
     fn dispatch_to_tree(&mut self, ev: &Event) {
         let platform = Rc::clone(&self.platform);
-        let cx = EventCx::new(&self.dirty_region, &self.action_queue).with_platform(&*platform);
+        let cx = EventCx::new(&self.dirty_region, &self.action_queue)
+            .with_platform(&*platform)
+            .with_input_state(self.modifiers, self.mouse_buttons);
         if let Some(top) = self.overlays.last_mut() {
             if top.widget.event(ev, &cx) || top.blocking {
                 return;

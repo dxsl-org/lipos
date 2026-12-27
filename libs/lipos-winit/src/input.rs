@@ -79,6 +79,8 @@ fn key_code(key: NamedKey) -> Option<KeyCode> {
         NamedKey::F10 => KeyCode::F(10),
         NamedKey::F11 => KeyCode::F(11),
         NamedKey::F12 => KeyCode::F(12),
+        NamedKey::Insert => KeyCode::Insert,
+        NamedKey::ContextMenu => KeyCode::ContextMenu,
         _ => return None,
     })
 }
