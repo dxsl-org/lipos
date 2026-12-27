@@ -346,6 +346,7 @@ impl TextEdit {
             }
             Outcome::Moved => {}
         }
+        self.notify_selection();
         // Include handle overflow so selection teardrops repaint cleanly (including on dismissal).
         let b = self.bounds.get();
         let dirty = if had_handles || self.touch_handles.get() {
@@ -416,6 +417,7 @@ impl TextEdit {
         let view = Rc::clone(&self.view);
         let origin = self.origin();
         let on_edit = self.on_edit.clone();
+        let shared = Rc::clone(&self.shared);
         let bounds = self.bounds.get();
         let dirty = Rect::new(
             bounds.x - HANDLE_OVERFLOW,
@@ -481,12 +483,25 @@ impl TextEdit {
                 }
                 _ => {}
             }
+            let sel = ed.selection();
             drop(ed);
             if edited {
                 text_val.set(text.clone());
                 if let Some(f) = &on_edit {
                     f(&text);
                 }
+            }
+            let (on_sel, changed_sel) = {
+                let mut s = shared.borrow_mut();
+                if sel != s.last_selection {
+                    s.last_selection = sel.clone();
+                    (s.on_selection.clone(), Some(sel))
+                } else {
+                    (None, None)
+                }
+            };
+            if let (Some(f), Some(sel)) = (on_sel, changed_sel) {
+                f(sel);
             }
             cx.repaint(dirty);
         });

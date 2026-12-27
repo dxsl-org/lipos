@@ -511,3 +511,47 @@ fn on_key_down_focus_blur_paste_and_handle_work() {
     h.press(KeyCode::Tab);
     assert_eq!(focus_events.get(), (1, 1));
 }
+
+#[test]
+fn text_edit_handle_selection_and_replace_range_with_vietnamese() {
+    let text = Signal::new(String::from("Chương 1: Đêm lễ hội"));
+    let handle = TextEditHandle::new();
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let edited_count = Rc::new(Cell::new(0u32));
+    let seen_cb = seen.clone();
+    let edited_cb = edited_count.clone();
+
+    let field = TextEdit::new(&text)
+        .multiline(true)
+        .handle(&handle)
+        .on_selection_changed(move |r| seen_cb.borrow_mut().push(r))
+        .on_edited(move |_| edited_cb.set(edited_cb.get() + 1));
+
+    let mut ui = Harness::new(field, (320, 120));
+    ui.click(10.0, 10.0);
+
+    let start = "Chương 1: ".len();
+    let end = start + "Đêm".len();
+    // Pass interior byte indices (`start + 1` inside 'Đ', `start + 3` inside 'ê')
+    // to verify UTF-8 boundary clamping.
+    handle.set_selection(start + 1, start + 3);
+    assert_eq!(handle.selection(), (start, start + "Đ".len()));
+    assert_eq!(handle.selection_range(), start..start + "Đ".len());
+
+    handle.set_selection(start, end);
+    let sel = handle.selection_range();
+    assert_eq!(handle.selection(), (start, end));
+    assert_eq!(sel, start..end);
+    assert_eq!(handle.selected_text(), "Đêm");
+    assert_eq!(handle.caret(), end);
+    assert_eq!(seen.borrow().last().cloned(), Some(start..end));
+
+    assert!(handle.replace_range(sel, "Ngày"));
+    assert_eq!(&*text.get(), "Chương 1: Ngày lễ hội");
+    assert_eq!(edited_count.get(), 1);
+    assert_eq!(handle.caret(), start + "Ngày".len());
+
+    // Undo restores the text replaced via handle.replace_range.
+    ui.press_with(KeyCode::Char('z'), CTRL);
+    assert_eq!(&*text.get(), "Chương 1: Đêm lễ hội");
+}
