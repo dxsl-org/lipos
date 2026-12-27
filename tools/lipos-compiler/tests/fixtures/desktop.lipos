@@ -1,0 +1,20 @@
+// Desktop workbench widgets and composer properties exercised by the compiler
+// table coverage test and tree-sitter-lipos corpus check.
+component DesktopFixture {
+    pub property <string> draft: "";
+    pub property <int> events: 0;
+
+    Column {
+        gap: 6px;
+        TextEdit {
+            text @= draft;
+            multiline: true;
+            min_height: 32px;
+            max_height: 160px;
+            submit_on_enter: true;
+            focus => { events += 1; }
+            blur => { events += 1; }
+            key_down(ev) => { return ev.key == "Escape"; }
+        }
+    }
+}

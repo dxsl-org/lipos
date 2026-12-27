@@ -7,6 +7,7 @@ use alloc::{rc::Rc, string::String, vec::Vec};
 use core::cell::{Cell, RefCell};
 
 use super::editor::Editor;
+use super::key_area::KeyEvent;
 use super::text_edit_view::{Look, View};
 use super::text_handles::{HandleEnd, HANDLE_OVERFLOW};
 use crate::canvas::Radii;
@@ -14,9 +15,9 @@ use crate::dirty::{DirtyRegion, Measure};
 use crate::font_context::FontContext;
 use crate::layout::{Constraints, Length, Point, Rect, Size};
 use crate::node::Node;
-use crate::platform::{AutoCapitalize, ReturnKeyAction, TextInputConfig, TextInputKind};
+use crate::platform::{AutoCapitalize, Platform, ReturnKeyAction, TextInputConfig, TextInputKind};
 use crate::render_ctx::RenderCtx;
-use crate::signal::{SubscriptionHandle, WeakSignal};
+use crate::signal::{Signal, SubscriptionHandle, WeakSignal};
 use crate::text::{FontFamily, TextDirection};
 use crate::value::Value;
 use crate::FocusHandle;
@@ -27,6 +28,123 @@ pub(super) const PADDING: f32 = 4.0;
 
 /// Called with the field's text.
 type TextHandler = Rc<dyn Fn(&str)>;
+/// Called on focus/blur transitions.
+type VoidHandler = Rc<dyn Fn()>;
+/// Called on key-down before built-in editing; `true` consumes the key.
+type KeyDownHandler = Rc<dyn Fn(&KeyEvent) -> bool>;
+/// Called on paste before default text paste; `true` consumes the paste.
+type PasteHandler = Rc<dyn Fn(&dyn Platform) -> bool>;
+
+struct HandleInner {
+    editor: Option<Rc<RefCell<Editor>>>,
+    text: Option<Signal<String>>,
+    caret_area: Rc<Cell<Option<Rect>>>,
+    composing: Rc<Cell<bool>>,
+    reveal_caret: Rc<Cell<bool>>,
+    revision: Signal<u32>,
+}
+
+impl Default for HandleInner {
+    fn default() -> Self {
+        Self {
+            editor: None,
+            text: None,
+            caret_area: Rc::new(Cell::new(None)),
+            composing: Rc::new(Cell::new(false)),
+            reveal_caret: Rc::new(Cell::new(true)),
+            revision: Signal::new(0),
+        }
+    }
+}
+
+/// Programmatic access to a [`TextEdit`]'s caret, selection, IME composition
+/// state, and screen-space caret rectangle (for anchoring slash/mention
+/// popovers or replacing a token in place).
+#[derive(Clone, Default)]
+pub struct TextEditHandle {
+    inner: Rc<RefCell<HandleInner>>,
+}
+
+impl TextEditHandle {
+    /// Create an unbound handle; pass it to [`TextEdit::handle`].
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Current caret byte offset in the field's UTF-8 text (`0` before bound).
+    pub fn cursor(&self) -> usize {
+        let inner = self.inner.borrow();
+        let Some(editor) = &inner.editor else {
+            return 0;
+        };
+        let cursor = editor.borrow().cursor;
+        match &inner.text {
+            Some(text) => clamp_char_boundary(&text.get(), cursor),
+            None => cursor,
+        }
+    }
+
+    /// Current selection as `(anchor, cursor)` byte offsets (`(0, 0)` before bound).
+    pub fn selection(&self) -> (usize, usize) {
+        let inner = self.inner.borrow();
+        let Some(editor) = &inner.editor else {
+            return (0, 0);
+        };
+        let ed = editor.borrow();
+        match &inner.text {
+            Some(text) => {
+                let s = text.get();
+                (
+                    clamp_char_boundary(&s, ed.anchor),
+                    clamp_char_boundary(&s, ed.cursor),
+                )
+            }
+            None => (ed.anchor, ed.cursor),
+        }
+    }
+
+    /// Set the selection anchor and caret to `(anchor, cursor)` byte offsets
+    /// (clamped safely to UTF-8 character boundaries) and schedule a repaint.
+    pub fn set_selection(&self, anchor: usize, cursor: usize) {
+        let inner = self.inner.borrow();
+        if let Some(editor) = &inner.editor {
+            let mut ed = editor.borrow_mut();
+            let (a, c) = match &inner.text {
+                Some(text) => {
+                    let s = text.get();
+                    (
+                        clamp_char_boundary(&s, anchor),
+                        clamp_char_boundary(&s, cursor),
+                    )
+                }
+                None => (anchor, cursor),
+            };
+            ed.anchor = a;
+            ed.cursor = c;
+            inner.reveal_caret.set(true);
+            inner.revision.update(|n| *n = n.wrapping_add(1));
+        }
+    }
+
+    /// Screen-space caret rectangle from the last paint (`None` when unfocused
+    /// or not yet painted).
+    pub fn caret_rect(&self) -> Option<Rect> {
+        self.inner.borrow().caret_area.get()
+    }
+
+    /// Whether an input method currently has an active preedit composition.
+    pub fn is_composing(&self) -> bool {
+        self.inner.borrow().composing.get()
+    }
+}
+
+fn clamp_char_boundary(s: &str, mut byte: usize) -> usize {
+    byte = byte.min(s.len());
+    while byte > 0 && !s.is_char_boundary(byte) {
+        byte -= 1;
+    }
+    byte
+}
 
 /// A text field.
 ///
@@ -67,16 +185,23 @@ pub struct TextEdit {
     pub(crate) placeholder: Value<String>,
     pub(super) on_submit: Option<TextHandler>,
     pub(super) on_edit: Option<TextHandler>,
+    pub(super) on_focus: Option<VoidHandler>,
+    pub(super) on_blur: Option<VoidHandler>,
+    pub(super) on_key_down: Option<KeyDownHandler>,
+    pub(super) on_paste: Option<PasteHandler>,
     pub(super) editor: Rc<RefCell<Editor>>,
     pub(super) view: Rc<RefCell<View>>,
     pub(super) look: Rc<Look>,
     pub(super) read_only: bool,
+    pub(super) submit_on_enter: Value<bool>,
     pub(super) input_kind: TextInputKind,
     pub(super) return_action: ReturnKeyAction,
     pub(super) autocorrect: bool,
     pub(super) autocapitalize: AutoCapitalize,
     width: Length,
     height: Option<Length>,
+    min_height: Option<Value<f32>>,
+    max_height: Option<Value<f32>>,
     pub(super) focused: Cell<bool>,
     pub(super) dragging: bool,
     /// Show touch selection handles (enabled on touch long-press / handle drag).
@@ -91,10 +216,17 @@ pub struct TextEdit {
     pub(super) handle_tips: Rc<Cell<Option<(Point, Point)>>>,
     /// The input method's composition and its cursor.
     pub(super) preedit: Option<(String, Option<(usize, usize)>)>,
+    pub(super) composing: Rc<Cell<bool>>,
+    /// Next `Event::Char` to drop because `on_key_down` already consumed its key press.
+    pub(super) suppress_char: Cell<Option<char>>,
+    /// Whether `paint_text` should auto-scroll to keep the caret in view.
+    /// Cleared after manual wheel scrolling so wheel position stays put until the next edit/move.
+    pub(super) reveal_caret: Rc<Cell<bool>>,
     pub(super) focus: Option<FocusHandle>,
+    pub(super) handle: Option<TextEditHandle>,
     pub(super) bounds: Cell<Rect>,
     /// The caret on screen at the last paint, for the input method.
-    pub(super) caret_area: Cell<Option<Rect>>,
+    pub(super) caret_area: Rc<Cell<Option<Rect>>>,
     /// Space left and right of the text: the theme's `field_pad_x`, taken at
     /// layout so events and paint use the laid-out geometry.
     pub(super) pad_x: Cell<f32>,
@@ -108,16 +240,23 @@ impl TextEdit {
             placeholder: Value::constant(String::new()),
             on_submit: None,
             on_edit: None,
+            on_focus: None,
+            on_blur: None,
+            on_key_down: None,
+            on_paste: None,
             editor: Rc::default(),
             view: Rc::default(),
             look: Rc::default(),
             read_only: false,
+            submit_on_enter: Value::constant(false),
             input_kind: TextInputKind::Text,
             return_action: ReturnKeyAction::Default,
             autocorrect: true,
             autocapitalize: AutoCapitalize::Sentences,
             width: Length::Fill,
             height: None,
+            min_height: None,
+            max_height: None,
             focused: Cell::new(false),
             dragging: false,
             touch_handles: Rc::new(Cell::new(false)),
@@ -126,9 +265,13 @@ impl TextEdit {
             tap_finger: None,
             handle_tips: Rc::new(Cell::new(None)),
             preedit: None,
+            composing: Rc::new(Cell::new(false)),
+            suppress_char: Cell::new(None),
+            reveal_caret: Rc::new(Cell::new(true)),
             focus: None,
+            handle: None,
             bounds: Cell::new(Rect::ZERO),
-            caret_area: Cell::new(None),
+            caret_area: Rc::new(Cell::new(None)),
             pad_x: Cell::new(PADDING),
         }
     }
@@ -153,6 +296,69 @@ impl TextEdit {
     /// Called with the new text after every edit the user makes.
     pub fn on_edited(mut self, f: impl Fn(&str) + 'static) -> Self {
         self.on_edit = Some(Rc::new(f));
+        self
+    }
+
+    /// Called when this field gains keyboard focus.
+    pub fn on_focus(mut self, f: impl Fn() + 'static) -> Self {
+        self.on_focus = Some(Rc::new(f));
+        self
+    }
+
+    /// Called when this field loses keyboard focus.
+    pub fn on_blur(mut self, f: impl Fn() + 'static) -> Self {
+        self.on_blur = Some(Rc::new(f));
+        self
+    }
+
+    /// Called on each key press (when no IME composition is active) before
+    /// `TextEdit` handles the key. Returning `true` consumes the key and its
+    /// follow-up character (useful for slash/autocomplete palettes).
+    pub fn on_key_down(mut self, f: impl Fn(&KeyEvent) -> bool + 'static) -> Self {
+        self.on_key_down = Some(Rc::new(f));
+        self
+    }
+
+    /// Called on paste (`Ctrl+V` / `Cmd+V` / `Shift+Insert`) before default
+    /// text pasting. Returning `true` consumes the paste (e.g. when the app
+    /// handles a clipboard image or file).
+    pub fn on_paste(mut self, f: impl Fn(&dyn Platform) -> bool + 'static) -> Self {
+        self.on_paste = Some(Rc::new(f));
+        self
+    }
+
+    /// In multiline mode, make plain `Enter` submit (when no IME composition
+    /// is active) and `Shift+Enter` insert a newline.
+    pub fn submit_on_enter(mut self, on: impl Into<Value<bool>>) -> Self {
+        self.submit_on_enter = on.into();
+        self
+    }
+
+    /// Minimum height in logical pixels when auto-sizing.
+    pub fn min_height(mut self, px: impl Into<Value<f32>>) -> Self {
+        self.min_height = Some(px.into());
+        self
+    }
+
+    /// Maximum height in logical pixels when auto-sizing a multiline field;
+    /// once content exceeds it, the field scrolls vertically inside.
+    pub fn max_height(mut self, px: impl Into<Value<f32>>) -> Self {
+        self.max_height = Some(px.into());
+        self
+    }
+
+    /// Bind `handle` to read or set caret/selection offsets and query the
+    /// painted caret rectangle.
+    pub fn handle(mut self, handle: &TextEditHandle) -> Self {
+        {
+            let mut inner = handle.inner.borrow_mut();
+            inner.editor = Some(Rc::clone(&self.editor));
+            inner.text = Some(self.text.clone());
+            inner.caret_area = Rc::clone(&self.caret_area);
+            inner.composing = Rc::clone(&self.composing);
+            inner.reveal_caret = Rc::clone(&self.reveal_caret);
+        }
+        self.handle = Some(handle.clone());
         self
     }
 
@@ -309,12 +515,16 @@ impl TextEdit {
         } else {
             1
         };
-        let natural = lines as f32 * line + PADDING * 2.0;
-        let natural = if self.look.multiline {
-            natural
-        } else {
-            natural.max(min_height)
-        };
+        let mut natural = lines as f32 * line + PADDING * 2.0;
+        if !self.look.multiline {
+            natural = natural.max(min_height);
+        }
+        if let Some(min_h) = &self.min_height {
+            natural = natural.max(*min_h.get());
+        }
+        if let Some(max_h) = &self.max_height {
+            natural = natural.min(*max_h.get());
+        }
         let h = self
             .height
             .map_or(natural, |h| h.resolve(constraints.max.h, natural));
@@ -335,7 +545,9 @@ struct Remeasure {
     editor: Rc<RefCell<Editor>>,
     look: Rc<Look>,
     grows: bool,
-    lines: Rc<Cell<usize>>,
+    min_height: Option<f32>,
+    max_height: Option<f32>,
+    last_height: Cell<f32>,
     width: f32,
     /// The widget's node path when it subscribed.
     path: Option<alloc::vec::Vec<usize>>,
@@ -355,11 +567,20 @@ impl Measure for Remeasure {
         if !self.grows {
             return false;
         }
-        let lines = View::build(&text, None, &self.look, font, self.width)
-            .layout
-            .lines
-            .len();
-        lines != self.lines.get()
+        let view = View::build(&text, None, &self.look, font, self.width);
+        let lines = view.layout.lines.len().max(1);
+        let mut h = lines as f32 * view.line_height() + PADDING * 2.0;
+        if let Some(min_h) = self.min_height {
+            h = h.max(min_h);
+        }
+        if let Some(max_h) = self.max_height {
+            h = h.min(max_h);
+        }
+        let changed = (h - self.last_height.get()).abs() > 0.5;
+        if changed {
+            self.last_height.set(h);
+        }
+        changed
     }
 }
 
@@ -376,13 +597,16 @@ impl Node for TextEdit {
             m.control_min_height,
             m.field_pad_x,
         );
-        let view = View::build(
+        let prev_scroll = self.view.borrow().scroll;
+        let mut view = View::build(
             &text,
             None,
             &self.look,
             cx.font,
             inner(size.w, m.field_pad_x),
         );
+        let max_scroll_y = (view.layout.height - (size.h - PADDING * 2.0).max(0.0)).max(0.0);
+        view.scroll = Point::new(prev_scroll.x, prev_scroll.y.clamp(0.0, max_scroll_y));
         *self.view.borrow_mut() = view;
         let old = self.bounds.get();
         let new = Rect::from_origin_size(constraints.origin, size);
@@ -498,7 +722,7 @@ impl Node for TextEdit {
                 cx.set_cursor(crate::platform::CursorIcon::Text);
             }
         }
-        self.handle(event, cx)
+        self.handle_event(event, cx)
     }
 
     fn collect_dirty_handles(&mut self, region: DirtyRegion) -> Vec<SubscriptionHandle> {
@@ -509,7 +733,9 @@ impl Node for TextEdit {
             editor: self.editor.clone(),
             look: self.look.clone(),
             grows,
-            lines: Rc::new(Cell::new(self.view.borrow().layout.lines.len())),
+            min_height: self.min_height.as_ref().map(|v| *v.get()),
+            max_height: self.max_height.as_ref().map(|v| *v.get()),
+            last_height: Cell::new(bounds.h),
             width: inner(bounds.w, self.pad_x.get()),
             path: region.borrow().subscribing_path(),
         });
@@ -517,8 +743,26 @@ impl Node for TextEdit {
         let mut handles = alloc::vec![self.text.subscribe(move || {
             mark.borrow_mut().mark_measure(bounds, probe.clone());
         })];
+        if let Some(min_h) = &self.min_height {
+            let r = region.clone();
+            handles.push(min_h.subscribe(move || r.borrow_mut().request_layout()));
+        }
+        if let Some(max_h) = &self.max_height {
+            let r = region.clone();
+            handles.push(max_h.subscribe(move || r.borrow_mut().request_layout()));
+        }
         if let Some(focus) = &self.focus {
             handles.extend(focus.watch(&region));
+        }
+        if let Some(handle) = &self.handle {
+            let r = region.clone();
+            handles.push(
+                handle
+                    .inner
+                    .borrow()
+                    .revision
+                    .subscribe(move || r.borrow_mut().mark(bounds)),
+            );
         }
         handles
     }

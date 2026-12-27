@@ -194,7 +194,7 @@ pub use tab_widget::TabWidget;
 pub use table::{TableColumn, TableView};
 pub use tag::Tag;
 pub use text::{RichText, SelectableText, TextSpan};
-pub use text_edit::TextEdit;
+pub use text_edit::{TextEdit, TextEditHandle};
 pub use time_picker::TimePicker;
 pub use timer::Timer;
 pub use toast::{Toast, ToastConfig, ToastId, ToastKind};
