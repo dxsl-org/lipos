@@ -146,8 +146,11 @@ impl TextEdit {
                         }
                     }
                 }
-                self.reveal_caret.set(true);
-                self.key(*key, *modifiers, cx)
+                let res = self.key(*key, *modifiers, cx);
+                if !matches!(res, Outcome::Ignored) {
+                    self.reveal_caret.set(true);
+                }
+                res
             }
             Event::Scroll {
                 pos, delta_y, unit, ..
@@ -175,6 +178,7 @@ impl TextEdit {
                 button: MouseButton::Left,
             } if self.bounds.get().contains(*pos) => {
                 self.touch_handles.set(false);
+                self.reveal_caret.set(true);
                 self.dragging_handle = None;
                 let at = self.hit(*pos);
                 self.editor

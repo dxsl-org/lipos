@@ -9,7 +9,7 @@ use core::ops::Range;
 
 use super::editor::Editor;
 use super::key_area::KeyEvent;
-use super::text_edit_view::{Look, View};
+use super::text_edit_view::{Look, ParagraphCache, View};
 use super::text_handles::{HandleEnd, HANDLE_OVERFLOW};
 use crate::canvas::Radii;
 use crate::dirty::{DirtyRegion, Measure};
@@ -310,6 +310,7 @@ pub struct TextEdit {
     pub(super) editor: Rc<RefCell<Editor>>,
     pub(super) shared: Rc<RefCell<HandleInner>>,
     pub(super) view: Rc<RefCell<View>>,
+    pub(super) para_cache: Rc<RefCell<ParagraphCache>>,
     pub(super) look: Rc<Look>,
     pub(super) read_only: bool,
     pub(super) submit_on_enter: Value<bool>,
@@ -384,6 +385,7 @@ impl TextEdit {
             editor,
             shared,
             view: Rc::default(),
+            para_cache: Rc::default(),
             look: Rc::default(),
             read_only: false,
             submit_on_enter: Value::constant(false),
@@ -692,11 +694,15 @@ impl TextEdit {
             self.look.style.size.unwrap_or(font.size_px()),
         );
         let lines = if self.look.multiline {
-            View::build(text, None, &self.look, font, inner(w, pad_x))
-                .layout
-                .lines
-                .len()
-                .max(1)
+            let inner_w = inner(w, pad_x);
+            let mut view = self.view.borrow_mut();
+            if !view.matches(text, None, &self.look, font, inner_w) {
+                let scroll = view.scroll;
+                let mut cache = self.para_cache.borrow_mut();
+                *view = View::build_cached(text, None, &self.look, font, inner_w, &mut cache);
+                view.scroll = scroll;
+            }
+            view.layout.lines.len().max(1)
         } else {
             1
         };
@@ -728,6 +734,7 @@ struct Remeasure {
     // Weak: the probe lives in this signal's subscriptions.
     text: WeakSignal<String>,
     editor: Rc<RefCell<Editor>>,
+    para_cache: Rc<RefCell<ParagraphCache>>,
     look: Rc<Look>,
     grows: bool,
     min_height: Option<f32>,
@@ -752,7 +759,8 @@ impl Measure for Remeasure {
         if !self.grows {
             return false;
         }
-        let view = View::build(&text, None, &self.look, font, self.width);
+        let mut cache = self.para_cache.borrow_mut();
+        let view = View::build_cached(&text, None, &self.look, font, self.width, &mut cache);
         let lines = view.layout.lines.len().max(1);
         let mut h = lines as f32 * view.line_height() + PADDING * 2.0;
         if let Some(min_h) = self.min_height {
@@ -782,17 +790,16 @@ impl Node for TextEdit {
             m.control_min_height,
             m.field_pad_x,
         );
-        let prev_scroll = self.view.borrow().scroll;
-        let mut view = View::build(
-            &text,
-            None,
-            &self.look,
-            cx.font,
-            inner(size.w, m.field_pad_x),
-        );
+        let w = inner(size.w, m.field_pad_x);
+        let mut view = self.view.borrow_mut();
+        let prev_scroll = view.scroll;
+        if !view.matches(&text, None, &self.look, cx.font, w) {
+            let mut cache = self.para_cache.borrow_mut();
+            *view = View::build_cached(&text, None, &self.look, cx.font, w, &mut cache);
+        }
         let max_scroll_y = (view.layout.height - (size.h - PADDING * 2.0).max(0.0)).max(0.0);
         view.scroll = Point::new(prev_scroll.x, prev_scroll.y.clamp(0.0, max_scroll_y));
-        *self.view.borrow_mut() = view;
+        drop(view);
         let old = self.bounds.get();
         let new = Rect::from_origin_size(constraints.origin, size);
         if let Some(caret) = self.caret_area.get() {
@@ -916,6 +923,7 @@ impl Node for TextEdit {
         let probe: Rc<dyn Measure> = Rc::new(Remeasure {
             text: self.text.downgrade(),
             editor: self.editor.clone(),
+            para_cache: self.para_cache.clone(),
             look: self.look.clone(),
             grows,
             min_height: self.min_height.as_ref().map(|v| *v.get()),

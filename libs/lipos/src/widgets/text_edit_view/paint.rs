@@ -26,7 +26,13 @@ impl TextEdit {
         let cursor = editor.cursor;
         let preedit = self.preedit.as_ref().map(|(p, _)| (p.as_str(), cursor));
         let width = inner(b.w, self.pad_x.get());
-        let mut view = View::build(&text, preedit, &self.look, cx.font, width);
+        let mut view = self.view.borrow_mut();
+        if !view.matches(&text, preedit, &self.look, cx.font, width) {
+            let scroll = view.scroll;
+            let mut cache = self.para_cache.borrow_mut();
+            *view = View::build_cached(&text, preedit, &self.look, cx.font, width, &mut cache);
+            view.scroll = scroll;
+        }
         let caret = match (&view.preedit, &self.preedit) {
             // The caret sits in the composition, after its cursor.
             (Some(range), Some((_, c))) => {
@@ -35,13 +41,11 @@ impl TextEdit {
             }
             _ => view.caret(cursor),
         };
-        view.scroll = self.view.borrow().scroll;
         let room = (width, (b.h - PADDING * 2.0).max(0.0));
         if self.reveal_caret.get() {
             view.reveal(caret, room, self.look.multiline);
-        } else if self.look.multiline {
-            let max_y = (view.layout.height - room.1).max(0.0);
-            view.scroll.y = view.scroll.y.clamp(0.0, max_y);
+        } else {
+            view.clamp_scroll(room, self.look.multiline);
         }
         let top = self.top(b, view.line_height());
         let origin = Point::new(
@@ -49,8 +53,7 @@ impl TextEdit {
             b.y + top - view.scroll.y,
         );
         let lh = view.line_height();
-        let clip_top = b.y;
-        let clip_bottom = b.y + b.h;
+        let (clip_top, clip_bottom) = (b.y, b.y + b.h);
         let anns = self.annotations.get();
         if !anns.is_empty() && !self.is_password() {
             let len = text.len();
@@ -85,7 +88,11 @@ impl TextEdit {
             let fill = cx.theme.accent().with_alpha(90);
             let sel = editor.selection();
             for (row, x0, x1) in view.spans(sel.clone()) {
-                let r = Rect::new(origin.x + x0, origin.y + row as f32 * lh, x1 - x0, lh);
+                let y = origin.y + row as f32 * lh;
+                if y + lh < clip_top || y > clip_bottom {
+                    continue;
+                }
+                let r = Rect::new(origin.x + x0, y, x1 - x0, lh);
                 cx.canvas.fill_rect(r, fill);
             }
             let s_caret = view.caret(sel.start).offset(origin.x, origin.y);
@@ -98,12 +105,20 @@ impl TextEdit {
         self.handle_tips.set(tips);
         let color = cx.theme.text_primary();
         for (row, line) in view.layout.lines.iter().enumerate() {
-            let at = Point::new(origin.x + view.line_x[row], origin.y + row as f32 * lh);
+            let y = origin.y + row as f32 * lh;
+            if y + lh < clip_top || y > clip_bottom {
+                continue;
+            }
+            let at = Point::new(origin.x + view.line_x[row], y);
             cx.draw_run(at, &line.run, color);
         }
         // Underline the composition, piece by piece where directions mix.
         for (row, x0, x1) in view.composition_spans() {
-            let y = origin.y + (row as f32 + 1.0) * lh - 1.0;
+            let row_y = origin.y + row as f32 * lh;
+            if row_y + lh < clip_top || row_y > clip_bottom {
+                continue;
+            }
+            let y = row_y + lh - 1.0;
             let (a, b) = (Point::new(origin.x + x0, y), Point::new(origin.x + x1, y));
             cx.canvas.draw_line(a, b, color);
         }
@@ -117,7 +132,6 @@ impl TextEdit {
         }
         self.caret_area.set(focused.then_some(screen));
         drop(editor);
-        *self.view.borrow_mut() = view;
     }
 
     /// Paint teardrop touch selection handles (outside the text clip so handles
