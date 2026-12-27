@@ -2,6 +2,8 @@
 // table coverage test and tree-sitter-lipos corpus check.
 component DesktopFixture {
     pub property <string> draft: "";
+    pub property <bool> show_drawer: false;
+    pub property <bool> show_modal: false;
     pub property <int> events: 0;
 
     Column {
@@ -24,6 +26,31 @@ component DesktopFixture {
             font_size: 13px;
             width: 320px;
             height: 160px;
+        }
+        Drawer {
+            open @= show_drawer;
+            chromeless: true;
+            Text { text: "body"; }
+            Text { text: "sheet"; }
+        }
+        Modal {
+            open @= show_modal;
+            dismissible: true;
+            close_on_backdrop: true;
+            dialog_width: 480px;
+            dialog_height: 320px;
+            max_width: 820px;
+            max_height: 640px;
+            top_offset: 80px;
+            closed => { events += 1; }
+            close_requested => { events += 1; }
+            Text { text: "under"; }
+            Text { text: "dialog"; }
+        }
+        ResponsiveBox {
+            breakpoint: 520px;
+            Text { text: "narrow"; }
+            Text { text: "wide"; }
         }
     }
 }

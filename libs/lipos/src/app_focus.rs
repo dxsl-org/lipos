@@ -205,7 +205,15 @@ impl App {
             Event::KeyPress {
                 key: KeyCode::Escape,
                 ..
-            } if !self.overlays.is_empty() => self.pop_top(),
+            } if !self.overlays.is_empty() => {
+                let allow = self
+                    .overlays
+                    .last()
+                    .is_some_and(|top| top.can_dismiss.as_ref().is_none_or(|f| f()));
+                if allow {
+                    self.pop_top();
+                }
+            }
             _ => {}
         }
     }

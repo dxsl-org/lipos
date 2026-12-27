@@ -105,6 +105,7 @@ pub struct Drawer {
     side: DrawerSide,
     size: f32,
     title: Value<String>,
+    chromeless: Value<bool>,
     on_close: Option<Box<dyn Fn()>>,
     close_hovered: bool,
     bounds: Cell<Rect>,
@@ -127,6 +128,7 @@ impl Drawer {
             side: DrawerSide::Right,
             size: 260.0,
             title: Value::constant(String::new()),
+            chromeless: Value::constant(false),
             on_close: None,
             close_hovered: false,
             bounds: Cell::new(Rect::ZERO),
@@ -158,6 +160,13 @@ impl Drawer {
     /// Header title displayed at the top of the sheet.
     pub fn title(mut self, title: impl Into<Value<String>>) -> Self {
         self.title = title.into();
+        self
+    }
+
+    /// Omit the built-in 40 px header bar and close button so `panel` fills
+    /// the entire sheet rect (useful when the panel renders its own header).
+    pub fn chromeless(mut self, on: impl Into<Value<bool>>) -> Self {
+        self.chromeless = on.into();
         self
     }
 
@@ -208,19 +217,24 @@ impl Node for Drawer {
         if *self.open.get() {
             let pr = self.compute_panel_rect(b);
             self.panel_rect.set(pr);
-            self.close_rect.set(Rect::new(
-                pr.x + pr.w - PAD - CLOSE_D,
-                pr.y + (HEADER_H - CLOSE_D) * 0.5,
-                CLOSE_D,
-                CLOSE_D,
-            ));
-            let content_c = Constraints::new(
-                Point::new(pr.x + PAD, pr.y + HEADER_H + PAD * 0.5),
-                Size::new(
-                    (pr.w - PAD * 2.0).max(0.0),
-                    (pr.h - HEADER_H - PAD * 1.5).max(0.0),
-                ),
-            );
+            let content_c = if *self.chromeless.get() {
+                self.close_rect.set(Rect::ZERO);
+                Constraints::new(Point::new(pr.x, pr.y), Size::new(pr.w, pr.h))
+            } else {
+                self.close_rect.set(Rect::new(
+                    pr.x + pr.w - PAD - CLOSE_D,
+                    pr.y + (HEADER_H - CLOSE_D) * 0.5,
+                    CLOSE_D,
+                    CLOSE_D,
+                ));
+                Constraints::new(
+                    Point::new(pr.x + PAD, pr.y + HEADER_H + PAD * 0.5),
+                    Size::new(
+                        (pr.w - PAD * 2.0).max(0.0),
+                        (pr.h - HEADER_H - PAD * 1.5).max(0.0),
+                    ),
+                )
+            };
             self.panel.measure_or_layout(true, content_c, cx);
         } else {
             self.panel_rect.set(Rect::ZERO);
@@ -261,32 +275,37 @@ impl Node for Drawer {
         cx.canvas
             .stroke_round_rect(pr, Radii::ZERO, 1.0, &Paint::from(theme.border()));
 
-        // Header
-        cx.canvas.draw_line(
-            Point::new(pr.x, pr.y + HEADER_H),
-            Point::new(pr.x + pr.w, pr.y + HEADER_H),
-            theme.divider(),
-        );
-        let title = self.title.get();
-        if !title.is_empty() {
-            let ts = TextStyle {
-                weight: FontWeight::SemiBold,
-                ..TextStyle::default()
-            };
-            let o = cx.font.options(&ts);
-            let run = cx.font.fonts().shape(&title, o.font, o.px);
-            cx.draw_run(
-                Point::new(pr.x + PAD, pr.y + (HEADER_H - run.line_height) * 0.5),
-                &run,
-                theme.text_primary(),
+        if !*self.chromeless.get() {
+            // Header
+            cx.canvas.draw_line(
+                Point::new(pr.x, pr.y + HEADER_H),
+                Point::new(pr.x + pr.w, pr.y + HEADER_H),
+                theme.divider(),
             );
+            let title = self.title.get();
+            if !title.is_empty() {
+                let ts = TextStyle {
+                    weight: FontWeight::SemiBold,
+                    ..TextStyle::default()
+                };
+                let o = cx.font.options(&ts);
+                let run = cx.font.fonts().shape(&title, o.font, o.px);
+                cx.draw_run(
+                    Point::new(pr.x + PAD, pr.y + (HEADER_H - run.line_height) * 0.5),
+                    &run,
+                    theme.text_primary(),
+                );
+            }
+            let cr = self.close_rect.get();
+            if self.close_hovered {
+                cx.canvas.fill_round_rect(
+                    cr,
+                    Radii::all(4.0),
+                    &Paint::from(theme.button_hovered()),
+                );
+            }
+            paint_close_x(cx.canvas, cr, theme.text_secondary());
         }
-        let cr = self.close_rect.get();
-        if self.close_hovered {
-            cx.canvas
-                .fill_round_rect(cr, Radii::all(4.0), &Paint::from(theme.button_hovered()));
-        }
-        paint_close_x(cx.canvas, cr, theme.text_secondary());
 
         self.panel.paint(cx);
         cx.canvas.pop_clip();
@@ -357,11 +376,14 @@ impl Node for Drawer {
 
     fn collect_dirty_handles(&mut self, region: DirtyRegion) -> Vec<SubscriptionHandle> {
         let r2 = region.clone();
+        let r3 = region.clone();
         let b = self.bounds.get();
         alloc::vec![
             self.open
                 .subscribe(move || region.borrow_mut().request_layout()),
             self.title.subscribe(move || r2.borrow_mut().mark(b)),
+            self.chromeless
+                .subscribe(move || r3.borrow_mut().request_layout()),
         ]
     }
 
@@ -437,5 +459,22 @@ mod tests {
         h.press(KeyCode::Enter);
         assert_eq!(bg_hits.get(), 0, "background button must not get Tab focus");
         assert_eq!(panel_hits.get(), 2, "only panel button cycles on Tab");
+    }
+
+    #[test]
+    fn chromeless_drawer_gives_panel_full_sheet_rect() {
+        use crate::font_context::FontContext;
+        use crate::layout::LayoutCx;
+        use crate::theme::LIGHT_THEME;
+
+        let open = Signal::new(true);
+        let mut d = Drawer::new(Space::new(320.0, 200.0), Space::new(160.0, 200.0))
+            .open(&open)
+            .size(160.0)
+            .chromeless(true);
+        let mut font = FontContext::from_fonts(crate::text::Fonts::new());
+        let mut lcx = LayoutCx::with_theme(&mut font, &LIGHT_THEME);
+        d.layout(Constraints::root(Size::new(320.0, 200.0)), &mut lcx);
+        assert_eq!(d.panel.bounds(), Rect::new(160.0, 0.0, 160.0, 200.0));
     }
 }
