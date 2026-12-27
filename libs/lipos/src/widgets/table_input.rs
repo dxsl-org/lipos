@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Pointer and keys of a [`TableView`](super::TableView).
 
-use super::{TableView, EDGE, MIN_COL, SCROLL_SPEED};
+use super::{TableCell, TableView, EDGE, MIN_COL, SCROLL_SPEED};
 use crate::event::{Event, EventCx, KeyCode, MouseButton};
 use crate::layout::Point;
 use crate::platform::CursorIcon;
@@ -71,6 +71,21 @@ pub(super) fn event<T: Clone + 'static>(
             if in_header(*pos) && edge_at(t, pos.x).is_some() {
                 cx.set_cursor(CursorIcon::ResizeHorizontal);
             }
+            let next_hover = row_at(t, pos.y).and_then(|r| column_at(t, pos.x).map(|c| (r, c)));
+            if next_hover != t.hovered_cell.get() {
+                t.hovered_cell.set(next_hover);
+                cx.repaint(b);
+            }
+            if let Some((r, c)) = next_hover {
+                if let Some(row) = t.rows.get().get(r) {
+                    if matches!(
+                        (t.columns[c].cell)(&row),
+                        TableCell::Link { .. } | TableCell::Action { .. }
+                    ) {
+                        cx.set_cursor(CursorIcon::Pointer);
+                    }
+                }
+            }
             false
         }
         Event::MouseRelease { .. } if t.resizing.take().is_some() => true,
@@ -97,6 +112,23 @@ pub(super) fn event<T: Clone + 'static>(
         } if b.contains(*pos) => {
             if let Some(i) = row_at(t, pos.y) {
                 go_to(t, i, cx);
+                if let Some(col_idx) = column_at(t, pos.x) {
+                    if let Some(row) = t.rows.get().get(i) {
+                        match (t.columns[col_idx].cell)(&row) {
+                            TableCell::Link { url, .. } => {
+                                if let Some(cb) = &t.on_link {
+                                    cb(&url);
+                                }
+                            }
+                            TableCell::Action { id, .. } => {
+                                if let Some(cb) = &t.on_cell_action {
+                                    cb(i, col_idx, &id);
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
             }
             true
         }
