@@ -33,7 +33,7 @@ pub struct KeyEvent {
 }
 
 impl KeyEvent {
-    fn new(key: KeyCode, m: Modifiers) -> Self {
+    pub(crate) fn new(key: KeyCode, m: Modifiers) -> Self {
         let (text, name) = match key {
             KeyCode::Char(c) => {
                 let typed = if m.shift {
@@ -73,6 +73,8 @@ fn name(key: KeyCode) -> &'static str {
         KeyCode::End => "End",
         KeyCode::PageUp => "PageUp",
         KeyCode::PageDown => "PageDown",
+        KeyCode::Insert => "Insert",
+        KeyCode::ContextMenu => "ContextMenu",
         _ => "",
     }
 }
@@ -183,7 +185,7 @@ impl Node for KeyArea {
             Event::KeyRelease { key } if self.focused.get() => self
                 .on_released
                 .as_ref()
-                .map(|f| f(&KeyEvent::new(*key, Modifiers::NONE))),
+                .map(|f| f(&KeyEvent::new(*key, cx.modifiers()))),
             // Typed characters arrive as the key presses above.
             Event::Char(_) if self.focused.get() => return true,
             _ => return self.child.event(event, cx),

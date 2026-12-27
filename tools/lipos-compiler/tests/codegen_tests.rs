@@ -210,3 +210,25 @@ fn mobile_safe_area_and_text_edit_ime_props_lower() {
     assert_has(&rust, ".input_type(TextInputKind::Email)");
     assert_has(&rust, ".return_key(ReturnKeyAction::Send)");
 }
+
+#[test]
+fn desktop_text_edit_composer_props_and_handlers_lower() {
+    let rust = gen_in(
+        r#"TextEdit {
+               text @= s;
+               multiline: true;
+               min_height: 32px;
+               max_height: 160px;
+               submit_on_enter: true;
+               focus => { n += 1; }
+               blur => { n += 1; }
+               key_down(ev) => { return ev.key == "Escape"; }
+           }"#,
+    );
+    assert_has(&rust, ".min_height(32.0)");
+    assert_has(&rust, ".max_height(160.0)");
+    assert_has(&rust, ".submit_on_enter(true)");
+    assert_has(&rust, ".on_focus(");
+    assert_has(&rust, ".on_blur(");
+    assert_has(&rust, ".on_key_down(");
+}
