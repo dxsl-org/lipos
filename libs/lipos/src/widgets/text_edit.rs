@@ -29,6 +29,8 @@ pub(super) const PADDING: f32 = 4.0;
 
 /// Called with the field's text.
 type TextHandler = Rc<dyn Fn(&str)>;
+/// Called with the `id` of a clicked [`TextAnnotation`].
+type AnnotationClickHandler = Rc<dyn Fn(u32)>;
 /// Called with the selected UTF-8 byte range when caret or selection changes.
 type SelectionHandler = Rc<dyn Fn(Range<usize>)>;
 /// Called on focus/blur transitions.
@@ -37,6 +39,22 @@ type VoidHandler = Rc<dyn Fn()>;
 type KeyDownHandler = Rc<dyn Fn(&KeyEvent) -> bool>;
 /// Called on paste before default text paste; `true` consumes the paste.
 type PasteHandler = Rc<dyn Fn(&dyn Platform) -> bool>;
+
+/// Inline visual annotation (background highlight, underline, and optional
+/// click target) overlaid on a [`TextEdit`] byte range.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TextAnnotation {
+    /// UTF-8 byte range in the field's text (`end` exclusive).
+    pub range: Range<usize>,
+    /// Optional background highlight fill.
+    pub background: Option<crate::canvas::Color>,
+    /// Optional underline colour drawn beneath each spanned line segment.
+    pub underline: Option<crate::canvas::Color>,
+    /// Application-defined identifier passed to [`TextEdit::on_annotation_clicked`].
+    pub id: u32,
+    /// Whether clicking inside `range` invokes [`TextEdit::on_annotation_clicked`].
+    pub clickable: bool,
+}
 
 pub(super) struct HandleInner {
     pub editor: Option<Rc<RefCell<Editor>>>,
@@ -281,8 +299,10 @@ fn clamp_char_boundary(s: &str, mut byte: usize) -> usize {
 pub struct TextEdit {
     pub(crate) text: Value<String>,
     pub(crate) placeholder: Value<String>,
+    pub(crate) annotations: Value<Vec<TextAnnotation>>,
     pub(super) on_submit: Option<TextHandler>,
     pub(super) on_edit: Option<TextHandler>,
+    pub(super) on_annotation_click: Option<AnnotationClickHandler>,
     pub(super) on_focus: Option<VoidHandler>,
     pub(super) on_blur: Option<VoidHandler>,
     pub(super) on_key_down: Option<KeyDownHandler>,
@@ -303,6 +323,7 @@ pub struct TextEdit {
     max_height: Option<Value<f32>>,
     pub(super) focused: Cell<bool>,
     pub(super) dragging: bool,
+    pub(super) press_pos: Option<Point>,
     /// Show touch selection handles (enabled on touch long-press / handle drag).
     pub(super) touch_handles: Rc<Cell<bool>>,
     /// Active touch finger dragging a selection handle.
@@ -352,8 +373,10 @@ impl TextEdit {
         Self {
             text,
             placeholder: Value::constant(String::new()),
+            annotations: Value::constant(Vec::new()),
             on_submit: None,
             on_edit: None,
+            on_annotation_click: None,
             on_focus: None,
             on_blur: None,
             on_key_down: None,
@@ -374,6 +397,7 @@ impl TextEdit {
             max_height: None,
             focused: Cell::new(false),
             dragging: false,
+            press_pos: None,
             touch_handles: Rc::new(Cell::new(false)),
             dragging_handle: None,
             long_press_finger: None,
@@ -412,6 +436,20 @@ impl TextEdit {
         let handler: TextHandler = Rc::new(f);
         self.shared.borrow_mut().on_edit = Some(Rc::clone(&handler));
         self.on_edit = Some(handler);
+        self
+    }
+
+    /// Sets inline highlights and underlines overlaid on UTF-8 byte ranges
+    /// of the field's text.
+    pub fn annotations(mut self, annotations: impl Into<Value<Vec<TextAnnotation>>>) -> Self {
+        self.annotations = annotations.into();
+        self
+    }
+
+    /// Called with the annotation's [`id`](TextAnnotation::id) when the user
+    /// clicks inside a clickable annotation.
+    pub fn on_annotation_clicked(mut self, f: impl Fn(u32) + 'static) -> Self {
+        self.on_annotation_click = Some(Rc::new(f));
         self
     }
 
@@ -887,9 +925,15 @@ impl Node for TextEdit {
             path: region.borrow().subscribing_path(),
         });
         let mark = region.clone();
-        let mut handles = alloc::vec![self.text.subscribe(move || {
-            mark.borrow_mut().mark_measure(bounds, probe.clone());
-        })];
+        let mark_ann = region.clone();
+        let mut handles = alloc::vec![
+            self.text.subscribe(move || {
+                mark.borrow_mut().mark_measure(bounds, probe.clone());
+            }),
+            self.annotations.subscribe(move || {
+                mark_ann.borrow_mut().mark(bounds);
+            }),
+        ];
         if let Some(min_h) = &self.min_height {
             let r = region.clone();
             handles.push(min_h.subscribe(move || r.borrow_mut().request_layout()));
