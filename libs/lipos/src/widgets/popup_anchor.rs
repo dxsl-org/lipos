@@ -24,7 +24,8 @@ type Build = Rc<dyn Fn() -> Box<dyn Node>>;
 /// flipping to the other side when it no longer fits.
 pub struct PopupAnchor {
     child: Box<dyn Node>,
-    popups: Vec<(PopupHandle, Build)>,
+    popups: Vec<(PopupHandle, Build, Placement)>,
+    default_placement: Placement,
     /// The child's bounds, shared with the open popups.
     anchor: Rc<Cell<Rect>>,
     /// Where to ask for a layout when the child moves under an open popup.
@@ -37,15 +38,26 @@ impl PopupAnchor {
         Self {
             child: child.into_node(),
             popups: Vec::new(),
+            default_placement: Placement::Below,
             anchor: Rc::new(Cell::new(Rect::ZERO)),
             region: RefCell::new(None),
         }
     }
 
+    /// Default placement used by subsequent [`popup`](Self::popup) calls
+    /// (default: [`Placement::Below`]).
+    pub fn placement(mut self, placement: Placement) -> Self {
+        self.default_placement = placement;
+        for (_, _, p) in &mut self.popups {
+            *p = placement;
+        }
+        self
+    }
+
     /// Keep the anchor at the child's bounds; an open popup is placed again.
     fn follow(&self) {
         let now = self.child.bounds();
-        if self.anchor.replace(now) != now && self.popups.iter().any(|(h, _)| h.is_open()) {
+        if self.anchor.replace(now) != now && self.popups.iter().any(|(h, _, _)| h.is_open()) {
             if let Some(region) = &*self.region.borrow() {
                 region.borrow_mut().request_layout();
             }
@@ -58,14 +70,39 @@ impl PopupAnchor {
         handle: &PopupHandle,
         content: impl Fn() -> N + 'static,
     ) -> Self {
-        self.popups
-            .push((handle.clone(), Rc::new(move || content().into_node())));
+        self.popups.push((
+            handle.clone(),
+            Rc::new(move || content().into_node()),
+            self.default_placement,
+        ));
+        self
+    }
+
+    /// Like [`popup`](Self::popup), with an explicit [`Placement`] (`Above`,
+    /// `BelowEnd`, `AboveEnd`, …).
+    pub fn popup_with_placement<N: IntoNode>(
+        mut self,
+        handle: &PopupHandle,
+        placement: Placement,
+        content: impl Fn() -> N + 'static,
+    ) -> Self {
+        self.popups.push((
+            handle.clone(),
+            Rc::new(move || content().into_node()),
+            placement,
+        ));
         self
     }
 }
 
 /// Apply what `handle` asked, next to `anchor`.
-fn serve(handle: &PopupHandle, build: &Build, anchor: &Rc<Cell<Rect>>, region: &DirtyRegion) {
+fn serve(
+    handle: &PopupHandle,
+    build: &Build,
+    default_placement: Placement,
+    anchor: &Rc<Cell<Rect>>,
+    region: &DirtyRegion,
+) {
     let Some(request) = handle.take() else { return };
     let mut region = region.borrow_mut();
     if handle.is_open() {
@@ -73,7 +110,7 @@ fn serve(handle: &PopupHandle, build: &Build, anchor: &Rc<Cell<Rect>>, region: &
     }
     if let Request::Show(at) = request {
         let placement = match at {
-            None => Placement::Below,
+            None => default_placement,
             Some(p) => Placement::At(Point::new(p.x, p.y)),
         };
         let placed = Placed::following(build(), Rc::clone(anchor), placement);
@@ -116,17 +153,22 @@ impl Node for PopupAnchor {
         self.anchor.set(self.child.bounds());
         *self.region.borrow_mut() = Some(region.clone());
         let mut handles = Vec::new();
-        for (handle, build) in &self.popups {
+        for (handle, build, placement) in &self.popups {
             // A request made before this subscription (before the first layout)
             // is served now.
-            serve(handle, build, &self.anchor, &region);
-            let (h, b, r, a) = (
+            serve(handle, build, *placement, &self.anchor, &region);
+            let (h, b, p, r, a) = (
                 handle.clone(),
                 build.clone(),
+                *placement,
                 region.clone(),
                 Rc::clone(&self.anchor),
             );
-            handles.push(handle.requests().subscribe(move || serve(&h, &b, &a, &r)));
+            handles.push(
+                handle
+                    .requests()
+                    .subscribe(move || serve(&h, &b, p, &a, &r)),
+            );
         }
         handles
     }
