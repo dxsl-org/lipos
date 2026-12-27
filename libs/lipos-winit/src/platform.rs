@@ -7,11 +7,11 @@ use std::rc::Rc;
 
 use std::any::Any;
 
-use lipos::layout::Rect;
-use lipos::platform::CursorIcon;
+use lipos::layout::{Rect, Size};
+use lipos::platform::{AttentionLevel, CursorIcon};
 use lipos::{Platform, ResizeEdge, WindowState};
 use winit::dpi::{PhysicalPosition, PhysicalSize};
-use winit::window::{CursorIcon as Shape, ResizeDirection, Window};
+use winit::window::{CursorIcon as Shape, ResizeDirection, UserAttentionType, Window};
 
 use crate::WindowOpener;
 
@@ -133,6 +133,36 @@ impl Platform for WinitPlatform {
 
     fn window_state(&self) -> WindowState {
         crate::geometry::state(&self.window)
+    }
+
+    fn set_window_title(&self, title: &str) {
+        self.window.set_title(title);
+    }
+
+    fn focus_window(&self) {
+        self.window.set_minimized(false);
+        self.window.focus_window();
+    }
+
+    fn request_user_attention(&self, level: Option<AttentionLevel>) {
+        let kind = level.map(|l| match l {
+            AttentionLevel::Critical => UserAttentionType::Critical,
+            _ => UserAttentionType::Informational,
+        });
+        self.window.request_user_attention(kind);
+    }
+
+    fn monitor_work_area(&self) -> Option<Size> {
+        let monitor = self
+            .window
+            .current_monitor()
+            .or_else(|| self.window.primary_monitor())?;
+        let scale = monitor.scale_factor().max(0.5);
+        let size = monitor.size();
+        Some(Size::new(
+            (size.width as f64 / scale) as f32,
+            (size.height as f64 / scale) as f32,
+        ))
     }
 
     #[cfg(all(windows, feature = "win-chrome"))]

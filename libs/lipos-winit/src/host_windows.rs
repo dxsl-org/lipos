@@ -48,6 +48,8 @@ pub(crate) struct Shared {
     pub(crate) exit: Cell<bool>,
     /// Windows UI code asked to close, closed at the end of the turn.
     pub(crate) closing: RefCell<Vec<WindowId>>,
+    /// Windows UI code asked to bring to the foreground.
+    pub(crate) focusing: RefCell<Vec<WindowId>>,
 }
 
 /// One open window, as the loop drives it.
@@ -56,6 +58,8 @@ pub(crate) trait Slot {
     fn event(&mut self, event: &WindowEvent) -> Result<bool, Error>;
     /// A value from another thread arrived for this window's app.
     fn wake(&mut self);
+    /// Bring this window to the foreground (unminimizing if needed).
+    fn focus(&mut self) {}
     /// When the loop must wake up next for this window (`None`: on input).
     fn about_to_wait(&mut self) -> Option<Instant>;
 }
@@ -116,6 +120,16 @@ impl<S: Slot> Windows<S> {
         let ids: Vec<WindowId> = self.shared.closing.borrow_mut().drain(..).collect();
         for id in ids {
             self.slots.remove(&id);
+        }
+    }
+
+    /// Focus any windows UI code asked to raise.
+    pub(crate) fn focus_requested(&mut self) {
+        let ids: Vec<WindowId> = self.shared.focusing.borrow_mut().drain(..).collect();
+        for id in ids {
+            if let Some(slot) = self.slots.get_mut(&id) {
+                slot.focus();
+            }
         }
     }
 

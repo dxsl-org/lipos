@@ -16,6 +16,7 @@ impl App {
     pub fn set_scale(&mut self, scale: f32) {
         if scale.is_finite() && scale > 0.0 && scale != self.scale {
             self.scale = scale;
+            self.sync_viewport_size();
             self.layout_dirty = true;
         }
     }
