@@ -84,6 +84,8 @@ type ActivateCx = Rc<dyn Fn(&crate::event::EventCx<'_>)>;
 pub struct MenuItem {
     pub(crate) title: String,
     pub(crate) shortcut: String,
+    pub(crate) hint: String,
+    pub(crate) destructive: bool,
     pub(crate) enabled: Rc<Value<bool>>,
     pub(crate) checked: Option<Rc<Value<bool>>>,
     pub(crate) on_activate: Option<Rc<dyn Fn()>>,
@@ -96,11 +98,25 @@ impl MenuItem {
         Self {
             title: title.into(),
             shortcut: String::new(),
+            hint: String::new(),
+            destructive: false,
             enabled: Rc::new(Value::constant(true)),
             checked: None,
             on_activate: None,
             on_activate_cx: None,
         }
+    }
+
+    /// Secondary hint text displayed in muted style on the right of the item.
+    pub fn hint(mut self, text: impl Into<String>) -> Self {
+        self.hint = text.into();
+        self
+    }
+
+    /// Style this item as a destructive action (danger/error tint).
+    pub fn destructive(mut self, on: bool) -> Self {
+        self.destructive = on;
+        self
     }
 
     /// Show `keys` on the right (`Ctrl+S`, see

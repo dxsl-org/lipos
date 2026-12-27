@@ -90,6 +90,8 @@ constant_from! {
     Vec<f32> => Vec<f32>,
     Vec<TextSpan> => Vec<TextSpan>,
     Vec<crate::widgets::TreeNode> => Vec<crate::widgets::TreeNode>,
+    Vec<crate::widgets::SelectItem> => Vec<crate::widgets::SelectItem>,
+    Vec<crate::widgets::TabEntry> => Vec<crate::widgets::TabEntry>,
     Paint => Paint,
     Color => Paint,
     Color => Color,

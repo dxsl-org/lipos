@@ -75,7 +75,7 @@ const PRESSED: (f32, f32) = (128.0, 60.0);
 const DROPDOWN: (f32, f32) = (48.0, 22.0);
 /// Tab presses from nothing focused to the text field (its place in the
 /// focus order; control heights differ between designs, the order does not).
-const TABS_TO_FIELD: usize = 11;
+const TABS_TO_FIELD: usize = 12;
 
 /// The frames of `design` in `palette`: idle, focused field, hovered button,
 /// pressed button, open drop-down.

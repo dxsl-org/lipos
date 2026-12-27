@@ -34,6 +34,7 @@ mod drop_area;
 #[cfg(test)]
 mod drop_area_tests;
 pub(crate) mod dropdown;
+pub(crate) mod dynamic_tab_strip;
 pub(crate) mod editor;
 pub(crate) mod empty_state;
 pub(crate) mod flex_box;
@@ -147,7 +148,8 @@ pub use divider::Divider;
 pub use drawer::{Drawer, DrawerSide};
 pub use drawing::Drawing;
 pub use drop_area::DropArea;
-pub use dropdown::Dropdown;
+pub use dropdown::{Dropdown, SelectItem};
+pub use dynamic_tab_strip::{DynamicTabStrip, TabEntry};
 pub use empty_state::EmptyState;
 pub use flex_box::{AlignContent, AlignItems, FlexBox, FlexDirection, FlexItem, FlexWrap, Justify};
 pub use grid::Grid;
