@@ -16,5 +16,14 @@ component DesktopFixture {
             blur => { events += 1; }
             key_down(ev) => { return ev.key == "Escape"; }
         }
+        CodeView {
+            text: "fn main() {}";
+            language: "rust";
+            line_numbers: true;
+            start_line: 1;
+            font_size: 13px;
+            width: 320px;
+            height: 160px;
+        }
     }
 }

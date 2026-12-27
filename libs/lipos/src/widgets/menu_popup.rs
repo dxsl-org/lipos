@@ -132,6 +132,9 @@ impl MenuPopup {
                 if let Some(f) = &item.on_activate {
                     f();
                 }
+                if let Some(f) = &item.on_activate_cx {
+                    f(cx);
+                }
             }
             MenuEntry::Submenu(menu) => self.open_sub(i, menu.clone(), cx),
             MenuEntry::Separator => {}

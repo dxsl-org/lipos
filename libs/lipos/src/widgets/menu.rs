@@ -17,6 +17,7 @@ mod popup;
 
 pub use bar::MenuBar;
 pub use context::ContextMenuArea;
+pub(crate) use popup::MenuPopup;
 
 /// A list of entries under a title (the title shows in a [`MenuBar`] and on
 /// a submenu's row).
@@ -73,6 +74,8 @@ impl Menu {
     }
 }
 
+type ActivateCx = Rc<dyn Fn(&crate::event::EventCx<'_>)>;
+
 /// An entry of a [`Menu`]: a title, an optional shortcut shown on the right,
 /// an optional check mark, and what it does. A `&` in the title marks its
 /// access key (`&Open`: O, underlined; `&&` is a literal `&`): typing it in
@@ -84,6 +87,7 @@ pub struct MenuItem {
     pub(crate) enabled: Rc<Value<bool>>,
     pub(crate) checked: Option<Rc<Value<bool>>>,
     pub(crate) on_activate: Option<Rc<dyn Fn()>>,
+    pub(crate) on_activate_cx: Option<ActivateCx>,
 }
 
 impl MenuItem {
@@ -95,6 +99,7 @@ impl MenuItem {
             enabled: Rc::new(Value::constant(true)),
             checked: None,
             on_activate: None,
+            on_activate_cx: None,
         }
     }
 
@@ -123,6 +128,14 @@ impl MenuItem {
     /// Run `f` when the item is chosen; the menu then closes.
     pub fn on_activated(mut self, f: impl Fn() + 'static) -> Self {
         self.on_activate = Some(Rc::new(f));
+        self
+    }
+
+    pub(crate) fn on_activated_with_cx(
+        mut self,
+        f: impl Fn(&crate::event::EventCx<'_>) + 'static,
+    ) -> Self {
+        self.on_activate_cx = Some(Rc::new(f));
         self
     }
 }

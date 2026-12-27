@@ -4,14 +4,34 @@
 extern crate alloc;
 use alloc::rc::Rc;
 
+use super::menu::{Menu, MenuItem, MenuPopup};
 use super::selectable_area::{SelPoint, SelectableArea};
 use super::text_handles::{
     hit_handles, push_toolbar, HandleEnd, TextToolbarAction, ToolbarFlags, HANDLE_OVERFLOW,
 };
 use crate::event::{Event, EventCx, KeyCode, MouseButton};
 use crate::layout::{Point, Rect};
+use crate::node::Node;
 use crate::platform::HapticKind;
+use crate::popup::Placement;
 use crate::widgets::text::SelectableText;
+
+/// Distance from the top/bottom edge where dragging triggers auto-scrolling.
+const EDGE_SCROLL_ZONE: f32 = 24.0;
+
+fn scroll_descendant(node: &mut dyn Node, delta: Point, cx: &EventCx<'_>) -> bool {
+    if node.scroll_by(delta, cx) {
+        return true;
+    }
+    for i in 0..node.child_count() {
+        if let Some(child) = node.child_mut(i) {
+            if scroll_descendant(child, delta, cx) {
+                return true;
+            }
+        }
+    }
+    false
+}
 
 impl SelectableArea {
     fn set(&mut self, anchor: SelPoint, focus: SelPoint, cx: &EventCx<'_>) {
@@ -41,15 +61,17 @@ impl SelectableArea {
         let Some(at) = self.point_at(p) else {
             return false;
         };
-        let range = pick(self.texts()[at.index], at.pos);
-        let (a, f) = (at.index, at.index);
+        let entries = self.entries();
+        let range = pick(entries[at.index].text, at.pos);
         self.set(
             SelPoint {
-                index: a,
+                index: at.index,
+                stable: at.stable,
                 pos: range.start,
             },
             SelPoint {
-                index: f,
+                index: at.index,
+                stable: at.stable,
                 pos: range.end,
             },
             cx,
@@ -63,34 +85,49 @@ impl SelectableArea {
         let Some(focus) = self.focus.get() else {
             return false;
         };
-        let texts = self.texts();
-        let Some(t) = texts.get(focus.index) else {
+        let entries = self.entries();
+        let Some((idx, pos)) = Self::resolve_point(&entries, focus) else {
             return false;
         };
+        let t = entries[idx].text;
         let len = t.text_len();
-        let pos = focus.pos.min(len);
         let to = match key {
-            KeyCode::Left if pos == 0 && focus.index > 0 => {
-                let index = focus.index - 1;
+            KeyCode::Left if pos == 0 && idx > 0 => {
+                let index = idx - 1;
                 SelPoint {
                     index,
-                    pos: texts[index].text_len(),
+                    stable: entries[index].stable,
+                    pos: entries[index].text.text_len(),
                 }
             }
-            KeyCode::Right if pos >= len && focus.index + 1 < texts.len() => SelPoint {
-                index: focus.index + 1,
-                pos: 0,
-            },
+            KeyCode::Right if pos >= len && idx + 1 < entries.len() => {
+                let index = idx + 1;
+                SelPoint {
+                    index,
+                    stable: entries[index].stable,
+                    pos: 0,
+                }
+            }
             KeyCode::Left => SelPoint {
+                index: idx,
+                stable: entries[idx].stable,
                 pos: t.step(pos, false),
-                ..focus
             },
             KeyCode::Right => SelPoint {
+                index: idx,
+                stable: entries[idx].stable,
                 pos: t.step(pos, true),
-                ..focus
             },
-            KeyCode::Home => SelPoint { pos: 0, ..focus },
-            KeyCode::End => SelPoint { pos: len, ..focus },
+            KeyCode::Home => SelPoint {
+                index: idx,
+                stable: entries[idx].stable,
+                pos: 0,
+            },
+            KeyCode::End => SelPoint {
+                index: idx,
+                stable: entries[idx].stable,
+                pos: len,
+            },
             _ => return false,
         };
         let anchor = self.anchor.get().unwrap_or(focus);
@@ -115,15 +152,21 @@ impl SelectableArea {
                 true
             }
             KeyCode::Char('a') if cmd => {
-                let texts = self.texts();
-                let Some(last) = texts.len().checked_sub(1) else {
+                let entries = self.entries();
+                let Some(last) = entries.len().checked_sub(1) else {
                     return false;
+                };
+                let start = SelPoint {
+                    index: 0,
+                    stable: entries[0].stable,
+                    pos: 0,
                 };
                 let end = SelPoint {
                     index: last,
-                    pos: texts[last].text_len(),
+                    stable: entries[last].stable,
+                    pos: entries[last].text.text_len(),
                 };
-                self.set(SelPoint { index: 0, pos: 0 }, end, cx);
+                self.set(start, end, cx);
                 true
             }
             KeyCode::Escape if self.ordered().is_some() => {
@@ -152,10 +195,51 @@ impl SelectableArea {
                 self.touch_handles.set(false);
                 self.dragging_handle = None;
                 self.dragging = true;
-                self.set(at, at, cx);
+                if cx.modifiers().shift {
+                    let anchor = self.anchor.get().unwrap_or(at);
+                    self.set(anchor, at, cx);
+                } else {
+                    self.set(at, at, cx);
+                }
                 true
             }
+            Event::MousePress {
+                pos,
+                button: MouseButton::Right,
+            } if self.context_copy && self.bounds.contains(pos) && self.ordered().is_some() => {
+                let copied = self.copied();
+                let copy_text = match &self.on_copy {
+                    Some(f) => f(&copied),
+                    None => Some(copied.text),
+                };
+                if let Some(text) = copy_text.filter(|t| !t.is_empty()) {
+                    let label = self.context_copy_label.get().clone();
+                    let platform = cx.platform().clipboard_text();
+                    let _ = platform;
+                    // Copy using a MenuPopup backed by the active EventCx platform.
+                    let text_rc = Rc::new(text);
+                    let menu = Menu::new("Selection").item(
+                        MenuItem::new(label)
+                            .shortcut("Ctrl+C")
+                            .on_activated_with_cx(move |cx| {
+                                cx.platform().set_clipboard_text(&text_rc);
+                            }),
+                    );
+                    let popup = MenuPopup::new(Rc::new(menu), 0, None);
+                    cx.push_menu_at(Rect::ZERO, Placement::At(pos), popup);
+                    return true;
+                }
+                false
+            }
             Event::MouseMove { pos } if self.dragging => {
+                let b = self.bounds;
+                if pos.y < b.y + EDGE_SCROLL_ZONE {
+                    let dist = (b.y + EDGE_SCROLL_ZONE - pos.y).clamp(4.0, 32.0);
+                    scroll_descendant(&mut *self.child, Point::new(0.0, dist), cx);
+                } else if pos.y > b.y + b.h - EDGE_SCROLL_ZONE {
+                    let dist = (pos.y - (b.y + b.h - EDGE_SCROLL_ZONE)).clamp(4.0, 32.0);
+                    scroll_descendant(&mut *self.child, Point::new(0.0, -dist), cx);
+                }
                 if let Some(at) = self.point_at(pos) {
                     if self.focus.get() != Some(at) {
                         self.focus.set(Some(at));
@@ -278,10 +362,16 @@ impl SelectableArea {
             Some(f) => f(&copied),
             None => Some(copied.text),
         };
-        let texts = self.texts();
-        let all_end = texts.len().checked_sub(1).map(|last| SelPoint {
+        let entries = self.entries();
+        let all_start = entries.first().map(|e| SelPoint {
+            index: 0,
+            stable: e.stable,
+            pos: 0,
+        });
+        let all_end = entries.len().checked_sub(1).map(|last| SelPoint {
             index: last,
-            pos: texts[last].text_len(),
+            stable: entries[last].stable,
+            pos: entries[last].text.text_len(),
         });
         let flags = ToolbarFlags {
             cut: false,
@@ -316,8 +406,8 @@ impl SelectableArea {
                 }
             }
             TextToolbarAction::SelectAll => {
-                if let Some(end) = all_end {
-                    anchor_cell.set(Some(SelPoint { index: 0, pos: 0 }));
+                if let (Some(start), Some(end)) = (all_start, all_end) {
+                    anchor_cell.set(Some(start));
                     focus_cell.set(Some(end));
                     cx.repaint(dirty);
                 }
