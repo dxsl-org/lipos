@@ -206,6 +206,27 @@ impl Node for MessageList {
         Some(&self.order)
     }
 
+    fn child_key(&self, index: usize) -> Option<u64> {
+        self.slots.get(index)?.as_ref().map(|(key, _)| *key)
+    }
+
+    fn key_rank(&self, key: u64) -> Option<usize> {
+        self.index_of.get(&key).copied()
+    }
+
+    fn scroll_by(&mut self, delta: Point, cx: &EventCx<'_>) -> bool {
+        if delta.y == 0.0 || self.max_scroll() <= 0.0 {
+            return false;
+        }
+        self.touch.stop_fling();
+        if delta.y > 0.0 {
+            self.stick = false;
+        }
+        self.motion.jump(delta.y);
+        cx.relayout_in_place();
+        true
+    }
+
     fn reveal(&mut self, area: Rect, cx: &EventCx<'_>) -> bool {
         let b = self.bounds;
         let px = if area.y < b.y {

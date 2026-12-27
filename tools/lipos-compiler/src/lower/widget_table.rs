@@ -1191,6 +1191,21 @@ pub(crate) const WIDGETS: &[Widget] = &[
         Children::None,
     ),
     widget(
+        "CodeView",
+        "ui::CodeView::new",
+        &[
+            arg("text", Slot::Value(Kind::Str), Some("\"\"")),
+            method("language", Slot::Value(Kind::Str), "language"),
+            method("line_numbers", Slot::Value(Kind::Bool), "line_numbers"),
+            method("start_line", Slot::Value(Kind::Count), "start_line"),
+            method("font_size", Slot::Value(Kind::Float), "font_size"),
+            WIDTH,
+            HEIGHT,
+        ],
+        &[],
+        Children::None,
+    ),
+    widget(
         "PieChart",
         "ui::PieChart::new",
         &[
