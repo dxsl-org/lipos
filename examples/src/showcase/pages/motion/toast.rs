@@ -38,11 +38,7 @@ fn sticky() -> impl IntoNode {
 }
 
 fn config(message: &str, kind: ToastKind, duration_ms: u32) -> ToastConfig {
-    ToastConfig {
-        message: String::from(message),
-        kind,
-        duration_ms,
-    }
+    ToastConfig::new(message, kind).duration_ms(duration_ms)
 }
 
 pub fn section_toast() -> impl IntoNode {

@@ -16,6 +16,9 @@ members = [
     "tools/lipos-build",
     "tools/lipos-eject-tests",
     "tools/cargo-lipos",
+    "tools/tree-sitter-lipos",
+    "tools/lipos-lsp",
     "examples",
     "examples/mobile-showcase",
 ]
+exclude = ["editors/zed"]

@@ -290,7 +290,15 @@ impl Embedded {
                 system_appearance::window_theme(dark(Some(*theme)));
                 self.redraw();
             }
-            WindowEvent::Focused(true) => system_appearance::focused(),
+            WindowEvent::Focused(focused) => {
+                if *focused {
+                    system_appearance::focused();
+                } else {
+                    self.pending.push(Event::Blur);
+                }
+                self.app.set_window_focused(*focused);
+                self.redraw();
+            }
             WindowEvent::ModifiersChanged(m) => {
                 self.mods = input::modifiers(m.state());
                 self.pending.push(Event::ModifiersChanged(self.mods));

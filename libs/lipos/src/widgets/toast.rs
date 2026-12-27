@@ -29,7 +29,7 @@ const STRIPE_INSET: f32 = 4.0;
 // ─── ToastKind ───────────────────────────────────────────────────────────────
 
 /// Semantic category of a toast — controls the severity stripe colour.
-#[derive(Clone)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ToastKind {
     /// Neutral information; `badge_attention` stripe.
@@ -45,7 +45,8 @@ pub enum ToastKind {
 // ─── ToastConfig ─────────────────────────────────────────────────────────────
 
 /// Parameters for a transient toast notification.
-#[derive(Clone)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ToastConfig {
     /// Text shown in the toast.
     pub message: String,
@@ -53,6 +54,43 @@ pub struct ToastConfig {
     pub kind: ToastKind,
     /// Auto-dismiss after this many milliseconds. `0` = manual dismiss only.
     pub duration_ms: u32,
+}
+
+impl ToastConfig {
+    /// A toast showing `message` with the given severity (`duration_ms: 3000`).
+    pub fn new(message: impl Into<String>, kind: ToastKind) -> Self {
+        Self {
+            message: message.into(),
+            kind,
+            duration_ms: 3000,
+        }
+    }
+
+    /// An informational toast (`ToastKind::Info`, 3000 ms).
+    pub fn info(message: impl Into<String>) -> Self {
+        Self::new(message, ToastKind::Info)
+    }
+
+    /// A success toast (`ToastKind::Success`, 3000 ms).
+    pub fn success(message: impl Into<String>) -> Self {
+        Self::new(message, ToastKind::Success)
+    }
+
+    /// A warning toast (`ToastKind::Warning`, 3000 ms).
+    pub fn warning(message: impl Into<String>) -> Self {
+        Self::new(message, ToastKind::Warning)
+    }
+
+    /// An error toast (`ToastKind::Error`, 3000 ms).
+    pub fn error(message: impl Into<String>) -> Self {
+        Self::new(message, ToastKind::Error)
+    }
+
+    /// Override auto-dismiss duration in milliseconds (`0` = manual dismiss only).
+    pub fn duration_ms(mut self, duration_ms: u32) -> Self {
+        self.duration_ms = duration_ms;
+        self
+    }
 }
 
 // ─── ToastId ─────────────────────────────────────────────────────────────────
@@ -100,7 +138,7 @@ impl Toast {
     pub fn new(config: &ToastConfig) -> Self {
         Self {
             message: config.message.clone(),
-            kind: config.kind.clone(),
+            kind: config.kind,
             bounds: Cell::new(Rect::ZERO),
         }
     }

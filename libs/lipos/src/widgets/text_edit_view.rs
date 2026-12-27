@@ -19,7 +19,7 @@ use map::{displayed, Map};
 
 use crate::font_context::FontContext;
 use crate::layout::{Point, Rect};
-use crate::text::{LayoutOptions, TextLayout, TextStyle};
+use crate::text::{TextLayout, TextStyle};
 use lipos_text::run::visual_neighbor;
 
 /// The character a password shows for each of its characters.
@@ -60,11 +60,10 @@ impl View {
         width: f32,
     ) -> Self {
         let (shown, map) = displayed(text, preedit, look.password);
-        let options = LayoutOptions {
-            max_width: if look.multiline { width } else { f32::INFINITY },
-            wrap: look.multiline,
-            ..font.options(&look.style)
-        };
+        let options = font
+            .options(&look.style)
+            .with_max_width(if look.multiline { width } else { f32::INFINITY })
+            .with_wrap(look.multiline);
         let layout = font.fonts().layout(&shown, &options);
         let mut stops = Vec::with_capacity(layout.lines.len());
         let mut line_x = Vec::with_capacity(layout.lines.len());

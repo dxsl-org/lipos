@@ -91,3 +91,34 @@ fn callback_requires_a_completed_left_click_inside_bounds() {
     ));
     assert_eq!(calls.get(), 1);
 }
+
+#[test]
+fn variants_and_icons_paint_distinctly_with_theme_tokens() {
+    use super::ButtonVariant;
+    use lipos_raster::icons::LineIcon;
+    for theme in [&LIGHT_THEME as &dyn Theme, &DARK_THEME] {
+        let mut primary = Button::new("Save")
+            .variant(ButtonVariant::Primary)
+            .icon(LineIcon::Document);
+        let buf = paint_node(&mut primary, theme);
+        assert_eq!(fills(&buf)[0].1, theme.accent());
+        assert_eq!(
+            text_color(&buf, "Save"),
+            Some(crate::widgets::style::text_on(theme, theme.accent()))
+        );
+
+        let mut danger = Button::new("Delete").variant(ButtonVariant::Danger);
+        let buf = paint_node(&mut danger, theme);
+        assert_eq!(fills(&buf)[0].1, theme.badge_error());
+
+        let mut ghost = Button::new("More").variant(ButtonVariant::Ghost);
+        let buf = paint_node(&mut ghost, theme);
+        assert!(fills(&buf).is_empty());
+        assert!(strokes(&buf).is_empty());
+
+        let mut outline = Button::new("Cancel").variant(ButtonVariant::Outline);
+        let buf = paint_node(&mut outline, theme);
+        assert!(fills(&buf).is_empty());
+        assert_eq!(strokes(&buf), [theme.border()]);
+    }
+}

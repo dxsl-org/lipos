@@ -23,6 +23,54 @@ pub enum MouseButton {
     Middle,
 }
 
+/// Bitmask of mouse buttons currently held down.
+#[derive(Copy, Clone, Default, Debug, PartialEq, Eq)]
+pub struct MouseButtons(u8);
+
+impl MouseButtons {
+    /// No mouse buttons held.
+    pub const NONE: Self = Self(0);
+    /// Primary (left) mouse button bit.
+    pub const LEFT: Self = Self(1 << 0);
+    /// Secondary (right) mouse button bit.
+    pub const RIGHT: Self = Self(1 << 1);
+    /// Middle mouse button bit.
+    pub const MIDDLE: Self = Self(1 << 2);
+
+    /// Raw bitmask (`bit 0` = left, `bit 1` = right, `bit 2` = middle).
+    pub const fn bits(self) -> u8 {
+        self.0
+    }
+
+    /// Whether no buttons are held.
+    pub const fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+
+    /// Whether `button` is currently held.
+    pub const fn contains(self, button: MouseButton) -> bool {
+        (self.0 & Self::mask(button)) != 0
+    }
+
+    /// Return a copy with `button` pressed (`pressed == true`) or released.
+    pub const fn with(self, button: MouseButton, pressed: bool) -> Self {
+        let bit = Self::mask(button);
+        if pressed {
+            Self(self.0 | bit)
+        } else {
+            Self(self.0 & !bit)
+        }
+    }
+
+    const fn mask(button: MouseButton) -> u8 {
+        match button {
+            MouseButton::Left => Self::LEFT.0,
+            MouseButton::Right => Self::RIGHT.0,
+            MouseButton::Middle => Self::MIDDLE.0,
+        }
+    }
+}
+
 /// A key, as `KeyPress`/`KeyRelease` report it. Text input arrives
 /// separately as `Event::Char`.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -61,6 +109,10 @@ pub enum KeyCode {
     PageDown,
     /// Function key by number: `F(1)` is F1.
     F(u8),
+    /// Insert key.
+    Insert,
+    /// Context menu (Application) key.
+    ContextMenu,
 }
 
 /// Modifier keys held with a key press.
@@ -419,6 +471,8 @@ pub struct EventCx<'a> {
     region: &'a DirtyRegion,
     actions: &'a ActionQueue,
     platform: &'a dyn Platform,
+    modifiers: Modifiers,
+    mouse_buttons: MouseButtons,
 }
 
 impl<'a> EventCx<'a> {
@@ -427,6 +481,8 @@ impl<'a> EventCx<'a> {
             region,
             actions,
             platform: &crate::platform::NO_PLATFORM,
+            modifiers: Modifiers::NONE,
+            mouse_buttons: MouseButtons::NONE,
         }
     }
 
@@ -441,12 +497,35 @@ impl<'a> EventCx<'a> {
             region,
             actions: self.actions,
             platform: self.platform,
+            modifiers: self.modifiers,
+            mouse_buttons: self.mouse_buttons,
         }
     }
 
     pub(crate) fn with_platform(mut self, platform: &'a dyn Platform) -> Self {
         self.platform = platform;
         self
+    }
+
+    pub(crate) fn with_input_state(
+        mut self,
+        modifiers: Modifiers,
+        mouse_buttons: MouseButtons,
+    ) -> Self {
+        self.modifiers = modifiers;
+        self.mouse_buttons = mouse_buttons;
+        self
+    }
+
+    /// Modifier keys currently held when this event is dispatched (Shift, Ctrl,
+    /// Alt, Logo). Available on pointer, scroll, double-click, and key events.
+    pub fn modifiers(&self) -> Modifiers {
+        self.modifiers
+    }
+
+    /// Mouse buttons currently held when this event is dispatched.
+    pub fn mouse_buttons(&self) -> MouseButtons {
+        self.mouse_buttons
     }
 
     /// The clipboard and input method of the system the app runs on.
@@ -499,6 +578,19 @@ impl<'a> EventCx<'a> {
     /// input and the keyboard focus until it is popped (Escape pops it).
     pub fn push_modal(&self, widget: impl IntoNode) {
         self.push(OverlayEntry::modal(widget.into_node()));
+    }
+
+    /// Like [`push_modal`](Self::push_modal), but Escape / system Back consults
+    /// `can_dismiss` before popping; returning `false` keeps the modal open.
+    pub fn push_modal_guarded(
+        &self,
+        widget: impl IntoNode,
+        can_dismiss: impl Fn() -> bool + 'static,
+    ) {
+        self.push(OverlayEntry::modal_guarded(
+            widget.into_node(),
+            alloc::rc::Rc::new(can_dismiss),
+        ));
     }
 
     /// Show `widget` as a popup after this event pass: input it does not use

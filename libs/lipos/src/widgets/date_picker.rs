@@ -12,6 +12,7 @@ use crate::node::{IntoNode, Node};
 use crate::popup::PopupHandle;
 use crate::render_ctx::RenderCtx;
 use crate::signal::Signal;
+use crate::value::Value;
 use crate::widgets::{Button, PopupAnchor};
 
 #[path = "date_calendar.rs"]
@@ -79,15 +80,43 @@ impl Picker {
 pub struct DatePicker {
     inner: Box<dyn Node>,
     picker: Rc<Picker>,
+    /// Keeps a derived `Value<Date>` subscribed to its source.
+    _value: Value<Date>,
 }
 
 impl DatePicker {
+    fn build_inner(picker: &Rc<Picker>, focus: Option<&crate::FocusHandle>) -> Box<dyn Node> {
+        let (clicked, cal) = (picker.clone(), picker.clone());
+        let text = picker.value.zip(&picker.labels).map(|(d, labels)| {
+            if d.is_valid() {
+                labels.format(*d)
+            } else {
+                alloc::string::String::from("—")
+            }
+        });
+        let mut button = Button::new(text).on_clicked(move || {
+            if clicked.popup.is_open() {
+                let c = *clicked.cursor.get();
+                clicked.pick(c);
+            } else {
+                clicked.open();
+            }
+        });
+        if let Some(handle) = focus {
+            button = button.focus_handle(handle);
+        }
+        PopupAnchor::new(button)
+            .popup(&picker.popup, move || calendar::Calendar::new(cal.clone()))
+            .into_node()
+    }
+
     /// A picker writing the chosen day into `value`.
-    pub fn new(value: Signal<Date>) -> Self {
+    pub fn new(value: impl Into<Value<Date>>) -> Self {
+        let value: Value<Date> = value.into();
         let start = *value.get();
         let picker = Rc::new(Picker {
             cursor: Signal::new(start),
-            value,
+            value: Signal::clone(&value),
             today: RefCell::new(None),
             labels: Signal::new(DateLabels::english()),
             range: RefCell::new((
@@ -97,28 +126,18 @@ impl DatePicker {
             popup: PopupHandle::new(),
             on_accepted: RefCell::new(None),
         });
-        let (clicked, cal) = (picker.clone(), picker.clone());
-        let text = picker.value.zip(&picker.labels).map(|(d, labels)| {
-            if d.is_valid() {
-                labels.format(*d)
-            } else {
-                alloc::string::String::from("—")
-            }
-        });
-        let button = Button::new(text).on_clicked(move || {
-            if clicked.popup.is_open() {
-                let c = *clicked.cursor.get();
-                clicked.pick(c);
-            } else {
-                clicked.open();
-            }
-        });
-        let inner = PopupAnchor::new(button)
-            .popup(&picker.popup, move || calendar::Calendar::new(cal.clone()));
+        let inner = Self::build_inner(&picker, None);
         Self {
-            inner: inner.into_node(),
+            inner,
             picker,
+            _value: value,
         }
+    }
+
+    /// Let `handle.focus()` give this date picker's trigger button the keyboard focus.
+    pub fn focus_handle(mut self, handle: &crate::FocusHandle) -> Self {
+        self.inner = Self::build_inner(&self.picker, Some(handle));
+        self
     }
 
     /// The day the calendar marks as today and opens on when `value` is

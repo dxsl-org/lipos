@@ -6,8 +6,14 @@
 
 use std::borrow::Cow;
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 
 use http::{header, Response, StatusCode};
+
+use crate::window::AssetResponse;
+
+/// Custom in-memory asset handler for the `lipos://` protocol.
+pub(crate) type OnRequest = Arc<dyn Fn(&str) -> Option<AssetResponse> + Send + Sync>;
 
 /// What a webview window shows.
 #[derive(Clone, Debug)]
@@ -87,29 +93,73 @@ fn mime(path: &Path) -> &'static str {
     }
 }
 
-/// The response to a request for `path`, with `csp` as its policy.
-pub(crate) fn respond(content: &Content, path: &str, csp: &str) -> Response<Cow<'static, [u8]>> {
-    let found = match content {
-        Content::Html(html) if path == "/" || path.is_empty() => {
-            Some(("text/html; charset=utf-8", html.clone().into_bytes()))
+/// Normalize and validate an untrusted request path for [`OnRequest`].
+///
+/// Rejects invalid `%XX` escapes, non-UTF-8 bytes, NUL bytes, backslashes,
+/// parent directory (`..`), and root/prefix components. Returns `"/"` for the
+/// root path or a canonical `"/a/b"` forward-slash path.
+pub(crate) fn sanitize_request_path(path: &str) -> Option<String> {
+    let decoded = percent_decode(path)?;
+    if decoded.contains('\\') {
+        return None;
+    }
+    let mut parts = Vec::new();
+    for part in Path::new(decoded.trim_start_matches('/')).components() {
+        match part {
+            Component::Normal(p) => parts.push(p.to_str()?),
+            Component::CurDir => {}
+            _ => return None,
         }
+    }
+    if parts.is_empty() {
+        Some(String::from("/"))
+    } else {
+        Some(format!("/{}", parts.join("/")))
+    }
+}
+
+/// The response to a request for `path`, with `csp` as its policy.
+pub(crate) fn respond(
+    content: &Content,
+    path: &str,
+    csp: &str,
+    on_request: Option<&OnRequest>,
+) -> Response<Cow<'static, [u8]>> {
+    let clean = sanitize_request_path(path);
+    let mut found: Option<(Cow<'static, str>, Vec<u8>)> = match content {
+        Content::Html(html) if clean.as_deref() == Some("/") => Some((
+            Cow::Borrowed("text/html; charset=utf-8"),
+            html.clone().into_bytes(),
+        )),
         Content::Html(_) => None,
         Content::Dir(root) => resolve(root, path).and_then(|file| {
             let bytes = std::fs::read(&file).ok()?;
-            Some((mime(&file), bytes))
+            Some((Cow::Borrowed(mime(&file)), bytes))
         }),
     };
+    if found.is_none() {
+        if let (Some(handler), Some(clean_path)) = (on_request, clean.as_deref()) {
+            if let Some(asset) = handler(clean_path) {
+                let kind = if http::HeaderValue::from_str(&asset.mime).is_ok() {
+                    Cow::Owned(asset.mime)
+                } else {
+                    Cow::Borrowed("application/octet-stream")
+                };
+                found = Some((kind, asset.body));
+            }
+        }
+    }
     let (status, kind, body) = match found {
         Some((kind, body)) => (StatusCode::OK, kind, body),
         None => (
             StatusCode::NOT_FOUND,
-            "text/plain; charset=utf-8",
+            Cow::Borrowed("text/plain; charset=utf-8"),
             b"not found".to_vec(),
         ),
     };
     Response::builder()
         .status(status)
-        .header(header::CONTENT_TYPE, kind)
+        .header(header::CONTENT_TYPE, kind.as_ref())
         .header(header::CONTENT_SECURITY_POLICY, csp)
         .header("X-Content-Type-Options", "nosniff")
         .body(Cow::<'static, [u8]>::Owned(body))

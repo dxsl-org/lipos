@@ -36,6 +36,7 @@ impl Design for Fluent {
 
 /// How Fluent paints the controls; the colours it needs beyond the theme's.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub struct FluentLook {
     /// The darker bottom edge of a control's stroke ("elevation stroke").
     pub edge_bottom: Color,

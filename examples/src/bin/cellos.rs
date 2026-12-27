@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The Lipos showcase in the LIPOS design: `cargo run -p lipos-examples --bin cellos`.
+//! The Lipos showcase in the CELLOS design: `cargo run -p lipos-examples --bin cellos`.
 
 fn main() -> Result<(), lipos_winit::Error> {
-    lipos_examples::showcase::run(&lipos_designs::LIPOS, "Cellos")
+    lipos_examples::showcase::run(&lipos_designs::CELLOS, "Cellos")
 }

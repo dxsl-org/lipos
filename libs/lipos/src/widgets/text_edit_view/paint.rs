@@ -37,7 +37,12 @@ impl TextEdit {
         };
         view.scroll = self.view.borrow().scroll;
         let room = (width, (b.h - PADDING * 2.0).max(0.0));
-        view.reveal(caret, room, self.look.multiline);
+        if self.reveal_caret.get() {
+            view.reveal(caret, room, self.look.multiline);
+        } else if self.look.multiline {
+            let max_y = (view.layout.height - room.1).max(0.0);
+            view.scroll.y = view.scroll.y.clamp(0.0, max_y);
+        }
         let top = self.top(b, view.line_height());
         let origin = Point::new(
             b.x + self.pad_x.get() - view.scroll.x,

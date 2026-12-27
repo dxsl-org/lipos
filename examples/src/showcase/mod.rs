@@ -9,6 +9,7 @@
 //! cargo run -p lipos-examples --bin win32      # classic desktop
 //! cargo run -p lipos-examples --bin cellos     # Lipos's own (Cellos)
 //! cargo run -p lipos-examples --bin cupertino  # macOS
+//! cargo run -p lipos-examples --bin paper      # Cellos's reading design (book-page look, light/dark)
 //! ```
 //!
 //! `--smoke` shows every page in turn, then closes (for CI).
@@ -90,5 +91,17 @@ pub const PAGES: &[Page] = &[
     Page {
         title: "Theme",
         build: pages::theme::page,
+    },
+    Page {
+        title: "Rich inputs & pickers",
+        build: pages::pickers_ext::page,
+    },
+    Page {
+        title: "Data display & status",
+        build: pages::display::page,
+    },
+    Page {
+        title: "Navigation & panels",
+        build: pages::navigation_ext::page,
     },
 ];

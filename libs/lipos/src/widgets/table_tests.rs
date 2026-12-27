@@ -126,6 +126,72 @@ fn the_current_row_stays_on_its_item_when_rows_come_and_go() {
     assert_eq!(*current.get(), -1, "its row is gone");
 }
 
+#[test]
+fn rich_cells_fire_link_and_action_callbacks_and_paint_elided_tooltip() {
+    let rows = Signal::new(ModelRc::new(VecModel::from(alloc::vec![Person {
+        name: "VeryLongPersonNameThatOverflowsNarrowColumn".into(),
+        age: 75,
+    }])));
+    let links = Rc::new(RefCell::new(Vec::new()));
+    let actions = Rc::new(RefCell::new(Vec::new()));
+    let (l, a) = (links.clone(), actions.clone());
+    let t = TableView::new(&rows)
+        .column(TableColumn::new("Name", |p: &Person| p.name.clone()).width(60.0))
+        .column(
+            TableColumn::rich("Status", |_| TableCell::Badge {
+                text: "OK".into(),
+                color: Color::rgb(40, 160, 80),
+            })
+            .width(60.0),
+        )
+        .column(
+            TableColumn::rich("Quota", |p: &Person| TableCell::Meter {
+                ratio: p.age as f32 / 100.0,
+                label: format!("{}%", p.age),
+                color: Color::rgb(60, 130, 220),
+            })
+            .width(80.0),
+        )
+        .column(
+            TableColumn::rich("Docs", |_| TableCell::Link {
+                label: "open".into(),
+                url: "https://example.test/doc".into(),
+            })
+            .width(60.0),
+        )
+        .column(
+            TableColumn::rich("Run", |_| TableCell::Action {
+                label: "Go".into(),
+                id: "run_now".into(),
+            })
+            .width(60.0),
+        )
+        .on_link(move |u| l.borrow_mut().push(String::from(u)))
+        .on_cell_action(move |r, c, id| a.borrow_mut().push((r, c, String::from(id))));
+
+    let mut h = Harness::new(t, (340, 160));
+    h.app().set_font_size(12.0);
+    let before_hover = h.frame();
+
+    // Hover narrow elided Name cell -> tooltip paints a different frame.
+    h.send(&[Event::MouseMove {
+        pos: Point::new(20.0, 32.0),
+    }]);
+    let with_tooltip = h.frame();
+    assert!(
+        before_hover != with_tooltip,
+        "elided cell paints tooltip on hover"
+    );
+
+    // Click Link column (x = 60 + 60 + 80 + 20 = 220, row 0 at y = 32).
+    h.click(220.0, 32.0);
+    assert_eq!(*links.borrow(), ["https://example.test/doc"]);
+
+    // Click Action column (x = 60 + 60 + 80 + 60 + 20 = 280, row 0 at y = 32).
+    h.click(280.0, 32.0);
+    assert_eq!(*actions.borrow(), [(0, 4, String::from("run_now"))]);
+}
+
 fn harness(t: TableView<Person>) -> Harness {
     let mut h = Harness::new(t, (300, 200));
     h.app().set_font_size(12.0);

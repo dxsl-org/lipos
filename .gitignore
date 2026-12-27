@@ -1,3 +1,11 @@
 /target
 /.agents
+node_modules/
+/tools/tree-sitter-lipos/build/
+/tools/tree-sitter-lipos/*.wasm
+/editors/vscode/out/
+/editors/vscode/*.vsix
+/editors/zed/grammars/
+/editors/zed/*.wasm
+/editors/zed/target/
 

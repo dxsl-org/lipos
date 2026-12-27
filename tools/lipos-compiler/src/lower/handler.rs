@@ -239,10 +239,6 @@ pub(super) fn closure_params(args: Args, params: &[Ty], names: &[String]) -> (St
                 .collect();
             (names.join(", "), prelude)
         }
-        (Args::Index, [index, ..]) => (
-            names.join(", "),
-            vec![format!("let {index} = {index} as i32;")],
-        ),
         (Args::Point, [x, y]) => (
             "__lipos_point".into(),
             vec![format!(

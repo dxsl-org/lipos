@@ -43,6 +43,7 @@ enum Source {
 
 /// How an [`Image`] fits its bitmap into its rectangle.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Fit {
     /// Stretched to the rectangle (the default).
     #[default]

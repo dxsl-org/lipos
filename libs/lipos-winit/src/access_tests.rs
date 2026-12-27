@@ -6,7 +6,7 @@ use lipos::layout::Rect;
 use super::{action, tree_update};
 
 fn entry(id: u64, node: AccessNode, children: Vec<u64>) -> AccessEntry {
-    AccessEntry { id, node, children }
+    AccessEntry::new(id, node, children)
 }
 
 #[test]
@@ -24,8 +24,8 @@ fn access_update_converts_roles() {
     item.checked = Some(false);
     item.clickable = true;
     item.disabled = true;
-    let update = AccessUpdate {
-        nodes: vec![
+    let update = AccessUpdate::new(
+        vec![
             entry(
                 ROOT_ID,
                 AccessNode::new(AccessRole::Window, "Chat"),
@@ -36,9 +36,9 @@ fn access_update_converts_roles() {
             entry(4, AccessNode::new(AccessRole::Label, "Hello"), vec![]),
             entry(5, item, vec![]),
         ],
-        root: ROOT_ID,
-        focus: 2,
-    };
+        ROOT_ID,
+        2,
+    );
     let tree = tree_update(update, true);
     assert_eq!(tree.tree.as_ref().map(|t| t.root), Some(NodeId(ROOT_ID)));
     assert_eq!((tree.tree_id, tree.focus), (TreeId::ROOT, NodeId(2)));
@@ -76,11 +76,11 @@ fn access_update_converts_roles() {
 
 #[test]
 fn incremental_updates_leave_the_tree_info_out() {
-    let update = AccessUpdate {
-        nodes: vec![entry(7, AccessNode::new(AccessRole::Label, "x"), vec![])],
-        root: ROOT_ID,
-        focus: ROOT_ID,
-    };
+    let update = AccessUpdate::new(
+        vec![entry(7, AccessNode::new(AccessRole::Label, "x"), vec![])],
+        ROOT_ID,
+        ROOT_ID,
+    );
     assert!(tree_update(update, false).tree.is_none());
 }
 

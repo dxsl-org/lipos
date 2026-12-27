@@ -111,7 +111,9 @@ impl App {
         let region = tree::region_at(self.layer_node(self.focus.layer)?, path, &self.dirty_region);
         let actions = Rc::clone(&self.action_queue);
         let platform = Rc::clone(&self.platform);
-        let cx = EventCx::new(&region, &actions).with_platform(&*platform);
+        let cx = EventCx::new(&region, &actions)
+            .with_platform(&*platform)
+            .with_input_state(self.modifiers, self.mouse_buttons);
         let layer: &mut dyn Node = match self.focus.layer {
             Layer::Root => &mut *self.root,
             Layer::Overlay(i) => &mut *self.overlays.get_mut(i)?.widget,
@@ -157,7 +159,8 @@ impl App {
         if menu_on_top {
             let platform = alloc::rc::Rc::clone(&self.platform);
             let cx = crate::event::EventCx::new(&self.dirty_region, &self.action_queue)
-                .with_platform(&*platform);
+                .with_platform(&*platform)
+                .with_input_state(self.modifiers, self.mouse_buttons);
             let taken = self
                 .overlays
                 .last_mut()
@@ -202,7 +205,15 @@ impl App {
             Event::KeyPress {
                 key: KeyCode::Escape,
                 ..
-            } if !self.overlays.is_empty() => self.pop_top(),
+            } if !self.overlays.is_empty() => {
+                let allow = self
+                    .overlays
+                    .last()
+                    .is_some_and(|top| top.can_dismiss.as_ref().is_none_or(|f| f()));
+                if allow {
+                    self.pop_top();
+                }
+            }
             _ => {}
         }
     }
@@ -334,8 +345,12 @@ impl App {
                 None => return false,
             },
         };
+        let modifiers = self.modifiers;
+        let mouse_buttons = self.mouse_buttons;
         (0..path.len()).rev().any(|depth| {
-            let cx = EventCx::new(&regions[depth], &actions).with_platform(&*platform);
+            let cx = EventCx::new(&regions[depth], &actions)
+                .with_platform(&*platform)
+                .with_input_state(modifiers, mouse_buttons);
             tree::node_at_mut(&mut *layer, &path[..depth])
                 .is_some_and(|node| node.unhandled_key(ev, &cx))
         })

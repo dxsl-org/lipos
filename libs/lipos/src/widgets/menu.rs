@@ -17,6 +17,7 @@ mod popup;
 
 pub use bar::MenuBar;
 pub use context::ContextMenuArea;
+pub(crate) use popup::MenuPopup;
 
 /// A list of entries under a title (the title shows in a [`MenuBar`] and on
 /// a submenu's row).
@@ -73,6 +74,8 @@ impl Menu {
     }
 }
 
+type ActivateCx = Rc<dyn Fn(&crate::event::EventCx<'_>)>;
+
 /// An entry of a [`Menu`]: a title, an optional shortcut shown on the right,
 /// an optional check mark, and what it does. A `&` in the title marks its
 /// access key (`&Open`: O, underlined; `&&` is a literal `&`): typing it in
@@ -81,9 +84,12 @@ impl Menu {
 pub struct MenuItem {
     pub(crate) title: String,
     pub(crate) shortcut: String,
+    pub(crate) hint: String,
+    pub(crate) destructive: bool,
     pub(crate) enabled: Rc<Value<bool>>,
     pub(crate) checked: Option<Rc<Value<bool>>>,
     pub(crate) on_activate: Option<Rc<dyn Fn()>>,
+    pub(crate) on_activate_cx: Option<ActivateCx>,
 }
 
 impl MenuItem {
@@ -92,10 +98,25 @@ impl MenuItem {
         Self {
             title: title.into(),
             shortcut: String::new(),
+            hint: String::new(),
+            destructive: false,
             enabled: Rc::new(Value::constant(true)),
             checked: None,
             on_activate: None,
+            on_activate_cx: None,
         }
+    }
+
+    /// Secondary hint text displayed in muted style on the right of the item.
+    pub fn hint(mut self, text: impl Into<String>) -> Self {
+        self.hint = text.into();
+        self
+    }
+
+    /// Style this item as a destructive action (danger/error tint).
+    pub fn destructive(mut self, on: bool) -> Self {
+        self.destructive = on;
+        self
     }
 
     /// Show `keys` on the right (`Ctrl+S`, see
@@ -123,6 +144,14 @@ impl MenuItem {
     /// Run `f` when the item is chosen; the menu then closes.
     pub fn on_activated(mut self, f: impl Fn() + 'static) -> Self {
         self.on_activate = Some(Rc::new(f));
+        self
+    }
+
+    pub(crate) fn on_activated_with_cx(
+        mut self,
+        f: impl Fn(&crate::event::EventCx<'_>) + 'static,
+    ) -> Self {
+        self.on_activate_cx = Some(Rc::new(f));
         self
     }
 }

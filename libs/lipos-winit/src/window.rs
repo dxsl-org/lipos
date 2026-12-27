@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! [`Window`]: the options of a window an app runs in.
 
+use std::fmt;
+use std::rc::Rc;
+
 use lipos::render::Renderer;
 use lipos::{App, IntoNode};
 use winit::dpi::{LogicalSize, PhysicalPosition};
-use winit::window::WindowAttributes;
+use winit::window::{Icon, WindowAttributes, WindowLevel};
 
 use crate::host_windows::MakeApp;
 use crate::{Error, Host, TEXT_PX};
+
+type CloseGuard = Rc<dyn Fn() -> bool>;
 
 /// The window an app runs in: title, size and the options a desktop app
 /// usually sets. Sizes are logical pixels.
@@ -21,7 +26,7 @@ use crate::{Error, Host, TEXT_PX};
 ///     .run(|| Text::new("…"))
 ///     .unwrap();
 /// ```
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Window {
     title: String,
     size: (u32, u32),
@@ -32,6 +37,9 @@ pub struct Window {
     position: Option<(i32, i32)>,
     maximized: bool,
     decorations: bool,
+    always_on_top: bool,
+    icon: Option<(Vec<u8>, u32, u32)>,
+    on_close_requested: Option<CloseGuard>,
     #[cfg_attr(not(windows), allow(dead_code))]
     shadow: bool,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -39,6 +47,25 @@ pub struct Window {
     #[cfg_attr(not(feature = "system-appearance"), allow(dead_code))]
     system_font: bool,
     backend: crate::Backend,
+}
+
+impl fmt::Debug for Window {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Window")
+            .field("title", &self.title)
+            .field("size", &self.size)
+            .field("min_size", &self.min_size)
+            .field("max_size", &self.max_size)
+            .field("resizable", &self.resizable)
+            .field("centered", &self.centered)
+            .field("position", &self.position)
+            .field("maximized", &self.maximized)
+            .field("decorations", &self.decorations)
+            .field("always_on_top", &self.always_on_top)
+            .field("has_icon", &self.icon.is_some())
+            .field("has_close_guard", &self.on_close_requested.is_some())
+            .finish()
+    }
 }
 
 impl Window {
@@ -54,6 +81,9 @@ impl Window {
             position: None,
             maximized: false,
             decorations: true,
+            always_on_top: false,
+            icon: None,
+            on_close_requested: None,
             shadow: true,
             transparent_titlebar: false,
             system_font: true,
@@ -122,6 +152,38 @@ impl Window {
     pub fn maximized(mut self, maximized: bool) -> Self {
         self.maximized = maximized;
         self
+    }
+
+    /// Keep the window floating above regular windows.
+    pub fn always_on_top(mut self, on: bool) -> Self {
+        self.always_on_top = on;
+        self
+    }
+
+    /// Set the window icon from straight RGBA8 pixel data (`rgba.len() == width * height * 4`).
+    /// Invalid dimensions or byte counts are ignored when creating the window.
+    pub fn icon(mut self, rgba: Vec<u8>, width: u32, height: u32) -> Self {
+        self.icon = Some((rgba, width, height));
+        self
+    }
+
+    /// Intercept OS close requests (`WindowEvent::CloseRequested`). Return
+    /// `true` to allow the window to close, or `false` to veto (e.g. while
+    /// prompting to save unsaved changes).
+    pub fn on_close_requested(mut self, f: impl Fn() -> bool + 'static) -> Self {
+        self.on_close_requested = Some(Rc::new(f));
+        self
+    }
+
+    /// Horizontal logical-pixel inset reserved for macOS traffic-light buttons
+    /// when [`transparent_titlebar`](Self::transparent_titlebar) is enabled
+    /// (`72.0` on macOS, `0.0` elsewhere).
+    pub fn traffic_light_inset(&self) -> f32 {
+        #[cfg(target_os = "macos")]
+        if self.transparent_titlebar {
+            return 72.0;
+        }
+        0.0
     }
 
     /// Draw [`run`](Self::run)'s text with the OS's UI font (default `true`,
@@ -201,6 +263,10 @@ impl Window {
         self.maximized
     }
 
+    pub(crate) fn close_guard(&self) -> Option<CloseGuard> {
+        self.on_close_requested.clone()
+    }
+
     pub(crate) fn attributes(&self) -> WindowAttributes {
         let logical = |(w, h): (u32, u32)| LogicalSize::new(w, h);
         let mut a = winit::window::Window::default_attributes()
@@ -208,7 +274,17 @@ impl Window {
             .with_inner_size(logical(self.size))
             .with_resizable(self.resizable)
             .with_maximized(self.maximized)
-            .with_decorations(self.decorations);
+            .with_decorations(self.decorations)
+            .with_window_level(if self.always_on_top {
+                WindowLevel::AlwaysOnTop
+            } else {
+                WindowLevel::Normal
+            });
+        if let Some((rgba, width, height)) = &self.icon {
+            if let Ok(icon) = Icon::from_rgba(rgba.clone(), *width, *height) {
+                a = a.with_window_icon(Some(icon));
+            }
+        }
         #[cfg(windows)]
         {
             use winit::platform::windows::WindowAttributesExtWindows;
@@ -270,6 +346,20 @@ mod tests {
                 .attributes()
                 .decorations
         );
+    }
+
+    #[test]
+    fn icon_always_on_top_and_close_guard_configure_window() {
+        let rgba = vec![255u8; 4 * 4 * 4];
+        let w = Window::new("guarded", (300, 200))
+            .always_on_top(true)
+            .icon(rgba, 4, 4)
+            .on_close_requested(|| false);
+        let a = w.attributes();
+        assert_eq!(a.window_level, winit::window::WindowLevel::AlwaysOnTop);
+        assert!(a.window_icon.is_some());
+        let guard = w.close_guard().expect("close guard stored");
+        assert!(!guard());
     }
 
     #[test]

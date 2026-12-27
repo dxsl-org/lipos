@@ -17,11 +17,16 @@ use crate::signal::Signal;
 /// Where a popup goes relative to its anchor rectangle. A side that has no
 /// room flips to the opposite one; the popup is then kept inside the window.
 #[derive(Copy, Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Placement {
     /// Under the anchor, left edges aligned (drop-down lists, menus).
     Below,
     /// Over the anchor, left edges aligned.
     Above,
+    /// Under the anchor, right edges aligned.
+    BelowEnd,
+    /// Over the anchor, right edges aligned.
+    AboveEnd,
     /// Right of the anchor, top edges aligned (submenus).
     Right,
     /// Left of the anchor, top edges aligned.
@@ -63,6 +68,18 @@ pub fn place_in(anchor: Rect, size: Size, bounds: Rect, placement: Placement) ->
         ),
         Placement::Above => (
             clamp(anchor.x, size.w, min_x, max_x),
+            if anchor.y - size.h >= min_y {
+                (anchor.y - size.h).min(max_y - size.h).max(min_y)
+            } else {
+                pick(bottom, anchor.y - size.h, size.h, min_y, max_y)
+            },
+        ),
+        Placement::BelowEnd => (
+            clamp(right - size.w, size.w, min_x, max_x),
+            pick(bottom, anchor.y - size.h, size.h, min_y, max_y),
+        ),
+        Placement::AboveEnd => (
+            clamp(right - size.w, size.w, min_x, max_x),
             if anchor.y - size.h >= min_y {
                 (anchor.y - size.h).min(max_y - size.h).max(min_y)
             } else {
