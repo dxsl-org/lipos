@@ -287,6 +287,26 @@ pub trait Node: 'static {
         None
     }
 
+    /// Stable key identifying the child in slot `index`, when this container
+    /// virtualizes or recycles slots (e.g. [`MessageList`](crate::widgets::MessageList)).
+    fn child_key(&self, _index: usize) -> Option<u64> {
+        None
+    }
+
+    /// Document-order rank (`0..len`) of a child identified by `key` (as
+    /// returned by [`child_key`](Self::child_key)), even when that row is
+    /// currently outside the realized overscan window.
+    fn key_rank(&self, _key: u64) -> Option<usize> {
+        None
+    }
+
+    /// Scroll this container by `delta` logical pixels (positive `delta.y`
+    /// scrolls up / moves content down, matching [`Event::Scroll`]). Returns
+    /// `true` if the scroll offset changed.
+    fn scroll_by(&mut self, _delta: Point, _cx: &EventCx<'_>) -> bool {
+        false
+    }
+
     /// Scroll so `area` (in the coordinates of this node's bounds) shows,
     /// for [`AccessAction::ScrollIntoView`](crate::access::AccessAction):
     /// offered to the ancestors of the node to show, nearest first. Returns

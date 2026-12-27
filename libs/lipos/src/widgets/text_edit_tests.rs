@@ -381,6 +381,138 @@ fn reveal_focused_above_keyboard_handles_full_height_and_safe_area_scroll() {
 }
 
 #[test]
+fn multiline_composer_auto_grows_within_min_max_height_and_scrolls() {
+    use crate::font_context::FontContext;
+    use crate::layout::{Constraints, LayoutCx, Size};
+    use crate::node::Node;
+    use crate::theme::LIGHT_THEME;
+
+    let text = Signal::new(String::from("hi"));
+    let mut field = TextEdit::new(&text)
+        .multiline(true)
+        .min_height(32.0)
+        .max_height(80.0);
+    let mut font = FontContext::from_fonts(crate::text::Fonts::new());
+    let mut lcx = LayoutCx::with_theme(&mut font, &LIGHT_THEME);
+    let single = field.layout(Constraints::root(Size::new(240.0, 200.0)), &mut lcx);
+    assert!((single.h - 32.0).abs() <= 1.0, "got {}", single.h);
+
+    text.set(String::from("1\n2\n3\n4\n5\n6\n7\n8\n9\n10"));
+    let multi = field.layout(Constraints::root(Size::new(240.0, 200.0)), &mut lcx);
+    assert!((multi.h - 80.0).abs() <= 1.0, "got {}", multi.h);
+
+    let mut h = Harness::new(crate::column![field], (240, 200));
+    h.frame();
+    h.app().tick(&[Event::Scroll {
+        pos: Point::new(40.0, 20.0),
+        delta_x: 0.0,
+        delta_y: -3.0,
+        unit: crate::event::ScrollUnit::Lines,
+    }]);
+}
+
+#[test]
+fn submit_on_enter_respects_shift_and_ime_preedit() {
+    let text = Signal::new(String::from("hello"));
+    let submitted: Rc<RefCell<Vec<String>>> = Rc::default();
+    let log = submitted.clone();
+    let focus = FocusHandle::new();
+    let field = TextEdit::new(&text)
+        .multiline(true)
+        .submit_on_enter(true)
+        .focus_handle(&focus)
+        .on_submitted(move |s| log.borrow_mut().push(String::from(s)));
+    let mut h = Harness::new(field, (240, 120));
+    focus.focus();
+    h.frame();
+
+    // Shift+Enter inserts a newline instead of submitting.
+    h.press_with(KeyCode::Enter, Modifiers::new(true, false, false, false));
+    assert!(submitted.borrow().is_empty());
+    assert!(text.get().contains('\n'));
+
+    // Enter during active IME preedit does NOT submit.
+    h.app().tick(&[Event::ImePreedit {
+        text: String::from("a"),
+        cursor: None,
+    }]);
+    h.press(KeyCode::Enter);
+    assert!(submitted.borrow().is_empty());
+
+    // Ending preedit then pressing plain Enter submits.
+    h.app().tick(&[Event::ImeCommit(String::from("a"))]);
+    h.press(KeyCode::Enter);
+    assert_eq!(submitted.borrow().len(), 1);
+}
+
+#[test]
+fn on_key_down_focus_blur_paste_and_handle_work() {
+    let text = Signal::new(String::from("/cmd arg"));
+    let handle = TextEditHandle::new();
+    let focus_events = Rc::new(Cell::new((0u32, 0u32)));
+    let fe1 = focus_events.clone();
+    let fe2 = focus_events.clone();
+    let intercepted = Rc::new(Cell::new(0u32));
+    let ic = intercepted.clone();
+    let pasted_intercepted = Rc::new(Cell::new(0u32));
+    let pi = pasted_intercepted.clone();
+    let focus = FocusHandle::new();
+
+    let field = TextEdit::new(&text)
+        .focus_handle(&focus)
+        .handle(&handle)
+        .on_focus(move || fe1.set((fe1.get().0 + 1, fe1.get().1)))
+        .on_blur(move || fe2.set((fe2.get().0, fe2.get().1 + 1)))
+        .on_key_down(move |ev| {
+            if ev.key == "Escape" || ev.key == "x" {
+                ic.set(ic.get() + 1);
+                return true;
+            }
+            false
+        })
+        .on_paste(move |_platform| {
+            pi.set(pi.get() + 1);
+            true
+        });
+
+    let mut h = Harness::new(crate::column![field, Button::new("Other")], (240, 120));
+    focus.focus();
+    h.frame();
+    assert_eq!(focus_events.get(), (1, 0));
+    assert!(handle.caret_rect().is_some());
+
+    // Programmatic selection clamped safely to char boundaries.
+    handle.set_selection(0, 4);
+    assert_eq!(handle.selection(), (0, 4));
+    assert_eq!(handle.cursor(), 4);
+
+    // on_key_down intercepts Escape and 'x' (eating Char('x') too).
+    h.press(KeyCode::Escape);
+    h.app().tick(&[
+        Event::KeyPress {
+            key: KeyCode::Char('x'),
+            modifiers: Modifiers::NONE,
+        },
+        Event::Char('x'),
+    ]);
+    assert_eq!(intercepted.get(), 2);
+    assert_eq!(text.get().as_str(), "/cmd arg");
+
+    // on_paste intercepts Ctrl+V and skips text insertion.
+    h.app().platform().set_clipboard_text("SHOULD_NOT_PASTE");
+    h.press_with(
+        KeyCode::Char('v'),
+        Modifiers::new(false, true, false, false),
+    );
+    assert_eq!(pasted_intercepted.get(), 1);
+    assert_eq!(text.get().as_str(), "/cmd arg");
+
+    // Moving focus fires on_blur.
+    h.press(KeyCode::Tab);
+    assert_eq!(focus_events.get(), (1, 1));
+}
+
+#[test]
 fn text_edit_handle_selection_and_replace_range_with_vietnamese() {
     let text = Signal::new(String::from("Chương 1: Đêm lễ hội"));
     let handle = TextEditHandle::new();
@@ -403,10 +535,12 @@ fn text_edit_handle_selection_and_replace_range_with_vietnamese() {
     // Pass interior byte indices (`start + 1` inside 'Đ', `start + 3` inside 'ê')
     // to verify UTF-8 boundary clamping.
     handle.set_selection(start + 1, start + 3);
-    assert_eq!(handle.selection(), start..start + "Đ".len());
+    assert_eq!(handle.selection(), (start, start + "Đ".len()));
+    assert_eq!(handle.selection_range(), start..start + "Đ".len());
 
     handle.set_selection(start, end);
-    let sel = handle.selection();
+    let sel = handle.selection_range();
+    assert_eq!(handle.selection(), (start, end));
     assert_eq!(sel, start..end);
     assert_eq!(handle.selected_text(), "Đêm");
     assert_eq!(handle.caret(), end);

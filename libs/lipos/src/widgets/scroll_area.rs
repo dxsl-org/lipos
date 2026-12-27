@@ -251,6 +251,10 @@ impl Node for ScrollArea {
         true
     }
 
+    fn scroll_by(&mut self, delta: Point, cx: &EventCx<'_>) -> bool {
+        self.apply_scroll_delta(delta, Some(cx))
+    }
+
     fn bounds(&self) -> Rect {
         self.bounds_cache.get()
     }

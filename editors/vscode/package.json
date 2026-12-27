@@ -1,0 +1,100 @@
+{
+  "name": "lipos-lang",
+  "displayName": "Lipos UI Language",
+  "description": "Syntax highlighting (with Rust ↔ .lipos injection) and lipos-lsp language server support for Lipos (.lipos) UI files.",
+  "version": "0.5.2",
+  "publisher": "dxsl-org",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dxsl-org/lipos.git"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
+  "keywords": [
+    "lipos",
+    "rust",
+    "ui",
+    "lsp"
+  ],
+  "activationEvents": [
+    "onLanguage:lipos"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "lipos",
+        "aliases": [
+          "Lipos",
+          "lipos"
+        ],
+        "extensions": [
+          ".lipos"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "lipos",
+        "scopeName": "source.lipos",
+        "path": "./syntaxes/lipos.tmLanguage.json",
+        "embeddedLanguages": {
+          "meta.embedded.block.rust": "rust"
+        }
+      },
+      {
+        "scopeName": "lipos.rust.injection",
+        "path": "./syntaxes/lipos-rust-injection.tmLanguage.json",
+        "injectTo": [
+          "source.rust"
+        ],
+        "embeddedLanguages": {
+          "meta.embedded.block.lipos": "lipos"
+        }
+      }
+    ],
+    "commands": [
+      {
+        "command": "lipos.restartServer",
+        "title": "Lipos: Restart Language Server"
+      }
+    ],
+    "configuration": {
+      "title": "Lipos",
+      "properties": {
+        "lipos.server.path": {
+          "type": "string",
+          "default": "lipos-lsp",
+          "description": "Path to the `lipos-lsp` executable (defaults to searching PATH)."
+        },
+        "lipos.server.extraArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Extra CLI arguments passed to `lipos-lsp`."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.6.0"
+  }
+}

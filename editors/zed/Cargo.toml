@@ -1,0 +1,13 @@
+[package]
+name = "zed-lipos"
+version = "0.5.2"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Zed extension for the Lipos .lipos UI language"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+zed_extension_api = "0.2"

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/config.schema.json",
+  "grammars": [
+    {
+      "name": "lipos",
+      "camelcase": "Lipos",
+      "title": "Lipos",
+      "scope": "source.lipos",
+      "path": ".",
+      "file-types": [
+        "lipos"
+      ],
+      "highlights": "queries/highlights.scm",
+      "injections": "queries/injections.scm",
+      "locals": "queries/locals.scm",
+      "tags": "queries/tags.scm"
+    }
+  ],
+  "metadata": {
+    "version": "0.5.2",
+    "license": "MIT OR Apache-2.0",
+    "description": "Lipos .lipos UI language grammar for tree-sitter",
+    "authors": [
+      {
+        "name": "DXSL"
+      }
+    ],
+    "links": {
+      "repository": "https://github.com/dxsl-org/lipos"
+    }
+  },
+  "bindings": {
+    "c": false,
+    "go": false,
+    "node": false,
+    "python": false,
+    "rust": true,
+    "swift": false
+  }
+}

@@ -15,13 +15,16 @@ or in `.lipos` markup compiled to that Rust at build time (or inline with `lipos
 | [`lipos-compiler`](tools/lipos-compiler) | The `.lipos` compiler: source to Rust builder code | MIT OR Apache-2.0 |
 | [`lipos-build`](tools/lipos-build) | `build.rs` helper that compiles `*.lipos` files | MIT OR Apache-2.0 |
 | [`lipos-winit`](libs/lipos-winit) | Desktop adapter: winit window plus softbuffer/wgpu presentation | MIT OR Apache-2.0 |
-| [`lipos-designs`](libs/lipos-designs) | Design systems: Fluent, Material 3, Cupertino, Lipos, Classic | MIT OR Apache-2.0 |
+| [`lipos-designs`](libs/lipos-designs) | Design systems: Fluent, Material 3, Cupertino, Cellos, Classic, Paper | MIT OR Apache-2.0 |
 | [`lipos-webview`](libs/lipos-webview) | Embedded desktop WebView bridge (`wry`) | MIT OR Apache-2.0 |
 | [`lipos-mobile`](libs/lipos-mobile) | Shared mobile runtime: suspendable presenters (`softbuffer`/`wgpu`), AccessKit, OS services | MIT OR Apache-2.0 |
 | [`lipos-android`](libs/lipos-android) | Native Android adapter: `android-activity` (`GameActivity`) + thin Kotlin bridge | MIT OR Apache-2.0 |
 | [`lipos-ios`](libs/lipos-ios) | Native iOS adapter: C-ABI + `accesskit_ios` + thin Swift `UIKit`/`CAMetalLayer` shell | MIT OR Apache-2.0 |
+| [`cargo-lipos`](tools/cargo-lipos) | Mobile CLI subcommand (`cargo lipos mobile doctor \| init \| build \| dev`) | MIT OR Apache-2.0 |
+| [`tree-sitter-lipos`](tools/tree-sitter-lipos) | Tree-sitter grammar, C11 external scanner, and editor queries for `.lipos` | MIT OR Apache-2.0 |
+| [`lipos-lsp`](tools/lipos-lsp) | Language Server Protocol (LSP) server for `.lipos` (diagnostics, completion, semantic tokens, navigation) | MIT OR Apache-2.0 |
 
-`tools/cargo-lipos` (mobile `doctor`/`init`/`build`/`dev` CLI), `tools/lipos-eject-tests`, and `examples/mobile-showcase` are workspace-only crates (`publish = false`).
+`tools/lipos-eject-tests`, `examples`, and `examples/mobile-showcase` are workspace-only crates (`publish = false`).
 
 ## Quick start
 
@@ -51,7 +54,9 @@ cargo run -p lipos-winit --example designs       # every design, light and dark
 ```
 
 The `.lipos` language: [one-page syntax](docs/lipos-syntax.md), [full reference](docs/lipos-language.md),
-[porting from Slint](docs/slint-to-lipos.md). Examples for every feature and demo apps (the 7GUIs
+[porting from Slint](docs/slint-to-lipos.md), [editor setup (Tree-sitter & LSP)](docs/editor-setup.md). The full widget catalog (70+ widgets across layout,
+controls, pickers, navigation, overlays, tree/table/diff views, Markdown, and charts) is listed in
+[libs/lipos/README.md](libs/lipos/README.md). Examples for every feature and demo apps (the 7GUIs
 tasks among them) are in [examples](examples/ui). AI agents: start at [llms.txt](llms.txt).
 
 ## Platforms
@@ -66,12 +71,23 @@ appearance (palette, accent, contrast, motion, text size) through
 - **Android & iOS (pure native):** `lipos-mobile` + `lipos-android` (`GameActivity` + thin Kotlin bridge) and `lipos-ios` (C-ABI + thin Swift `UIKit`/`CAMetalLayer` shell), scaffolded and built with `cargo run -p cargo-lipos -- mobile doctor | init | build | dev` (see [examples/mobile-showcase](examples/mobile-showcase)).
 - **Bare metal:** [Cellos](https://github.com/dxsl-org/cellos) has its own adapter (`riscv64gc-unknown-none-elf`).
 
+## Used in
+
+- **[Cellos GUI](https://github.com/dxsl-org/cellos)** — Graphical desktop shell and cell applications of Cellos, a `no_std` single-address-space Rust operating system (`riscv64gc-unknown-none-elf`).
+- **[Buttre](https://github.com/dxsl-org/buttre)** — Vietnamese and ethnic-minority input method written in Rust.
+- **[Demen](https://github.com/dxsl-org/demen)** — Open-source Markdown-first office suite (documents, spreadsheets, slides, and diagrams).
+- **Haily** — Native AI assistant client for desktop and mobile (streaming `Markdown`, `MessageList`, and `lipos-webview` skill windows).
+
 ## Development
 
 `scripts/check.sh` runs what CI runs: rustfmt; clippy `-D warnings` on the host
 and on `riscv64gc-unknown-none-elf` (the `no_std` core); tests and doctests;
 rustdoc `-D warnings`; `cargo publish --dry-run --workspace`; and the tests and
-the `no_std` build on the MSRV (1.89).
+the `no_std` build on the MSRV (1.89). `scripts/release-check.sh` adds the
+pre-publish release gate (workspace version alignment, per-crate license files,
+`CHANGELOG.md`, `cargo deny`, and optional `cargo semver-checks`), and
+`scripts/publish.sh` publishes all 16 crates in dependency order (`--dry-run`
+by default, `--execute` to upload with resumable rate-limit handling).
 
 ## License
 

@@ -87,11 +87,39 @@ pub trait Platform {
     /// them. The default does nothing.
     fn set_chrome_regions(&self, _regions: &ChromeRegions) {}
 
+    /// Update the OS window title. The default does nothing.
+    fn set_window_title(&self, _title: &str) {}
+
+    /// Restore (unminimize) and bring the OS window to the foreground. The
+    /// default does nothing.
+    fn focus_window(&self) {}
+
+    /// Ask the OS to attract the user's attention (flash taskbar button on
+    /// Windows, bounce Dock icon on macOS); `None` clears the request. The
+    /// default does nothing.
+    fn request_user_attention(&self, _level: Option<AttentionLevel>) {}
+
+    /// Logical size of the monitor work area containing this window, when
+    /// known. The default: `None`.
+    fn monitor_work_area(&self) -> Option<crate::layout::Size> {
+        None
+    }
+
     /// The adapter's own platform, for adapter-specific services
     /// (`lipos_winit::opener`). The default: `None`.
     fn as_any(&self) -> Option<&dyn Any> {
         None
     }
+}
+
+/// Urgency level for [`Platform::request_user_attention`].
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum AttentionLevel {
+    /// Subtle request (e.g. a single bounce on macOS or brief taskbar flash).
+    Informational,
+    /// Persistent request until the user focuses the window.
+    Critical,
 }
 
 /// Kind of virtual keyboard a focused text field asks for on mobile platforms.
@@ -332,6 +360,10 @@ mod tests {
         p.begin_window_drag();
         p.begin_window_resize(ResizeEdge::SouthEast);
         p.set_window_state(WindowState::Maximized);
+        p.set_window_title("Title");
+        p.focus_window();
+        p.request_user_attention(Some(AttentionLevel::Informational));
+        assert_eq!(p.monitor_work_area(), None);
         assert_eq!(p.window_state(), WindowState::Restored);
         assert!(p.as_any().is_none());
     }

@@ -25,8 +25,8 @@ fn error(src: &str) -> (String, String) {
 fn with(decls: &str, members: &str, body: &str) -> String {
     format!(
         "enum Status {{ Online, Away }}\nstruct Contact {{ name: string, status: Status }}\n\
-         extern type Avatar;\n{decls}\ncomponent T {{\n    property <Contact> me;\n    \
-         property <Avatar> face;\n    {members}\n    Column {{ {body} }}\n}}"
+         extern type Portrait;\n{decls}\ncomponent T {{\n    property <Contact> me;\n    \
+         property <Portrait> face;\n    {members}\n    Column {{ {body} }}\n}}"
     )
 }
 
@@ -150,15 +150,15 @@ fn extern_types_are_carried_not_looked_into() {
         "",
         "",
         "Text { text: face.url; }",
-        "`Avatar` is an `extern type`",
+        "`Portrait` is an `extern type`",
         "url",
     );
     assert_error(
         "",
         "",
-        "Text { text: Avatar { }.url; }",
-        "Avatar is not a struct",
-        "Avatar",
+        "Text { text: Portrait { }.url; }",
+        "Portrait is not a struct",
+        "Portrait",
     );
     assert_error(
         "",

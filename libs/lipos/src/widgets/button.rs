@@ -5,13 +5,39 @@
 extern crate alloc;
 use alloc::{boxed::Box, string::String};
 
+use lipos_raster::icons::LineIcon;
+
+use crate::canvas::Paint;
 use crate::event::{Event, EventCx, MouseButton};
 use crate::layout::{Constraints, Point, Rect, Size};
 use crate::node::Node;
 use crate::render_ctx::RenderCtx;
 use crate::text::{FontWeight, TextStyle};
 use crate::value::Value;
-use crate::widgets::mnemonic;
+use crate::widgets::icon_draw::paint_line_icon;
+use crate::widgets::{mnemonic, style};
+
+/// Visual prominence of a [`Button`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ButtonVariant {
+    /// Standard themed button chrome drawn by the active [`Look`](crate::theme::Look).
+    #[default]
+    Default,
+    /// Accent-filled primary call to action.
+    Primary,
+    /// Bordered button with a transparent fill at rest.
+    Outline,
+    /// Borderless / flat button showing a subtle state layer on hover and press.
+    Ghost,
+    /// Destructive action filled with the theme's error token.
+    Danger,
+}
+
+/// Icon side length inside a button.
+const ICON_SIDE: f32 = 16.0;
+/// Space between a button's icon and its label text.
+const ICON_GAP: f32 = 6.0;
 
 /// What a button does: given the event context and the button's bounds.
 type Action = Box<dyn Fn(&EventCx<'_>, Rect)>;
@@ -26,6 +52,8 @@ pub struct Button {
     pub(crate) label: Value<String>,
     action: Action,
     style: TextStyle,
+    variant: ButtonVariant,
+    icon: Option<LineIcon>,
     hovered: bool,
     pressed: bool,
     bounds: Rect,
@@ -40,6 +68,8 @@ impl Button {
             label: label.into(),
             action: Box::new(|_, _| {}),
             style: TextStyle::default(),
+            variant: ButtonVariant::Default,
+            icon: None,
             hovered: false,
             pressed: false,
             bounds: Rect::ZERO,
@@ -76,6 +106,18 @@ impl Button {
         self.style.weight = weight;
         self
     }
+
+    /// Visual style variant (default: [`ButtonVariant::Default`]).
+    pub fn variant(mut self, variant: ButtonVariant) -> Self {
+        self.variant = variant;
+        self
+    }
+
+    /// Built-in [`LineIcon`] drawn before the button's label.
+    pub fn icon(mut self, icon: LineIcon) -> Self {
+        self.icon = Some(icon);
+        self
+    }
 }
 
 impl Button {
@@ -91,17 +133,22 @@ impl Node for Button {
         let o = cx.font.options(&self.style);
         let m = cx.theme.metrics();
         let fonts = cx.font.fonts();
+        let text = mnemonic::parse(&self.label.get()).text;
+        let text_w = fonts
+            .shape_spaced(&text, o.font, o.px, o.letter_spacing)
+            .width;
+        let icon_w = match self.icon {
+            Some(_) if text.is_empty() => ICON_SIDE,
+            Some(_) => ICON_SIDE + ICON_GAP,
+            None => 0.0,
+        };
+        let content_h =
+            fonts
+                .line_height(o.font, o.px)
+                .max(if self.icon.is_some() { ICON_SIDE } else { 0.0 });
         let desired = Size {
-            w: fonts
-                .shape_spaced(
-                    &mnemonic::parse(&self.label.get()).text,
-                    o.font,
-                    o.px,
-                    o.letter_spacing,
-                )
-                .width
-                + m.control_pad_x * 2.0,
-            h: (fonts.line_height(o.font, o.px) + m.control_pad_y * 2.0).max(m.control_min_height),
+            w: icon_w + text_w + m.control_pad_x * 2.0,
+            h: (content_h + m.control_pad_y * 2.0).max(m.control_min_height),
         };
         let size = constraints.constrain(desired);
         self.bounds = Rect::from_origin_size(constraints.origin, size);
@@ -120,21 +167,102 @@ impl Node for Button {
     fn paint(&self, cx: &mut RenderCtx<'_>) {
         let b = self.bounds;
         let theme = cx.theme;
-        let text = theme.look().button(cx, b, self.hovered, self.pressed);
+        let text = match self.variant {
+            ButtonVariant::Default => theme.look().button(cx, b, self.hovered, self.pressed),
+            ButtonVariant::Primary => {
+                let shape = theme.shape();
+                let layer = theme.state_layer();
+                let accent = theme.accent();
+                let bg = if self.pressed {
+                    style::tint(theme, accent, layer.pressed)
+                } else if self.hovered {
+                    style::tint(theme, accent, layer.hover)
+                } else {
+                    accent
+                };
+                cx.canvas
+                    .fill_round_rect(b, shape.control(), &Paint::from(bg));
+                style::text_on(theme, accent)
+            }
+            ButtonVariant::Outline => {
+                let shape = theme.shape();
+                let layer = theme.state_layer();
+                if self.pressed {
+                    let bg = style::tint(theme, theme.surface(), layer.pressed);
+                    cx.canvas
+                        .fill_round_rect(b, shape.control(), &Paint::from(bg));
+                } else if self.hovered {
+                    let bg = style::tint(theme, theme.surface(), layer.hover);
+                    cx.canvas
+                        .fill_round_rect(b, shape.control(), &Paint::from(bg));
+                }
+                cx.canvas.stroke_round_rect(
+                    b,
+                    shape.control(),
+                    shape.border_width.max(1.0),
+                    &Paint::from(theme.border()),
+                );
+                theme.text_primary()
+            }
+            ButtonVariant::Ghost => {
+                let shape = theme.shape();
+                let layer = theme.state_layer();
+                if self.pressed {
+                    let bg = style::tint(theme, theme.surface(), layer.pressed);
+                    cx.canvas
+                        .fill_round_rect(b, shape.control(), &Paint::from(bg));
+                } else if self.hovered {
+                    let bg = style::tint(theme, theme.surface(), layer.hover);
+                    cx.canvas
+                        .fill_round_rect(b, shape.control(), &Paint::from(bg));
+                }
+                theme.text_primary()
+            }
+            ButtonVariant::Danger => {
+                let shape = theme.shape();
+                let layer = theme.state_layer();
+                let base = theme.badge_error();
+                let bg = if self.pressed {
+                    style::tint(theme, base, layer.pressed)
+                } else if self.hovered {
+                    style::tint(theme, base, layer.hover)
+                } else {
+                    base
+                };
+                cx.canvas
+                    .fill_round_rect(b, shape.control(), &Paint::from(bg));
+                style::text_on(theme, base)
+            }
+        };
 
         let o = cx.font.options(&self.style);
         let label = mnemonic::parse(&self.label.get());
         let fonts = cx.font.fonts();
         let run = fonts.shape_spaced(&label.text, o.font, o.px, o.letter_spacing);
-        let x = b.x + (b.w - run.width) * 0.5;
-        let y = b.y + (b.h - run.line_height) * 0.5;
-        let span = label
-            .underline(|s| fonts.shape_spaced(s, o.font, o.px, o.letter_spacing).width)
-            .filter(|_| cx.mnemonics_visible());
-        cx.draw_run(Point::new(x, y), &run, text);
-        if let Some(span) = span {
-            let (a, b) = mnemonic::underline_at(Point::new(x, y), run.line_height, span);
-            cx.canvas.draw_line(a, b, text);
+        let has_text = !label.text.is_empty();
+        let total_w = match self.icon {
+            Some(_) if has_text => ICON_SIDE + ICON_GAP + run.width,
+            Some(_) => ICON_SIDE,
+            None => run.width,
+        };
+        let start_x = b.x + (b.w - total_w) * 0.5;
+        let text_x = if let Some(icon) = self.icon {
+            let icon_rect = Rect::new(start_x, b.y + (b.h - ICON_SIDE) * 0.5, ICON_SIDE, ICON_SIDE);
+            paint_line_icon(cx.canvas, icon, icon_rect, text);
+            start_x + ICON_SIDE + ICON_GAP
+        } else {
+            start_x
+        };
+        if has_text {
+            let y = b.y + (b.h - run.line_height) * 0.5;
+            let span = label
+                .underline(|s| fonts.shape_spaced(s, o.font, o.px, o.letter_spacing).width)
+                .filter(|_| cx.mnemonics_visible());
+            cx.draw_run(Point::new(text_x, y), &run, text);
+            if let Some(span) = span {
+                let (a, b) = mnemonic::underline_at(Point::new(text_x, y), run.line_height, span);
+                cx.canvas.draw_line(a, b, text);
+            }
         }
     }
 
@@ -226,7 +354,7 @@ impl Node for Button {
                     false
                 }
             }
-            Event::TouchCancel { .. } => {
+            Event::TouchCancel { .. } | Event::Blur => {
                 self.pressed = false;
                 false
             }

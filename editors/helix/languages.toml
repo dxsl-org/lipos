@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Merge this snippet into `~/.config/helix/languages.toml`.
+
+[language-server.lipos-lsp]
+command = "lipos-lsp"
+args = ["--stdio"]
+
+[[language]]
+name = "lipos"
+scope = "source.lipos"
+injection-regex = "^lipos$"
+file-types = ["lipos"]
+roots = ["Cargo.toml", ".git"]
+comment-token = "//"
+block-comment-tokens = { start = "/*", end = "*/" }
+indent = { tab-width = 4, unit = "    " }
+language-servers = ["lipos-lsp"]
+
+[[grammar]]
+name = "lipos"
+source = { git = "https://github.com/dxsl-org/lipos", subpath = "tools/tree-sitter-lipos", rev = "main" }

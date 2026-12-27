@@ -249,4 +249,16 @@ impl Platform for PlatformHandle {
     fn set_chrome_regions(&self, regions: &crate::platform::ChromeRegions) {
         self.now().set_chrome_regions(regions)
     }
+    fn set_window_title(&self, title: &str) {
+        self.now().set_window_title(title)
+    }
+    fn focus_window(&self) {
+        self.now().focus_window()
+    }
+    fn request_user_attention(&self, level: Option<crate::platform::AttentionLevel>) {
+        self.now().request_user_attention(level)
+    }
+    fn monitor_work_area(&self) -> Option<crate::layout::Size> {
+        self.now().monitor_work_area()
+    }
 }

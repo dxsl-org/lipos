@@ -29,6 +29,7 @@ type Listener = Rc<dyn Fn(&ModelEvent)>;
 
 /// What changed in a model.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ModelEvent {
     /// The data of row `0` changed.
     Changed(usize),

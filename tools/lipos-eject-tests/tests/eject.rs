@@ -90,6 +90,20 @@ mod media {
     include!("../../lipos-compiler/tests/snapshots/media.rs");
 }
 
+mod catalog {
+    use lipos::Signal;
+
+    pub(crate) fn trend_data() -> Signal<Vec<f32>> {
+        Signal::new(vec![1.0, 3.0, 2.0, 5.0])
+    }
+
+    include!("../../lipos-compiler/tests/snapshots/catalog.rs");
+}
+
+mod navigation {
+    include!("../../lipos-compiler/tests/snapshots/navigation.rs");
+}
+
 mod widgets {
     use lipos::prelude::widget::*;
 

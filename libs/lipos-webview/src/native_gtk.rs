@@ -34,7 +34,6 @@ struct Live {
 
 impl Drop for Live {
     fn drop(&mut self) {
-        self.shared.closed.set(true);
         // The webview goes before the window it lives in, and GTK finishes
         // tearing both down now.
         self.shared.webview.borrow_mut().take();
@@ -43,6 +42,7 @@ impl Drop for Live {
         // it, and it is not used after this.
         unsafe { self.window.destroy() };
         settle();
+        self.shared.notify_closed();
     }
 }
 
@@ -50,6 +50,10 @@ impl HostWindow for Live {
     /// No winit events come for a GTK window.
     fn event(&mut self, _event: &WindowEvent) -> bool {
         self.shared.closed.get()
+    }
+
+    fn focus(&mut self) {
+        self.window.present();
     }
 
     /// Advance GTK; a window the user closed is closed by the host next.
@@ -81,11 +85,14 @@ pub(super) fn open(
             .map_err(|_| String::from("GTK runs on another thread"))?
             .map_err(|e| format!("GTK: {e}"))?;
     }
-    let (title, (w, h)) = (spec.title.clone(), spec.size);
+    let (title, (w, h), min_size) = (spec.title.clone(), spec.size, spec.min_size);
     let builder = configure(spec, shared)?;
     let window = gtk::Window::new(gtk::WindowType::Toplevel);
     window.set_title(&title);
     window.set_default_size(w as i32, h as i32);
+    if let Some((min_w, min_h)) = min_size {
+        window.set_size_request(min_w as i32, min_h as i32);
+    }
     let deleted = Rc::new(Cell::new(false));
     let flag = Rc::clone(&deleted);
     window.connect_delete_event(move |_, _| {

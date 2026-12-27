@@ -103,7 +103,7 @@ pub use insets::{EdgeInsets, SafeEdges};
 pub use node::IntoNode;
 pub use node::Node;
 pub use platform::{
-    AutoCapitalize, ChromeRegions, HapticKind, LocalPlatform, Platform, ResizeEdge,
+    AttentionLevel, AutoCapitalize, ChromeRegions, HapticKind, LocalPlatform, Platform, ResizeEdge,
     ReturnKeyAction, TextInputConfig, TextInputKind, WindowState,
 };
 pub use renderer::TargetRenderer;

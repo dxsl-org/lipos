@@ -7,6 +7,121 @@ version may break the API).
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-27
+
+### Added
+
+- New [`tree-sitter-lipos`](tools/tree-sitter-lipos) crate: Tree-sitter grammar
+  (ABI 14), stateless C11 external scanner (`rust { ... }` balanced blocks and
+  single-line `\{expr}` interpolated strings), and full query suite (`highlights`,
+  `injections`, `extras/rust-injections.scm` for `lipos!(r#"..."#)`, `locals`,
+  `folds`, `indents`, `textobjects`, `tags`).
+- New `lipos_compiler::analysis` module (zero external dependencies): exposes the
+  compiler's widget/sub-element/box/flex catalog and multi-file semantic analysis
+  with in-memory buffer overlays.
+- New [`lipos-lsp`](tools/lipos-lsp) crate and binary (`cargo install lipos-lsp`):
+  Language Server Protocol server for `.lipos` providing live multi-file
+  diagnostics, semantic tokens, fault-tolerant context-aware completion, hover
+  with Rust ABI signatures, go-to-definition, find references, workspace rename,
+  document symbols, folding ranges, hex color swatches, and Slint-to-Lipos
+  quick-fix code actions.
+- Editor integrations under `editors/` for Neovim, Helix, Zed, and VS Code /
+  Cursor / Antigravity (including TextMate grammars with two-way Rust ↔ `.lipos`
+  injection), documented in `docs/editor-setup.md`.
+
+## [0.5.1] - 2026-12-26
+
+### Added
+
+- New `PAPER` design system in `lipos-designs` (`Paper`, `PaperLook`, `PAPER`,
+  `PAPER_LIGHT`, `PAPER_DARK`, feature `paper` enabled by default): Cellos's
+  calm reading design (usable on any platform), sharing `CELLOS`'s linear
+  iconography while styling colours, borders, and framing after printed pages
+  and books — preserving `PaperTheme`'s warm cream-paper & terracotta palette
+  for light mode paired with a WCAG-AA walnut/parchment night-reading dark mode,
+  plus `cargo run -p lipos-examples --bin paper`.
+- Published `cargo-lipos` to `crates.io` (`cargo install cargo-lipos` for
+  `cargo lipos mobile doctor | init | build | dev`).
+
+### Changed
+
+- Renamed the `LIPOS` design system in `lipos-designs` to `CELLOS` (`Cellos`,
+  `CellosLook`, `CELLOS`, `CELLOS_LIGHT`, `CELLOS_DARK`, feature `cellos`) with
+  backwards-compatible deprecated aliases for `LIPOS`, `LIPOS_LIGHT`,
+  `LIPOS_DARK`, `LiposDesign`, `LiposLook`, and feature `lipos = ["cellos"]`.
+
+## [0.5.0] - 2026-12-25
+
+### Breaking
+
+- Unified all widget index callbacks to `i32`: `ListView::on_selected`,
+  `VirtualListView::on_selected`, `TableView::on_sort_requested`, and
+  `TableView::on_row_activated` now pass `i32` instead of `usize`, matching all
+  other widget callbacks, `Signal<i32>` properties, and `.lipos` `<int>`.
+  Low-level Rust collection traits (`Model`, `ListDataProvider`, `KeyedProvider`)
+  remain on `usize`.
+- SemVer forward-compatibility: marked public option/data structs (`ToastConfig`,
+  `TextStyle`, `LayoutOptions`, `Line`, `TextLayout`, `TextRun`, `ShapedGlyph`,
+  `BidiRun`, `LayerStyle`, `AccessRequest`, `AccessEntry`, `AccessUpdate`,
+  `FrameOutcome`, `ClassicLook`, `CupertinoLook`, `FluentLook`, `LiposLook`,
+  `MaterialLook`, `CommandItem`, `TreeNode`) and open enums (`ToastKind`,
+  `Placement`, `ModelEvent`, `FontWeight`, `FontFamily`, `TextOverflow`, `Fit`,
+  `QrErrorCorrection`, `lipos_mobile::Backend`, `ButtonVariant`,
+  `StandardButtonKind`, `BadgeKind`, `AvatarStatus`, `AlertKind`) as
+  `#[non_exhaustive]`. Construct structs through their constructors / `with_*`
+  builders instead of struct literals and include wildcard arms in cross-crate
+  matches.
+- Hid redundant/internal submodules: `lipos::navigation::router` and
+  `lipos::navigation::stack_nav` are now private (import `Router`,
+  `StackNavigator`, and `Navigator` directly from `lipos::navigation`);
+  `lipos_android::protocol` and `lipos_ios::{ffi, platform, protocol}` are
+  marked `#[doc(hidden)]`.
+
+### Added
+
+- Core control enhancements: `ButtonVariant` (`Default`, `Primary`, `Outline`,
+  `Ghost`, `Danger`) with `Button::variant(..)`, `Button::icon(LineIcon)`,
+  `LineIcon` re-exported from `lipos::widgets` and `lipos::prelude`, tristate
+  `Checkbox::indeterminate(..)`, and `Dropdown::on_selected(..)` (in Rust and
+  `.lipos`).
+- 31 new widgets in `lipos::widgets` (and `.lipos` via `lipos-compiler` with
+  structured children and Rust-twin verification):
+  - Display & feedback: `Icon`, `Badge` (`BadgeKind`), `Tag`, `Avatar`
+    (`AvatarStatus`), `Kbd`, `Alert` (`AlertKind`), `Skeleton`, `EmptyState`.
+  - Rich inputs & pickers: `StandardButton` (`StandardButtonKind`),
+    `ToggleButton`, `SegmentedControl`, `NumberInput`, `RangeSlider`, `Rating`,
+    `OtpInput`, `Calendar` (standalone inline calendar), `ColorPicker` (2D HSV
+    + hue + alpha + presets popup).
+  - Disclosure, navigation & layout: `Collapsible`, `Accordion`
+    (`AccordionItem`), `TreeView` (`TreeNode` / `TreeItem`), `Breadcrumb`,
+    `Pagination`, `Sidebar` (`SidebarItem`), `Toolbar`, `StatusBar`,
+    `DescriptionList` (`DescriptionItem`), `Carousel`.
+  - Overlays, tools & charts: `Drawer` (`DrawerSide`), `HoverCard`,
+    `CommandPalette` (`CommandItem`), `DiffView`, `PieChart` (`PieSlice`),
+    `Sparkline`.
+- Unified reactive inputs & sizing: extended `Value<T>` constant conversions
+  (`Date`, `Time`, `LineIcon`, `Vec<f32>`, `Vec<TreeNode>`); `DatePicker::new`,
+  `TimePicker::new`, `Dropdown::new`, `ComboBox::new`, `ListView::item_heights`,
+  `ColorPicker::new`, `Calendar::new`, and `Sparkline::new` accept
+  `impl Into<Value<T>>`; `StatusBar::height` accepts `impl Into<Length>`.
+- Programmatic focus parity: added `.focus_handle(&FocusHandle)` (and `.lipos`
+  `name.focus();`) to `SpinBox`, `ComboBox`, `DatePicker`, `TimePicker`, and
+  `TableView`.
+- Ergonomic constructors and builders: `ToastConfig::{new, info, success,
+  warning, error, duration_ms}`, `TextStyle::{new, with_size, with_weight,
+  with_italic, with_family, with_letter_spacing, with_direction}`,
+  `LayoutOptions::{with_letter_spacing, with_max_width, with_wrap, with_elide,
+  with_direction}`, `LayerStyle::{new, with_opacity, with_transform}`,
+  `AccessRequest::new`, `AccessEntry::new`, `AccessUpdate::new`, and
+  `FrameOutcome::new`; added `Copy, Debug, PartialEq, Eq` on `ToastKind`,
+  `Debug, PartialEq, Eq` on `ToastConfig`, and `Clone, Copy, Debug` on
+  `lipos_designs::Classic`.
+- Pre-publish release gate script (`scripts/release-check.sh`) validating
+  workspace version alignment, per-crate license files, changelog coverage,
+  `cargo deny`, optional `cargo semver-checks`, and full `scripts/check.sh`.
+- Three new design showcase pages (`pickers_ext`, `display`, `navigation_ext`)
+  covering all new widgets across all 5 designs in light/dark and 1.0×/1.5×.
+
 ## [0.4.0] - 2026-12-20
 
 ### Breaking
@@ -534,5 +649,8 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
 - `examples/`: 21 feature examples, the 7GUIs tasks and four demo apps, each
   frame-checked and tested in CI.
 
+[0.5.2]: https://github.com/dxsl-org/lipos/releases/tag/v0.5.2
+[0.5.1]: https://github.com/dxsl-org/lipos/releases/tag/v0.5.1
+[0.5.0]: https://github.com/dxsl-org/lipos/releases/tag/v0.5.0
 [0.4.0]: https://github.com/dxsl-org/lipos/releases/tag/v0.4.0
 [0.3.0]: https://github.com/dxsl-org/lipos/releases/tag/v0.3.0

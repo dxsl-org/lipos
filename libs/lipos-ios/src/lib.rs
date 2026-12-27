@@ -2,8 +2,11 @@
 #![doc = include_str!("../README.md")]
 #![deny(missing_docs)]
 
+#[doc(hidden)]
 pub mod ffi;
+#[doc(hidden)]
 pub mod platform;
+#[doc(hidden)]
 pub mod protocol;
 
 pub use ffi::LiposIosApp;

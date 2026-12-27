@@ -80,19 +80,9 @@ pub struct SpinBox {
 const FIELD_MIN: f32 = 72.0;
 
 impl SpinBox {
-    /// A spin box bound to `value`.
-    pub fn new(value: impl Into<Value<i32>>) -> Self {
-        let value: Value<i32> = value.into();
-        let shared = Rc::new(Shared {
-            value: Signal::clone(&value),
-            text: Signal::new(format!("{}", *value.get())),
-            minimum: Cell::new(0),
-            maximum: Cell::new(100),
-            step: Cell::new(1),
-            on_change: RefCell::new(None),
-        });
+    fn build_inner(shared: &Rc<Shared>, focus: Option<&crate::FocusHandle>) -> Box<dyn Node> {
         let (edited, submitted) = (shared.clone(), shared.clone());
-        let field = TextEdit::new(shared.text.clone())
+        let mut field = TextEdit::new(shared.text.clone())
             .width(Length::Fixed(FIELD_MIN))
             .on_edited(move |t| {
                 // Taken while typing only when it already fits.
@@ -106,19 +96,37 @@ impl SpinBox {
                 Some(v) => submitted.choose(v),
                 None => submitted.choose((*submitted.value.get()).into()),
             });
+        if let Some(handle) = focus {
+            field = field.focus_handle(handle);
+        }
         let button = |label: &str, steps: i64| {
             let s = shared.clone();
             Decoration::new(Button::new(label).on_clicked(move || s.by(steps))).focusable(false)
         };
-        let inner = FlexBox::row()
+        FlexBox::row()
             .gap(2.0)
             .item(FlexItem::grow(field, 1.0).min_size(FIELD_MIN))
             .child(button("\u{2212}", -1))
-            .child(button("+", 1));
+            .child(button("+", 1))
+            .into_node()
+    }
+
+    /// A spin box bound to `value`.
+    pub fn new(value: impl Into<Value<i32>>) -> Self {
+        let value: Value<i32> = value.into();
+        let shared = Rc::new(Shared {
+            value: Signal::clone(&value),
+            text: Signal::new(format!("{}", *value.get())),
+            minimum: Cell::new(0),
+            maximum: Cell::new(100),
+            step: Cell::new(1),
+            on_change: RefCell::new(None),
+        });
+        let inner = Self::build_inner(&shared, None);
         Self {
             value,
             shared,
-            inner: inner.into_node(),
+            inner,
             width: None,
         }
     }
@@ -152,6 +160,12 @@ impl SpinBox {
     /// Callback fired with every value the user picks.
     pub fn on_changed(self, f: impl Fn(i32) + 'static) -> Self {
         *self.shared.on_change.borrow_mut() = Some(Box::new(f));
+        self
+    }
+
+    /// Let `handle.focus()` give this spin box's text field the keyboard focus.
+    pub fn focus_handle(mut self, handle: &crate::FocusHandle) -> Self {
+        self.inner = Self::build_inner(&self.shared, Some(handle));
         self
     }
 }

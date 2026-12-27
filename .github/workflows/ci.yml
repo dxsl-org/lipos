@@ -501,3 +501,38 @@ jobs:
             ios-smoke.png
             ios-smoke.log
           if-no-files-found: warn
+
+  editor-tooling:
+    name: Editor tooling (Tree-sitter & JSON manifests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      - name: Validate editor JSON manifests and TextMate grammars
+        run: |
+          node -e '
+            const fs = require("fs");
+            for (const p of [
+              "tools/tree-sitter-lipos/tree-sitter.json",
+              "tools/tree-sitter-lipos/package.json",
+              "editors/vscode/package.json",
+              "editors/vscode/language-configuration.json",
+              "editors/vscode/tsconfig.json",
+              "editors/vscode/syntaxes/lipos.tmLanguage.json",
+              "editors/vscode/syntaxes/lipos-rust-injection.tmLanguage.json",
+            ]) {
+              JSON.parse(fs.readFileSync(p, "utf8"));
+            }
+          '
+
+      - name: Run tree-sitter-lipos corpus and query tests
+        working-directory: tools/tree-sitter-lipos
+        run: |
+          npm install --no-audit --no-fund
+          ./node_modules/.bin/tree-sitter test

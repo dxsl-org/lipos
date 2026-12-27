@@ -7,7 +7,8 @@ use alloc::rc::Rc;
 use alloc::string::String;
 
 use super::editor::Motion;
-use super::text_edit::TextEdit;
+use super::key_area::KeyEvent;
+use super::text_edit::{TextEdit, PADDING};
 use super::text_handles::{
     hit_handles, push_toolbar, HandleEnd, TextToolbarAction, ToolbarFlags, HANDLE_OVERFLOW,
 };
@@ -31,6 +32,10 @@ impl TextEdit {
         let outcome = match event {
             Event::Focus => {
                 self.focused.set(true);
+                self.reveal_caret.set(true);
+                if let Some(f) = &self.on_focus {
+                    f();
+                }
                 Outcome::Moved
             }
             Event::Blur => {
@@ -41,16 +46,30 @@ impl TextEdit {
                 self.tap_finger = None;
                 self.touch_handles.set(false);
                 self.preedit = None;
+                self.composing.set(false);
+                self.suppress_char.set(None);
+                if let Some(f) = &self.on_blur {
+                    f();
+                }
                 Outcome::Moved
             }
             Event::Char(c) if self.focused.get() && !c.is_control() => {
+                if let Some(suppressed) = self.suppress_char.take() {
+                    let lower = |ch: char| ch.to_lowercase().next().unwrap_or(ch);
+                    if lower(suppressed) == lower(*c) {
+                        return true;
+                    }
+                }
                 self.touch_handles.set(false);
+                self.reveal_caret.set(true);
                 let mut buf = [0u8; 4];
                 self.edit(|e, t| e.insert(t, c.encode_utf8(&mut buf), true))
             }
             Event::ImeCommit(s) if self.focused.get() => {
                 self.touch_handles.set(false);
                 self.preedit = None;
+                self.composing.set(false);
+                self.reveal_caret.set(true);
                 if !self.look.multiline {
                     if matches!(s.as_str(), "\n" | "\r\n" | "\r") {
                         if let Some(f) = &self.on_submit {
@@ -74,6 +93,8 @@ impl TextEdit {
             } if self.focused.get() => {
                 self.touch_handles.set(false);
                 self.preedit = None;
+                self.composing.set(false);
+                self.reveal_caret.set(true);
                 self.edit(|e, t| e.delete_surrounding(t, *before_bytes, *after_bytes))
             }
             Event::ImeDeleteSurroundingUtf16 {
@@ -82,6 +103,8 @@ impl TextEdit {
             } if self.focused.get() => {
                 self.touch_handles.set(false);
                 self.preedit = None;
+                self.composing.set(false);
+                self.reveal_caret.set(true);
                 self.edit(|e, t| e.delete_surrounding_utf16(t, *before_utf16, *after_utf16))
             }
             Event::Access(crate::access::AccessRequest {
@@ -89,6 +112,7 @@ impl TextEdit {
                 part: None,
             }) => {
                 // As a paste would: a one-line field keeps one line.
+                self.reveal_caret.set(true);
                 let value = if self.look.multiline {
                     value.clone()
                 } else {
@@ -105,10 +129,45 @@ impl TextEdit {
                 } else {
                     self.preedit = (!text.is_empty()).then(|| (text.clone(), *cursor));
                 }
+                self.composing.set(self.preedit.is_some());
+                self.reveal_caret.set(true);
                 Outcome::Moved
             }
             Event::KeyPress { key, modifiers } if self.focused.get() => {
+                self.suppress_char.set(None);
+                if self.preedit.is_none() {
+                    if let Some(f) = &self.on_key_down {
+                        if f(&KeyEvent::new(*key, *modifiers)) {
+                            if let KeyCode::Char(c) = *key {
+                                self.suppress_char.set(Some(c));
+                            }
+                            return true;
+                        }
+                    }
+                }
+                self.reveal_caret.set(true);
                 self.key(*key, *modifiers, cx)
+            }
+            Event::Scroll {
+                pos, delta_y, unit, ..
+            } if self.look.multiline && self.bounds.get().contains(*pos) => {
+                let b = self.bounds.get();
+                let mut view = self.view.borrow_mut();
+                let inner_h = (b.h - PADDING * 2.0).max(0.0);
+                let max_y = (view.layout.height - inner_h).max(0.0);
+                if max_y <= 0.0 {
+                    Outcome::Ignored
+                } else {
+                    let dy = unit.to_pixels(*delta_y, view.line_height() * 2.0);
+                    let next = (view.scroll.y - dy).clamp(0.0, max_y);
+                    if (next - view.scroll.y).abs() > 0.01 {
+                        view.scroll.y = next;
+                        self.reveal_caret.set(false);
+                        Outcome::Moved
+                    } else {
+                        Outcome::Ignored
+                    }
+                }
             }
             Event::MousePress {
                 pos,
@@ -358,6 +417,7 @@ impl TextEdit {
         let view = Rc::clone(&self.view);
         let origin = self.origin();
         let on_edit = self.on_edit.clone();
+        let shared = Rc::clone(&self.shared);
         let bounds = self.bounds.get();
         let dirty = Rect::new(
             bounds.x - HANDLE_OVERFLOW,
@@ -423,12 +483,25 @@ impl TextEdit {
                 }
                 _ => {}
             }
+            let sel = ed.selection();
             drop(ed);
             if edited {
                 text_val.set(text.clone());
                 if let Some(f) = &on_edit {
                     f(&text);
                 }
+            }
+            let (on_sel, changed_sel) = {
+                let mut s = shared.borrow_mut();
+                if sel != s.last_selection {
+                    s.last_selection = sel.clone();
+                    (s.on_selection.clone(), Some(sel))
+                } else {
+                    (None, None)
+                }
+            };
+            if let (Some(f), Some(sel)) = (on_sel, changed_sel) {
+                f(sel);
             }
             cx.repaint(dirty);
         });
@@ -545,13 +618,29 @@ impl TextEdit {
                 Outcome::Moved
             }
             KeyCode::Char('v') if cmd => {
+                drop(editor);
+                if self.on_paste.as_ref().is_some_and(|f| f(cx.platform())) {
+                    return Outcome::Moved;
+                }
                 let Some(mut paste) = cx.platform().clipboard_text() else {
                     return Outcome::Moved;
                 };
                 if !multiline {
                     paste = paste.replace(['\n', '\r'], " ");
                 }
+                self.edit(|e, t| e.insert(t, &paste, false))
+            }
+            KeyCode::Insert if shift && !cmd && !m.alt => {
                 drop(editor);
+                if self.on_paste.as_ref().is_some_and(|f| f(cx.platform())) {
+                    return Outcome::Moved;
+                }
+                let Some(mut paste) = cx.platform().clipboard_text() else {
+                    return Outcome::Moved;
+                };
+                if !multiline {
+                    paste = paste.replace(['\n', '\r'], " ");
+                }
                 self.edit(|e, t| e.insert(t, &paste, false))
             }
             KeyCode::Char('z') if cmd && shift => {
@@ -574,14 +663,29 @@ impl TextEdit {
                 drop(editor);
                 self.edit(|e, t| e.delete_forward(t, cmd))
             }
+            KeyCode::Enter if multiline && *self.submit_on_enter.get() => {
+                drop(editor);
+                if !shift && !m.alt && !cmd && self.preedit.is_none() {
+                    if let Some(f) = &self.on_submit {
+                        f(&text);
+                    }
+                    Outcome::Moved
+                } else if shift || cmd {
+                    self.edit(|e, t| e.insert(t, "\n", false))
+                } else {
+                    Outcome::Moved
+                }
+            }
             KeyCode::Enter if multiline && !cmd => {
                 drop(editor);
                 self.edit(|e, t| e.insert(t, "\n", false))
             }
             KeyCode::Enter => {
                 drop(editor);
-                if let Some(f) = &self.on_submit {
-                    f(&text);
+                if self.preedit.is_none() {
+                    if let Some(f) = &self.on_submit {
+                        f(&text);
+                    }
                 }
                 Outcome::Moved
             }

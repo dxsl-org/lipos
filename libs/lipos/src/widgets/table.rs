@@ -7,6 +7,7 @@ extern crate alloc;
 use alloc::{boxed::Box, rc::Rc, string::String, vec::Vec};
 use core::cell::Cell;
 
+use crate::canvas::Color;
 use crate::dirty::DirtyRegion;
 use crate::event::{Event, EventCx};
 use crate::layout::{Constraints, Length, Point, Rect, Size};
@@ -28,17 +29,66 @@ const EDGE: f32 = 4.0;
 const SCROLL_SPEED: f32 = 30.0;
 const BAR: f32 = 6.0;
 
-/// One column of a [`TableView`]: a title, a width, and the text of its cell
-/// for a row.
+/// Rich cell content for [`TableColumn::rich`].
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum TableCell {
+    /// Plain text (optionally tinted).
+    Text(String),
+    /// Colored badge pill (e.g. status / warning / danger).
+    Badge {
+        /// Badge label text.
+        text: String,
+        /// Accent/status color.
+        color: Color,
+    },
+    /// Quota / progress meter bar (`ratio` clamped to `0.0..=1.0`) with label.
+    Meter {
+        /// Fill fraction in `0.0..=1.0`.
+        ratio: f32,
+        /// Label shown beside or over the meter.
+        label: String,
+        /// Fill color of the meter bar.
+        color: Color,
+    },
+    /// Clickable hyperlink cell firing [`TableView::on_link`].
+    Link {
+        /// Visible link text.
+        label: String,
+        /// Destination URL passed to `on_link`.
+        url: String,
+    },
+    /// Inline clickable button firing [`TableView::on_cell_action`].
+    Action {
+        /// Button label.
+        label: String,
+        /// Action identifier passed to `on_cell_action(row, col, id)`.
+        id: String,
+    },
+}
+
+/// One column of a [`TableView`]: a title, a width, and how each row's cell is
+/// produced (plain text via [`new`](Self::new) or rich [`TableCell`] via
+/// [`rich`](Self::rich)).
 pub struct TableColumn<T> {
     title: String,
     width: Cell<f32>,
-    cell: Rc<dyn Fn(&T) -> String>,
+    cell: Rc<dyn Fn(&T) -> TableCell>,
 }
 
 impl<T> TableColumn<T> {
-    /// A 120 px column titled `title` whose cells are `cell(row)`.
+    /// A 120 px column titled `title` whose cells are plain text `cell(row)`.
     pub fn new(title: impl Into<String>, cell: impl Fn(&T) -> String + 'static) -> Self {
+        Self {
+            title: title.into(),
+            width: Cell::new(120.0),
+            cell: Rc::new(move |row| TableCell::Text(cell(row))),
+        }
+    }
+
+    /// A 120 px column titled `title` whose cells render rich [`TableCell`]s
+    /// (badges, quota meters, links, or inline actions).
+    pub fn rich(title: impl Into<String>, cell: impl Fn(&T) -> TableCell + 'static) -> Self {
         Self {
             title: title.into(),
             width: Cell::new(120.0),
@@ -53,7 +103,9 @@ impl<T> TableColumn<T> {
     }
 }
 
-type OnSort = Box<dyn Fn(usize, bool)>;
+type OnSort = Box<dyn Fn(i32, bool)>;
+type OnCellAction = Box<dyn Fn(usize, usize, &str)>;
+type OnLink = Box<dyn Fn(&str)>;
 
 /// The rows of `rows` (a list property: rows follow its edits) under
 /// [`TableColumn`]s. A click on a row makes it current (`current_row`, `-1`
@@ -68,8 +120,11 @@ pub struct TableView<T: Clone + 'static> {
     columns: Vec<TableColumn<T>>,
     current: Value<i32>,
     on_sort: Option<OnSort>,
-    on_activate: Option<Box<dyn Fn(usize)>>,
+    on_activate: Option<Box<dyn Fn(i32)>>,
+    on_cell_action: Option<OnCellAction>,
+    on_link: Option<OnLink>,
     sorted: Cell<Option<(usize, bool)>>,
+    hovered_cell: Cell<Option<(usize, usize)>>,
     width: Length,
     height: Length,
     bounds: Rect,
@@ -79,6 +134,7 @@ pub struct TableView<T: Clone + 'static> {
     resizing: Cell<Option<(usize, f32, f32)>>,
     /// Bumped by every change of the rows; kept so it keeps following them.
     revision: Option<Signal<u64>>,
+    focus: Option<crate::FocusHandle>,
 }
 
 impl<T: Clone + 'static> TableView<T> {
@@ -90,7 +146,10 @@ impl<T: Clone + 'static> TableView<T> {
             current: Value::constant(-1),
             on_sort: None,
             on_activate: None,
+            on_cell_action: None,
+            on_link: None,
             sorted: Cell::new(None),
+            hovered_cell: Cell::new(None),
             width: Length::Fill,
             height: Length::Fill,
             bounds: Rect::ZERO,
@@ -98,7 +157,14 @@ impl<T: Clone + 'static> TableView<T> {
             scroll: Cell::new(Point::ZERO),
             resizing: Cell::new(None),
             revision: None,
+            focus: None,
         }
+    }
+
+    /// Let `handle.focus()` give this table the keyboard focus.
+    pub fn focus_handle(mut self, handle: &crate::FocusHandle) -> Self {
+        self.focus = Some(handle.clone());
+        self
     }
 
     /// Add `column` on the right.
@@ -114,14 +180,27 @@ impl<T: Clone + 'static> TableView<T> {
     }
 
     /// Called with a column and the order the user asked for.
-    pub fn on_sort_requested(mut self, f: impl Fn(usize, bool) + 'static) -> Self {
+    pub fn on_sort_requested(mut self, f: impl Fn(i32, bool) + 'static) -> Self {
         self.on_sort = Some(Box::new(f));
         self
     }
 
     /// Called with a row the user double-clicked or pressed Enter on.
-    pub fn on_row_activated(mut self, f: impl Fn(usize) + 'static) -> Self {
+    pub fn on_row_activated(mut self, f: impl Fn(i32) + 'static) -> Self {
         self.on_activate = Some(Box::new(f));
+        self
+    }
+
+    /// Called with `(row, column, action_id)` when a [`TableCell::Action`] cell
+    /// is clicked.
+    pub fn on_cell_action(mut self, f: impl Fn(usize, usize, &str) + 'static) -> Self {
+        self.on_cell_action = Some(Box::new(f));
+        self
+    }
+
+    /// Called with `url` when a [`TableCell::Link`] cell is clicked.
+    pub fn on_link(mut self, f: impl Fn(&str) + 'static) -> Self {
+        self.on_link = Some(Box::new(f));
         self
     }
 
@@ -213,6 +292,10 @@ impl<T: Clone + 'static> Node for TableView<T> {
         true
     }
 
+    fn take_focus_request(&mut self) -> bool {
+        self.focus.as_ref().is_some_and(crate::FocusHandle::take)
+    }
+
     fn event(&mut self, event: &Event, cx: &EventCx<'_>) -> bool {
         input::event(self, event, cx)
     }
@@ -249,6 +332,9 @@ impl<T: Clone + 'static> Node for TableView<T> {
             }
         }));
         self.revision = Some(revision);
+        if let Some(f) = &self.focus {
+            handles.extend(f.watch(&region));
+        }
         handles
     }
 }

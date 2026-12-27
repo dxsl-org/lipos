@@ -201,10 +201,7 @@ mod __lipos_App {
                 children.push(ui::Text::new(
                     wifi_checked.map(|wifi_checked| if *wifi_checked { String::from("online") } else { String::from("offline") }),
                 ).into_node());
-                children.push(ui::Dropdown::new(
-                    size_selected.clone(),
-                    Vec::from(["S", "M"].map(String::from)),
-                ).into_node());
+                children.push(ui::Dropdown::new(&size_selected, Vec::from(["S", "M"].map(String::from))).into_node());
                 children.push(ui::Text::new(&size_selected).into_node());
                 children.push(ui::Button::new("Reset").on_clicked({
                     let reset = reset.clone();

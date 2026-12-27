@@ -115,19 +115,39 @@ impl Combo {
 pub struct ComboBox {
     inner: Box<dyn Node>,
     combo: Rc<Combo>,
+    /// Keeps a derived selection following its source.
+    _selected: Value<String>,
     /// Keeps a derived list following its source.
     _items: Value<Vec<String>>,
     width: Length,
 }
 
 impl ComboBox {
+    fn build_inner(combo: &Rc<Combo>, focus: Option<&crate::FocusHandle>) -> Box<dyn Node> {
+        let (edited, submitted, list) = (combo.clone(), combo.clone(), combo.clone());
+        let mut field = TextEdit::new(combo.text.clone())
+            .on_edited(move |t| edited.filter(t))
+            .on_submitted(move |_| submitted.commit());
+        if let Some(handle) = focus {
+            field = field.focus_handle(handle);
+        }
+        PopupAnchor::new(field)
+            .popup(&combo.popup, move || List {
+                combo: list.clone(),
+                rows: Vec::new(),
+                bounds: Rect::ZERO,
+            })
+            .into_node()
+    }
+
     /// A combo box choosing among `items`, showing `selected`.
-    pub fn new(selected: Signal<String>, items: impl Into<Value<Vec<String>>>) -> Self {
+    pub fn new(selected: impl Into<Value<String>>, items: impl Into<Value<Vec<String>>>) -> Self {
+        let selected: Value<String> = selected.into();
         let items: Value<Vec<String>> = items.into();
         let shown = selected.get().clone();
         let combo = Rc::new(Combo {
             text: Signal::new(shown),
-            selected,
+            selected: Signal::clone(&selected),
             items: Signal::clone(&items),
             matches: Signal::new(Vec::new()),
             highlight: Signal::new(-1),
@@ -135,21 +155,20 @@ impl ComboBox {
             allow_custom: Cell::new(false),
             on_select: RefCell::new(None),
         });
-        let (edited, submitted, list) = (combo.clone(), combo.clone(), combo.clone());
-        let field = TextEdit::new(combo.text.clone())
-            .on_edited(move |t| edited.filter(t))
-            .on_submitted(move |_| submitted.commit());
-        let inner = PopupAnchor::new(field).popup(&combo.popup, move || List {
-            combo: list.clone(),
-            rows: Vec::new(),
-            bounds: Rect::ZERO,
-        });
+        let inner = Self::build_inner(&combo, None);
         Self {
-            inner: inner.into_node(),
+            inner,
             combo,
+            _selected: selected,
             _items: items,
             width: Length::Fixed(200.0),
         }
+    }
+
+    /// Let `handle.focus()` give this combo box's text field the keyboard focus.
+    pub fn focus_handle(mut self, handle: &crate::FocusHandle) -> Self {
+        self.inner = Self::build_inner(&self.combo, Some(handle));
+        self
     }
 
     /// Let Enter take text that is no item.

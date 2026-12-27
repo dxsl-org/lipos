@@ -14,6 +14,8 @@ use core::cell::RefCell;
 use crate::node::Node;
 use crate::widgets::toast::{ToastConfig, ToastId};
 
+type DismissGuard = Rc<dyn Fn() -> bool>;
+
 /// One overlay on the layer stack.
 pub(crate) struct OverlayEntry {
     pub(crate) widget: Box<dyn Node>,
@@ -26,6 +28,9 @@ pub(crate) struct OverlayEntry {
     /// The [`PopupHandle`](crate::popup::PopupHandle) that opened it, told
     /// when the entry goes, whatever removes it.
     pub(crate) owner: Option<crate::popup::Owner>,
+    /// Optional guard consulted before Escape / Back pops this overlay;
+    /// returning `false` keeps the overlay open.
+    pub(crate) can_dismiss: Option<DismissGuard>,
     /// Milliseconds since it was pushed, for its enter transition.
     pub(crate) age_ms: u32,
 }
@@ -38,7 +43,15 @@ impl OverlayEntry {
             dismiss_outside: false,
             takes_keys: false,
             owner: None,
+            can_dismiss: None,
             age_ms: 0,
+        }
+    }
+
+    pub(crate) fn modal_guarded(widget: Box<dyn Node>, can_dismiss: DismissGuard) -> Self {
+        Self {
+            can_dismiss: Some(can_dismiss),
+            ..Self::modal(widget)
         }
     }
 
@@ -49,6 +62,7 @@ impl OverlayEntry {
             dismiss_outside: true,
             takes_keys: false,
             owner: None,
+            can_dismiss: None,
             age_ms: 0,
         }
     }

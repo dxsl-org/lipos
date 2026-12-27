@@ -1,0 +1,151 @@
+==================
+Imports and types
+==================
+
+import { ToneBadge, Status, } from "parts/badge.lipos";
+
+struct Contact {
+    name: string,
+    online: bool,
+}
+
+enum Status { Online, Away, }
+extern struct Point { x: float, y: float }
+extern enum Mode { Light, Dark }
+extern type Portrait;
+
+---
+
+(source_file
+  (import_declaration
+    name: (identifier)
+    name: (identifier)
+    path: (string_literal
+      (string_content)))
+  (struct_declaration
+    name: (type_identifier)
+    (field_declaration
+      name: (identifier)
+      type: (primitive_type))
+    (field_declaration
+      name: (identifier)
+      type: (primitive_type)))
+  (enum_declaration
+    name: (type_identifier)
+    variant: (identifier)
+    variant: (identifier))
+  (struct_declaration
+    name: (type_identifier)
+    (field_declaration
+      name: (identifier)
+      type: (primitive_type))
+    (field_declaration
+      name: (identifier)
+      type: (primitive_type)))
+  (enum_declaration
+    name: (type_identifier)
+    variant: (identifier)
+    variant: (identifier))
+  (extern_type_declaration
+    name: (type_identifier)))
+
+==================
+Component members and UI tree
+==================
+
+component Counter {
+    pub property <int> count: 0;
+    property <[Contact]> friends;
+    callback submitted(query: string) -> bool;
+    fn valid(text: string) -> bool { text != "" }
+    pub fn reset() { count = 0; }
+
+    Column {
+        padding: 16px;
+        gap: 8px;
+        Text as label { text: "Count: \{count + 1} \"ok\""; color: #ff8800; }
+        TextEdit { text @= query; submitted(t) => { return valid(t); } }
+        slot;
+    }
+}
+
+---
+
+(source_file
+  (component_declaration
+    name: (type_identifier)
+    (property_declaration
+      type: (primitive_type)
+      name: (identifier)
+      default: (int_literal))
+    (property_declaration
+      type: (list_type
+        element: (type_identifier))
+      name: (identifier))
+    (callback_declaration
+      name: (identifier)
+      parameters: (parameter_list
+        (parameter
+          name: (identifier)
+          type: (primitive_type)))
+      return_type: (primitive_type))
+    (function_declaration
+      name: (identifier)
+      parameters: (parameter_list
+        (parameter
+          name: (identifier)
+          type: (primitive_type)))
+      return_type: (primitive_type)
+      value: (binary_expr
+        left: (identifier)
+        right: (string_literal)))
+    (function_declaration
+      name: (identifier)
+      parameters: (parameter_list)
+      body: (statement_block
+        (assign_stmt
+          target: (assign_target
+            root: (identifier))
+          value: (int_literal))))
+    (element
+      type: (element_name)
+      (binding
+        name: (identifier)
+        value: (length_literal))
+      (binding
+        name: (identifier)
+        value: (length_literal))
+      (element
+        type: (element_name)
+        alias: (identifier)
+        (binding
+          name: (identifier)
+          value: (string_literal
+            (string_content)
+            (interpolation
+              (binary_expr
+                left: (identifier)
+                right: (int_literal)))
+            (string_content)
+            (escape_sequence)
+            (string_content)
+            (escape_sequence)))
+        (binding
+          name: (identifier)
+          value: (color_literal)))
+      (element
+        type: (element_name)
+        (binding
+          name: (identifier)
+          value: (identifier))
+        (handler
+          name: (identifier)
+          parameters: (handler_parameters
+            (identifier))
+          body: (statement_block
+            (return_stmt
+              value: (call_expr
+                function: (identifier)
+                arguments: (argument_list
+                  (identifier)))))))
+      (slot_node))))

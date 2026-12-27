@@ -132,6 +132,12 @@ impl WindowOpener {
         self.shared.closing.borrow_mut().push(id);
     }
 
+    /// Restore (unminimize) and bring window `id` (any kind) to the foreground
+    /// at the end of this turn of the loop.
+    pub fn focus(&self, id: WindowId) {
+        self.shared.focusing.borrow_mut().push(id);
+    }
+
     fn push(&self, window: Window, make: Box<crate::host_windows::MakeApp>) -> WindowHandle {
         self.queue(Make::App(window, make))
     }
@@ -156,6 +162,14 @@ impl WindowHandle {
     pub fn id(&self) -> Option<WindowId> {
         self.0.get()
     }
+
+    /// Restore (unminimize) and focus this window on `opener`'s host if it has
+    /// been created.
+    pub fn focus(&self, opener: &WindowOpener) {
+        if let Some(id) = self.id() {
+            opener.focus(id);
+        }
+    }
 }
 
 /// The [`WindowOpener`] of the host running the app whose platform this is
@@ -172,6 +186,10 @@ pub trait HostWindow {
     /// then drops it). A close button sends `CloseRequested`.
     fn event(&mut self, event: &WindowEvent) -> bool;
 
+    /// Restore (unminimize) and bring this window to the foreground. The
+    /// default does nothing.
+    fn focus(&mut self) {}
+
     /// Called each turn of the loop before it sleeps: when it must wake up
     /// next for this window (`None`, the default: on input only).
     fn about_to_wait(&mut self) -> Option<Instant> {
@@ -185,18 +203,27 @@ pub(crate) struct Wake(WindowId);
 /// An open window: a Lipos app (and whether to centre it after its first
 /// frame), or a window drawn by other means.
 enum Live {
-    App { ui: Box<Embedded>, centre: bool },
+    App {
+        ui: Box<Embedded>,
+        centre: bool,
+        on_close_requested: Option<Rc<dyn Fn() -> bool>>,
+    },
     Custom(Box<dyn HostWindow>),
 }
 
 impl Slot for Live {
     fn event(&mut self, event: &WindowEvent) -> Result<bool, Error> {
-        let (ui, centre) = match self {
+        let (ui, centre, on_close_requested) = match self {
             Live::Custom(window) => return Ok(window.event(event)),
-            Live::App { ui, centre } => (ui, centre),
+            Live::App {
+                ui,
+                centre,
+                on_close_requested,
+            } => (ui, centre, on_close_requested),
         };
         if let WindowEvent::CloseRequested = event {
-            return Ok(true);
+            let allow = on_close_requested.as_ref().is_none_or(|guard| guard());
+            return Ok(allow);
         }
         ui.handle_event(event)?;
         if let WindowEvent::RedrawRequested = event {
@@ -210,6 +237,16 @@ impl Slot for Live {
     fn wake(&mut self) {
         if let Live::App { ui, .. } = self {
             ui.wake();
+        }
+    }
+
+    fn focus(&mut self) {
+        match self {
+            Live::App { ui, .. } => {
+                ui.window().set_minimized(false);
+                ui.window().focus_window();
+            }
+            Live::Custom(window) => window.focus(),
         }
     }
 
@@ -258,6 +295,11 @@ impl Runner {
                     let _ = proxy.send_event(Wake(id));
                 })?;
             ui.app_mut().set_access_name(spec.title());
+            let inset = spec.traffic_light_inset();
+            if inset > 0.0 {
+                ui.app_mut()
+                    .set_safe_area(lipos::EdgeInsets::new(0.0, 0.0, 0.0, inset));
+            }
             #[cfg(feature = "accesskit")]
             ui.enable_accessibility(event_loop)?;
             ui.window().set_visible(true);
@@ -265,11 +307,13 @@ impl Runner {
                 ui.window().set_maximized(true);
             }
             let centre = spec.is_centered();
+            let on_close_requested = spec.close_guard();
             Ok(Some((
                 id,
                 Live::App {
                     ui: Box::new(ui),
                     centre,
+                    on_close_requested,
                 },
             )))
         });
@@ -311,6 +355,7 @@ impl ApplicationHandler<Wake> for Runner {
         // become key while one about to go is torn down (macOS).
         self.windows.close_requested();
         self.open_pending(event_loop);
+        self.windows.focus_requested();
         if self.windows.finished() {
             event_loop.exit();
             return;
