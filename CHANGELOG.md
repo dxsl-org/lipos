@@ -7,6 +7,31 @@ version may break the API).
 
 ## [Unreleased]
 
+### Added
+
+- Wired Android TalkBack accessibility end-to-end across `lipos-mobile`
+  (`ConsumerTree::is_active`, `ConsumerTree::snapshot_all`,
+  `NodeSnapshot::android_class_name`), `lipos-android` (non-blocking JNI
+  accessibility snapshot cache & action queue), and `LiposActivity.kt`
+  (`AccessibilityNodeProvider` + `AccessibilityManager` state listeners).
+- Unified Android application data/cache directory resolution via
+  `lipos_mobile::services::set_android_app_dirs`, populated at startup from
+  `LiposActivity`'s `filesDir`/`cacheDir` (with `internal_data_path()` fallback).
+- Extended CI to smoke-test the `paper` design showcase binary and verify
+  `editors/vscode` TypeScript compilation and `editors/zed` crate checking.
+
+### Fixed
+
+- `lipos-android`: included horizontal `x` coordinate in `LiposActivity`'s IME
+  `FieldKey` so switching focus between side-by-side `TextEdit` widgets in the
+  same `Row` cleanly restarts `InputConnection`.
+- `lipos-ios`: forwarded physical caret rectangle coordinates from `update_ime`
+  into `LiposShell.swift`'s `firstRect(for:)` and `caretRect(for:)` (converted
+  to UIKit points) and passed resolved `tintColor` in `pushAppearance()`.
+- Synchronized crate tables and design naming (`CELLOS` / `PAPER`) across
+  `llms.txt`, `libs/lipos/README.md`, `docs/lipos-language.md`, and
+  `scripts/publish.sh`.
+
 ## [0.5.2] - 2026-12-27
 
 ### Added

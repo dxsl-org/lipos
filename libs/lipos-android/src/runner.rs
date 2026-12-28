@@ -40,9 +40,14 @@ fn run_session(app: AndroidApp, backend: Backend, mut session: MobileSession) {
 
     let android_platform = build_platform(&app);
     if let Some(platform) = android_platform.clone() {
+        let (files_dir, cache_dir) = platform.app_dirs();
+        let data_dir = files_dir.or_else(|| app.internal_data_path());
+        lipos_mobile::services::set_android_app_dirs(data_dir, cache_dir);
         let log_platform = platform.clone();
         session.set_log_sink(move |msg| log_platform.log(msg));
         session.set_platform(Box::new(platform));
+    } else if let Some(data_dir) = app.internal_data_path() {
+        lipos_mobile::services::set_android_app_dirs(Some(data_dir), None);
     }
 
     let waker = app.create_waker();
@@ -165,13 +170,32 @@ fn run_session(app: AndroidApp, backend: Backend, mut session: MobileSession) {
                 BridgeMessage::Smoke(ms) => {
                     session.set_smoke_ms(Some(ms));
                 }
+                #[cfg(feature = "accesskit")]
+                BridgeMessage::AccessEnabled(on) => {
+                    if on {
+                        if !access_tree.is_active() {
+                            access_tree.activate(session.app_mut());
+                        }
+                        jni_bridge::publish_access_snapshot(access_tree.snapshot_all(), scale);
+                    } else {
+                        access_tree.deactivate(session.app_mut());
+                        jni_bridge::publish_access_snapshot(None, scale);
+                    }
+                }
+                #[cfg(feature = "accesskit")]
+                BridgeMessage::AccessAction { target, action } => {
+                    session.app_mut().access_action(target, action);
+                }
             }
         }
 
         match session.tick_frame() {
             Ok(outcome) => {
                 #[cfg(feature = "accesskit")]
-                access_tree.sync_after_frame(session.app_mut());
+                if access_tree.is_active() {
+                    access_tree.sync_after_frame(session.app_mut());
+                    jni_bridge::publish_access_snapshot(access_tree.snapshot_all(), scale);
+                }
                 if outcome.should_close {
                     running = false;
                 }

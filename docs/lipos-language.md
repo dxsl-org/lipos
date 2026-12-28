@@ -1,8 +1,8 @@
 # The `.lipos` UI Language
 
 **Version**: 1 (generated-code ABI `ABI_V1`)
-**Status**: Normative for `lipos-compiler` 0.3
-**Last Updated**: 2026-12-11
+**Status**: Normative for `lipos-compiler` 0.5
+**Last Updated**: 2026-12-29
 
 `.lipos` declares Lipos components. It is the second way to write Lipos' one
 widget API; the first is Rust. `lipos-compiler` turns a `.lipos` source into the

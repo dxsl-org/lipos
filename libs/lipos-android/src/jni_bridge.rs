@@ -3,16 +3,19 @@
 //! IME composition/commit/delete, synchronous Predictive Back handshake,
 //! system appearance, smoke config, and panic-safe FFI boundaries).
 
+use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{
-    atomic::{AtomicU32, Ordering},
+    atomic::{AtomicBool, AtomicU32, Ordering},
     Arc, Condvar, Mutex, OnceLock,
 };
 use std::time::Duration;
 
+#[cfg(feature = "accesskit")]
+use lipos::access::AccessAction;
 use lipos::event::{Event, KeyCode, Modifiers};
 
-use crate::protocol::decode_appearance;
+use crate::protocol::{decode_access_action, decode_appearance};
 
 const MAX_INBOX_LEN: usize = 1024;
 const BACK_HANDSHAKE_TIMEOUT: Duration = Duration::from_millis(150);
@@ -30,11 +33,56 @@ pub(crate) enum BridgeMessage {
     Event(Event),
     BackRequested(BackReply),
     Smoke(u64),
+    #[cfg(feature = "accesskit")]
+    AccessEnabled(bool),
+    #[cfg(feature = "accesskit")]
+    AccessAction {
+        target: u64,
+        action: AccessAction,
+    },
 }
 
 static INBOX: OnceLock<Mutex<Vec<BridgeMessage>>> = OnceLock::new();
 static WAKE: OnceLock<Mutex<Option<Box<dyn Fn() + Send + Sync>>>> = OnceLock::new();
 static APPEARANCE_SERIAL: AtomicU32 = AtomicU32::new(1);
+static ACCESS_ENABLED: AtomicBool = AtomicBool::new(false);
+static ACCESS_CACHE: OnceLock<Mutex<Option<(u64, HashMap<u64, String>)>>> = OnceLock::new();
+
+fn access_cache() -> &'static Mutex<Option<(u64, HashMap<u64, String>)>> {
+    ACCESS_CACHE.get_or_init(|| Mutex::new(None))
+}
+
+#[cfg(feature = "accesskit")]
+pub(crate) fn publish_access_snapshot(
+    snapshot: Option<(u64, Vec<lipos_mobile::access::NodeSnapshot>)>,
+    scale: f32,
+) {
+    let encoded = snapshot.map(|(root, nodes)| {
+        let map = nodes
+            .iter()
+            .map(|n| (n.id, crate::protocol::encode_access_node(n, scale)))
+            .collect();
+        (root, map)
+    });
+    if let Ok(mut guard) = access_cache().lock() {
+        *guard = encoded;
+    }
+}
+
+fn query_access_payload(virtual_id: i64) -> Option<String> {
+    #[cfg(feature = "accesskit")]
+    if !ACCESS_ENABLED.swap(true, Ordering::AcqRel) {
+        push(BridgeMessage::AccessEnabled(true));
+    }
+    let guard = access_cache().lock().ok()?;
+    let (root_id, map) = guard.as_ref()?;
+    let target = if virtual_id < 0 {
+        *root_id
+    } else {
+        virtual_id as u64
+    };
+    map.get(&target).cloned()
+}
 
 fn inbox() -> &'static Mutex<Vec<BridgeMessage>> {
     INBOX.get_or_init(|| Mutex::new(Vec::new()))
@@ -68,6 +116,10 @@ fn cancel_if_back(msg: BridgeMessage) {
 }
 
 pub(crate) fn teardown() {
+    ACCESS_ENABLED.store(false, Ordering::Release);
+    if let Ok(mut guard) = access_cache().lock() {
+        *guard = None;
+    }
     if let Some(slot) = WAKE.get() {
         if let Ok(mut guard) = slot.lock() {
             *guard = None;
@@ -254,4 +306,77 @@ pub extern "system" fn Java_dev_lipos_LiposActivity_nativeOnSmokeConfigured(
             push(BridgeMessage::Smoke(smoke_ms as u64));
         }
     }));
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_lipos_LiposActivity_nativeSetAccessibilityEnabled(
+    _env: jni::JNIEnv<'_>,
+    _this: jni::objects::JObject<'_>,
+    enabled: jni::sys::jboolean,
+) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        let on = enabled != 0;
+        ACCESS_ENABLED.store(on, Ordering::Release);
+        if !on {
+            if let Ok(mut guard) = access_cache().lock() {
+                *guard = None;
+            }
+        }
+        #[cfg(feature = "accesskit")]
+        push(BridgeMessage::AccessEnabled(on));
+    }));
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_lipos_LiposActivity_nativeQueryAccessibilityNode(
+    env: jni::JNIEnv<'_>,
+    _this: jni::objects::JObject<'_>,
+    virtual_id: jni::sys::jlong,
+) -> jni::sys::jstring {
+    catch_unwind(AssertUnwindSafe(|| {
+        let Some(payload) = query_access_payload(virtual_id) else {
+            return std::ptr::null_mut();
+        };
+        env.new_string(payload)
+            .map(|s| s.into_raw())
+            .unwrap_or(std::ptr::null_mut())
+    }))
+    .unwrap_or(std::ptr::null_mut())
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_lipos_LiposActivity_nativePerformAccessibilityAction(
+    mut env: jni::JNIEnv<'_>,
+    _this: jni::objects::JObject<'_>,
+    virtual_id: jni::sys::jlong,
+    action_code: jni::sys::jint,
+    text: jni::objects::JString<'_>,
+) -> jni::sys::jboolean {
+    catch_unwind(AssertUnwindSafe(|| {
+        if virtual_id < 0 {
+            return 0;
+        }
+        let text_opt = if text.is_null() {
+            None
+        } else {
+            env.get_string(&text).ok().map(Into::into)
+        };
+        let Some(action) = decode_access_action(action_code, text_opt) else {
+            return 0;
+        };
+        #[cfg(feature = "accesskit")]
+        {
+            push(BridgeMessage::AccessAction {
+                target: virtual_id as u64,
+                action,
+            });
+            1
+        }
+        #[cfg(not(feature = "accesskit"))]
+        {
+            let _ = action;
+            0
+        }
+    }))
+    .unwrap_or(0)
 }

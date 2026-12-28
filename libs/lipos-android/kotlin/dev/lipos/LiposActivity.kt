@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
+import android.graphics.Rect as AndroidRect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -22,6 +23,10 @@ import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeProvider
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -41,7 +46,23 @@ import com.google.androidgamesdk.GameActivity
  * system appearance, deadlock-free Clipboard cache, Haptics, and logcat diagnostics.
  */
 open class LiposActivity : GameActivity() {
+    private data class FieldKey(
+        val inputType: Int,
+        val imeOptions: Int,
+        val x: Int,
+        val y: Int,
+    )
+
     private lateinit var imeView: LiposInputView
+    private lateinit var a11yView: LiposAccessibilityView
+    private var accessibilityManager: AccessibilityManager? = null
+    private val a11yStateListener = AccessibilityManager.AccessibilityStateChangeListener { enabled ->
+        nativeSetAccessibilityEnabled(enabled || (accessibilityManager?.isTouchExplorationEnabled == true))
+    }
+    private val touchExplorationListener =
+        AccessibilityManager.TouchExplorationStateChangeListener { enabled ->
+            nativeSetAccessibilityEnabled(enabled || (accessibilityManager?.isEnabled == true))
+        }
     private var clipboardManager: ClipboardManager? = null
     @Volatile
     private var cachedClipboardText: String? = null
@@ -50,7 +71,7 @@ open class LiposActivity : GameActivity() {
     }
     private var lastInputType: Int = Int.MIN_VALUE
     private var lastImeOptions: Int = Int.MIN_VALUE
-    private var lastFieldKey: Triple<Int, Int, Int>? = null
+    private var lastFieldKey: FieldKey? = null
     private var imeShown: Boolean = false
 
     private external fun nativeOnInsetsChanged(
@@ -74,6 +95,13 @@ open class LiposActivity : GameActivity() {
         fontScale: Float,
     )
     private external fun nativeOnSmokeConfigured(smokeMs: Long)
+    private external fun nativeSetAccessibilityEnabled(enabled: Boolean)
+    private external fun nativeQueryAccessibilityNode(virtualId: Long): String?
+    private external fun nativePerformAccessibilityAction(
+        virtualId: Long,
+        actionCode: Int,
+        text: String?,
+    ): Boolean
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -100,6 +128,26 @@ open class LiposActivity : GameActivity() {
             isFocusableInTouchMode = true
         }
         (window.decorView as? ViewGroup)?.addView(imeView)
+
+        a11yView = LiposAccessibilityView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            isClickable = false
+            isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        }
+        (window.decorView as? ViewGroup)?.addView(a11yView)
+
+        accessibilityManager = getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+        accessibilityManager?.let { am ->
+            am.addAccessibilityStateChangeListener(a11yStateListener)
+            am.addTouchExplorationStateChangeListener(touchExplorationListener)
+            if (am.isEnabled || am.isTouchExplorationEnabled) {
+                nativeSetAccessibilityEnabled(true)
+            }
+        }
 
         val root = window.decorView
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
@@ -147,6 +195,8 @@ open class LiposActivity : GameActivity() {
     }
 
     override fun onDestroy() {
+        accessibilityManager?.removeAccessibilityStateChangeListener(a11yStateListener)
+        accessibilityManager?.removeTouchExplorationStateChangeListener(touchExplorationListener)
         clipboardManager?.removePrimaryClipChangedListener(clipListener)
         super.onDestroy()
     }
@@ -201,6 +251,12 @@ open class LiposActivity : GameActivity() {
     }
 
     @Suppress("unused")
+    fun liposGetFilesDir(): String = filesDir.absolutePath
+
+    @Suppress("unused")
+    fun liposGetCacheDir(): String = cacheDir.absolutePath
+
+    @Suppress("unused")
     fun liposGetClipboardText(): String? {
         // Never block the native thread waiting on `runOnUiThread`: Android's UI
         // thread may simultaneously be blocked inside `nativeOnBackPressed`.
@@ -236,7 +292,7 @@ open class LiposActivity : GameActivity() {
     ) {
         runOnUiThread {
             val configChanged = inputType != lastInputType || imeOptions != lastImeOptions
-            val fieldKey = Triple(inputType, imeOptions, y.toInt())
+            val fieldKey = FieldKey(inputType, imeOptions, x.toInt(), y.toInt())
             val switchedField = fieldKey != lastFieldKey
             lastInputType = inputType
             lastImeOptions = imeOptions
@@ -406,5 +462,151 @@ open class LiposActivity : GameActivity() {
                 }
             }
         }
+    }
+
+    private inner class LiposAccessibilityView(ctx: Context) : View(ctx) {
+        private var a11yFocusedId: Int = AccessibilityNodeProvider.HOST_VIEW_ID
+
+        private val provider = object : AccessibilityNodeProvider() {
+            override fun createAccessibilityNodeInfo(virtualViewId: Int): AccessibilityNodeInfo? {
+                val loc = IntArray(2)
+                getLocationOnScreen(loc)
+                if (virtualViewId == HOST_VIEW_ID) {
+                    val host = AccessibilityNodeInfo.obtain(this@LiposAccessibilityView)
+                    onInitializeAccessibilityNodeInfo(host)
+                    host.packageName = context.packageName
+                    host.className = "android.view.ViewGroup"
+                    host.setBoundsInParent(AndroidRect(0, 0, width, height))
+                    host.setBoundsInScreen(AndroidRect(loc[0], loc[1], loc[0] + width, loc[1] + height))
+                    val rootPayload = nativeQueryAccessibilityNode(-1L)
+                    if (rootPayload != null) {
+                        val header = rootPayload.substringBefore('\n').split('\t')
+                        val rootId = header.getOrNull(0)?.toLongOrNull()
+                        if (rootId != null) {
+                            host.addChild(this@LiposAccessibilityView, rootId.toInt())
+                        }
+                    }
+                    return host
+                }
+
+                val payload = nativeQueryAccessibilityNode(virtualViewId.toLong()) ?: return null
+                val firstNl = payload.indexOf('\n')
+                if (firstNl < 0) return null
+                val secondNl = payload.indexOf('\n', firstNl + 1)
+                if (secondNl < 0) return null
+                val cols = payload.substring(0, firstNl).split('\t')
+                if (cols.size < 8) return null
+                val left = cols[1].toIntOrNull() ?: 0
+                val top = cols[2].toIntOrNull() ?: 0
+                val right = cols[3].toIntOrNull() ?: left
+                val bottom = cols[4].toIntOrNull() ?: top
+                val flags = cols[5].toIntOrNull() ?: 0
+                val checked = cols[6].toIntOrNull() ?: -1
+                val childrenCsv = cols[7]
+                val className = payload.substring(firstNl + 1, secondNl)
+                val text = payload.substring(secondNl + 1)
+
+                val info = AccessibilityNodeInfo.obtain(this@LiposAccessibilityView, virtualViewId)
+                info.packageName = context.packageName
+                info.className = className
+                info.setSource(this@LiposAccessibilityView, virtualViewId)
+                info.setParent(this@LiposAccessibilityView)
+                info.setBoundsInParent(AndroidRect(left, top, right, bottom))
+                info.setBoundsInScreen(
+                    AndroidRect(loc[0] + left, loc[1] + top, loc[0] + right, loc[1] + bottom),
+                )
+                if (text.isNotEmpty()) {
+                    info.text = text
+                    info.contentDescription = text
+                }
+                val clickable = (flags and 1) != 0
+                val focusable = (flags and 2) != 0
+                val focused = (flags and 4) != 0
+                val enabled = (flags and 8) != 0
+                info.isClickable = clickable
+                info.isFocusable = focusable
+                info.isFocused = focused
+                info.isEnabled = enabled
+                info.isVisibleToUser = right > left && bottom > top
+                info.isAccessibilityFocused = a11yFocusedId == virtualViewId
+                if (checked >= 0) {
+                    info.isCheckable = true
+                    info.isChecked = checked == 1
+                }
+                if (clickable && enabled) {
+                    info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+                }
+                if (focusable) {
+                    info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_FOCUS)
+                }
+                if (a11yFocusedId == virtualViewId) {
+                    info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLEAR_ACCESSIBILITY_FOCUS)
+                } else {
+                    info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_ACCESSIBILITY_FOCUS)
+                }
+                if (className == "android.widget.EditText") {
+                    info.isEditable = true
+                    info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_TEXT)
+                }
+                if (childrenCsv.isNotEmpty()) {
+                    for (token in childrenCsv.split(',')) {
+                        val cid = token.toLongOrNull() ?: continue
+                        info.addChild(this@LiposAccessibilityView, cid.toInt())
+                    }
+                }
+                return info
+            }
+
+            override fun performAction(virtualViewId: Int, action: Int, arguments: Bundle?): Boolean {
+                if (virtualViewId == HOST_VIEW_ID) {
+                    return performAccessibilityAction(action, arguments)
+                }
+                return when (action) {
+                    AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS -> {
+                        a11yFocusedId = virtualViewId
+                        sendA11yEvent(virtualViewId, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED)
+                        true
+                    }
+                    AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS -> {
+                        if (a11yFocusedId == virtualViewId) {
+                            a11yFocusedId = HOST_VIEW_ID
+                        }
+                        sendA11yEvent(
+                            virtualViewId,
+                            AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED,
+                        )
+                        true
+                    }
+                    AccessibilityNodeInfo.ACTION_CLICK -> {
+                        nativePerformAccessibilityAction(virtualViewId.toLong(), 0, null)
+                    }
+                    AccessibilityNodeInfo.ACTION_FOCUS -> {
+                        nativePerformAccessibilityAction(virtualViewId.toLong(), 1, null)
+                    }
+                    AccessibilityNodeInfo.ACTION_SCROLL_FORWARD,
+                    AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> {
+                        nativePerformAccessibilityAction(virtualViewId.toLong(), 2, null)
+                    }
+                    AccessibilityNodeInfo.ACTION_SET_TEXT -> {
+                        val txt = arguments
+                            ?.getCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE)
+                            ?.toString()
+                        nativePerformAccessibilityAction(virtualViewId.toLong(), 3, txt)
+                    }
+                    else -> false
+                }
+            }
+        }
+
+        private fun sendA11yEvent(virtualViewId: Int, eventType: Int) {
+            val am = accessibilityManager ?: return
+            if (!am.isEnabled) return
+            val ev = AccessibilityEvent.obtain(eventType)
+            ev.packageName = context.packageName
+            ev.setSource(this, virtualViewId)
+            parent?.requestSendAccessibilityEvent(this, ev)
+        }
+
+        override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider = provider
     }
 }

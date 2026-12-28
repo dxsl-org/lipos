@@ -161,6 +161,24 @@ pub struct NodeSnapshot {
     pub checked: Option<bool>,
 }
 
+impl NodeSnapshot {
+    /// Android UI widget class name corresponding to [`Self::role`], used by
+    /// `AccessibilityNodeInfo.setClassName` for TalkBack announcements.
+    pub fn android_class_name(&self) -> &'static str {
+        match self.role {
+            Role::Button => "android.widget.Button",
+            Role::CheckBox => "android.widget.CheckBox",
+            Role::Switch => "android.widget.Switch",
+            Role::TextInput | Role::MultilineTextInput | Role::PasswordInput => {
+                "android.widget.EditText"
+            }
+            Role::Image => "android.widget.ImageView",
+            Role::List => "android.widget.ListView",
+            _ => "android.view.View",
+        }
+    }
+}
+
 struct NoopChanges;
 impl TreeChangeHandler for NoopChanges {
     fn node_added(&mut self, _: &accesskit_consumer::NodeRef<'_>) {}
@@ -187,6 +205,11 @@ pub struct ConsumerTree {
 }
 
 impl ConsumerTree {
+    /// Whether accessibility is currently active and tracking a tree.
+    pub fn is_active(&self) -> bool {
+        self.tree.is_some()
+    }
+
     /// Activate accessibility and populate the initial full tree from `app`.
     pub fn activate(&mut self, app: &mut App) {
         let initial = to_tree_update(app.access_tree(), true);
@@ -213,6 +236,29 @@ impl ConsumerTree {
     pub fn root_id(&self) -> Option<u64> {
         let state = self.tree.as_ref()?.state();
         Some(local_node_id(state.root().id()))
+    }
+
+    /// Snapshot the entire reachable accessibility tree as `(root_id, nodes)`
+    /// for lock-free/non-blocking UI-thread queries (e.g. Android TalkBack).
+    pub fn snapshot_all(&self) -> Option<(u64, Vec<NodeSnapshot>)> {
+        let root_id = self.root_id()?;
+        let mut nodes = Vec::new();
+        let mut stack = vec![root_id];
+        let mut seen = std::collections::BTreeSet::new();
+        while let Some(id) = stack.pop() {
+            if !seen.insert(id) {
+                continue;
+            }
+            if let Some(snap) = self.query_node(Some(id)) {
+                for &child in snap.children.iter().rev() {
+                    if !seen.contains(&child) {
+                        stack.push(child);
+                    }
+                }
+                nodes.push(snap);
+            }
+        }
+        Some((root_id, nodes))
     }
 
     /// Query a node snapshot by ID (or root when `id == None`).
@@ -253,4 +299,44 @@ impl ConsumerTree {
 
 fn local_node_id(id: accesskit_consumer::FullNodeId) -> u64 {
     (u128::from(id) >> 64) as u64
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lipos::prelude::*;
+    use lipos::render::{BufferTarget, TargetRenderer};
+
+    #[test]
+    fn snapshot_all_walks_active_tree_and_maps_android_classes() {
+        let target = BufferTarget::new(320, 200);
+        let mut app = App::new(
+            lipos::column![
+                Text::new("Title"),
+                Button::new("Send"),
+                Checkbox::new(false).label("Remember"),
+            ]
+            .into_node(),
+            Box::new(TargetRenderer::new(target)),
+        );
+        app.tick_with_dt(&[], 0);
+
+        let mut tree = ConsumerTree::default();
+        assert!(!tree.is_active());
+        assert!(tree.snapshot_all().is_none());
+
+        tree.activate(&mut app);
+        assert!(tree.is_active());
+        let (root_id, nodes) = tree.snapshot_all().expect("active snapshot");
+        assert!(nodes.iter().any(|n| n.id == root_id));
+        assert!(nodes
+            .iter()
+            .any(|n| n.text == "Send" && n.android_class_name() == "android.widget.Button"));
+        assert!(nodes
+            .iter()
+            .any(|n| n.text == "Remember" && n.android_class_name() == "android.widget.CheckBox"));
+
+        tree.deactivate(&mut app);
+        assert!(!tree.is_active());
+    }
 }

@@ -3,6 +3,7 @@
 //! external URLs, and `logcat` diagnostics to `LiposActivity` over JNI
 //! (always inside a bounded local reference frame).
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use jni::objects::{JObject, JValue};
@@ -37,6 +38,25 @@ impl AndroidPlatform {
             );
             Some(())
         });
+    }
+
+    pub(crate) fn app_dirs(&self) -> (Option<PathBuf>, Option<PathBuf>) {
+        let query = |method: &str| -> Option<PathBuf> {
+            self.with_env(|env, act| {
+                let obj = env
+                    .call_method(act, method, "()Ljava/lang/String;", &[])
+                    .ok()?
+                    .l()
+                    .ok()?;
+                if obj.is_null() {
+                    return None;
+                }
+                let jstr = jni::objects::JString::from(obj);
+                let s: String = env.get_string(&jstr).ok()?.into();
+                (!s.is_empty()).then(|| PathBuf::from(s))
+            })
+        };
+        (query("liposGetFilesDir"), query("liposGetCacheDir"))
     }
 
     fn with_env<T>(

@@ -16,11 +16,14 @@ signal repaints only the widgets that read it.
 | `lipos-compiler` | The `.lipos` compiler: source to Rust builder code | MIT OR Apache-2.0 |
 | `lipos-build` | `build.rs` helper that compiles `*.lipos` files | MIT OR Apache-2.0 |
 | `lipos-winit` | Desktop adapter: winit window plus softbuffer/wgpu presentation (std) | MIT OR Apache-2.0 |
-| `lipos-designs` | Design systems: Fluent, Material 3, Cupertino, Lipos, Classic, Paper | MIT OR Apache-2.0 |
+| `lipos-designs` | Design systems: Fluent, Material 3, Cupertino, Cellos, Classic, Paper | MIT OR Apache-2.0 |
 | `lipos-webview` | Embedded desktop WebView bridge (`wry`) | MIT OR Apache-2.0 |
 | `lipos-mobile` | Shared mobile runtime: suspendable presenters (`softbuffer`/`wgpu`), AccessKit, OS services | MIT OR Apache-2.0 |
 | `lipos-android` | Native Android adapter: `android-activity` (`GameActivity`) + thin Kotlin bridge | MIT OR Apache-2.0 |
 | `lipos-ios` | Native iOS adapter: C-ABI + `accesskit_ios` + thin Swift `UIKit`/`CAMetalLayer` shell | MIT OR Apache-2.0 |
+| `cargo-lipos` | Mobile CLI subcommand (`cargo lipos mobile doctor \| init \| build \| dev`) | MIT OR Apache-2.0 |
+| `tree-sitter-lipos` | Tree-sitter grammar, C11 external scanner, and editor queries for `.lipos` | MIT OR Apache-2.0 |
+| `lipos-lsp` | Language Server Protocol (LSP) server for `.lipos` | MIT OR Apache-2.0 |
 
 A platform plugs in through `lipos::render::PixelTarget` (a CPU pixel buffer
 plus damage), feeds `lipos::event::Event`s and may report the system appearance with
@@ -129,8 +132,8 @@ over `GameActivity` / `UIKit` + `CAMetalLayer`.
 ## Licenses
 
 - `lipos`, `lipos-macros`, `lipos-compiler`, `lipos-build`, `lipos-winit`,
-  `lipos-designs`, `lipos-webview`, `lipos-mobile`, `lipos-android`, and
-  `lipos-ios` are MIT OR Apache-2.0, at your option.
+  `lipos-designs`, `lipos-webview`, `lipos-mobile`, `lipos-android`, `lipos-ios`,
+  `cargo-lipos`, `tree-sitter-lipos`, and `lipos-lsp` are MIT OR Apache-2.0, at your option.
 - `lipos-raster` and `lipos-text` are MPL-2.0, which is file-level copyleft. An
   application that links them keeps its own license. Changes to those files
   stay MPL-2.0. A binary that contains them, changed or not, must tell

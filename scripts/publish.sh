@@ -60,9 +60,10 @@ Environment:
 Examples:
   ./scripts/publish.sh --dry-run
   CARGO_REGISTRY_TOKEN=... ./scripts/publish.sh --execute
-  # After first publish, grant org team ownership on all 13 crates:
-  # for c in lipos-fonts lipos-raster lipos-compiler lipos-text lipos-build lipos-macros \
-  #          lipos lipos-designs lipos-winit lipos-mobile lipos-webview lipos-android lipos-ios; do
+  # After first publish, grant org team ownership on all 16 crates:
+  # for c in lipos-fonts lipos-raster lipos-compiler tree-sitter-lipos lipos-text lipos-build \
+  #          lipos-macros lipos lipos-designs lipos-winit lipos-mobile lipos-webview \
+  #          lipos-android lipos-ios cargo-lipos lipos-lsp; do
   #   cargo owner --add github:dxsl-org:<team> "$c"
   # done
 EOF

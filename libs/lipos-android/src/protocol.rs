@@ -3,6 +3,7 @@
 //! types, window insets, Material You appearance) — compiled and unit-tested
 //! on every host platform.
 
+use lipos::access::AccessAction;
 use lipos::event::Event;
 use lipos::insets::EdgeInsets;
 use lipos::layout::Point;
@@ -191,6 +192,99 @@ pub fn decode_appearance(
         .with_text_scale(font_scale)
 }
 
+/// Android `AccessibilityNodeProvider` action codes bridged over JNI.
+pub mod access_action {
+    /// Activate / click the node.
+    pub const CLICK: i32 = 0;
+    /// Move input focus to the node.
+    pub const FOCUS: i32 = 1;
+    /// Scroll the node into the visible viewport.
+    pub const SCROLL_INTO_VIEW: i32 = 2;
+    /// Replace editable text value (`ACTION_SET_TEXT`).
+    pub const SET_VALUE: i32 = 3;
+}
+
+/// Bitflags packed into line 1 of [`encode_access_node`].
+pub mod access_flags {
+    /// Node supports click actions.
+    pub const CLICKABLE: u32 = 1 << 0;
+    /// Node can receive input focus.
+    pub const FOCUSABLE: u32 = 1 << 1;
+    /// Node currently holds input focus.
+    pub const FOCUSED: u32 = 1 << 2;
+    /// Node is enabled.
+    pub const ENABLED: u32 = 1 << 3;
+}
+
+/// Decode a JNI accessibility action code into a Lipos [`AccessAction`].
+pub fn decode_access_action(code: i32, text: Option<String>) -> Option<AccessAction> {
+    match code {
+        access_action::CLICK => Some(AccessAction::Click),
+        access_action::FOCUS => Some(AccessAction::Focus),
+        access_action::SCROLL_INTO_VIEW => Some(AccessAction::ScrollIntoView),
+        access_action::SET_VALUE => Some(AccessAction::SetValue(text.unwrap_or_default())),
+        _ => None,
+    }
+}
+
+/// Serialize one [`lipos_mobile::access::NodeSnapshot`] into the compact
+/// 3-line UTF-8 payload parsed by `LiposActivity.kt` (`AccessibilityNodeProvider`).
+///
+/// Format:
+/// - Line 1: `<id>\t<left_px>\t<top_px>\t<right_px>\t<bottom_px>\t<flags>\t<checked>\t<children_csv>`
+/// - Line 2: `<android_class_name>`
+/// - Line 3+: verbatim UTF-8 spoken text
+#[cfg(feature = "accesskit")]
+pub fn encode_access_node(node: &lipos_mobile::access::NodeSnapshot, scale: f32) -> String {
+    let s = if scale.is_finite() && scale > 0.0 {
+        f64::from(scale)
+    } else {
+        1.0
+    };
+    let left = (node.bounds.0 * s).round() as i32;
+    let top = (node.bounds.1 * s).round() as i32;
+    let right = (node.bounds.2 * s).round() as i32;
+    let bottom = (node.bounds.3 * s).round() as i32;
+    let mut flags = 0u32;
+    if node.clickable {
+        flags |= access_flags::CLICKABLE;
+    }
+    if node.focusable {
+        flags |= access_flags::FOCUSABLE;
+    }
+    if node.focused {
+        flags |= access_flags::FOCUSED;
+    }
+    if node.enabled {
+        flags |= access_flags::ENABLED;
+    }
+    let checked: i32 = match node.checked {
+        None => -1,
+        Some(false) => 0,
+        Some(true) => 1,
+    };
+    let mut children = String::new();
+    for (idx, child) in node.children.iter().enumerate() {
+        if idx > 0 {
+            children.push(',');
+        }
+        children.push_str(&child.to_string());
+    }
+    format!(
+        "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n{}\n{}",
+        node.id,
+        left,
+        top,
+        right,
+        bottom,
+        flags,
+        checked,
+        children,
+        node.android_class_name(),
+        node.text
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -249,5 +343,55 @@ mod tests {
             decode_touch(motion_action::CANCEL, 7, 0.0, 0.0),
             Some(Event::TouchCancel { finger_id: 7 })
         ));
+    }
+
+    #[test]
+    fn decode_access_action_maps_all_codes() {
+        assert_eq!(
+            decode_access_action(access_action::CLICK, None),
+            Some(AccessAction::Click)
+        );
+        assert_eq!(
+            decode_access_action(access_action::FOCUS, None),
+            Some(AccessAction::Focus)
+        );
+        assert_eq!(
+            decode_access_action(access_action::SCROLL_INTO_VIEW, None),
+            Some(AccessAction::ScrollIntoView)
+        );
+        assert_eq!(
+            decode_access_action(access_action::SET_VALUE, Some("Xin chào".into())),
+            Some(AccessAction::SetValue("Xin chào".into()))
+        );
+        assert_eq!(decode_access_action(99, None), None);
+    }
+
+    #[cfg(feature = "accesskit")]
+    #[test]
+    fn encode_access_node_scales_bounds_and_packs_flags() {
+        use lipos::IntoNode;
+        use lipos_mobile::access::NodeSnapshot;
+        let target = lipos::render::BufferTarget::new(200, 100);
+        let mut app = lipos::App::new(
+            lipos::widgets::Button::new("Submit").into_node(),
+            Box::new(lipos::render::TargetRenderer::new(target)),
+        );
+        app.tick_with_dt(&[], 0);
+        let mut tree = lipos_mobile::access::ConsumerTree::default();
+        tree.activate(&mut app);
+        let (_, nodes) = tree.snapshot_all().unwrap();
+        let btn: &NodeSnapshot = nodes.iter().find(|n| n.text == "Submit").unwrap();
+        let encoded = encode_access_node(btn, 2.0);
+        let mut lines = encoded.lines();
+        let header = lines.next().unwrap();
+        let cols: Vec<&str> = header.split('\t').collect();
+        assert_eq!(cols.len(), 8);
+        assert_eq!(cols[0].parse::<u64>().unwrap(), btn.id);
+        let flags = cols[5].parse::<u32>().unwrap();
+        assert_ne!(flags & access_flags::CLICKABLE, 0);
+        assert_ne!(flags & access_flags::ENABLED, 0);
+        assert_eq!(cols[6], "-1");
+        assert_eq!(lines.next().unwrap(), "android.widget.Button");
+        assert_eq!(lines.next().unwrap(), "Submit");
     }
 }

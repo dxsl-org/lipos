@@ -130,6 +130,7 @@ public final class LiposView: UIView, UITextInput {
     private var secureEntry: Bool = false
     private var imeVisible: Bool = false
     private var markedTextBuffer: String = ""
+    private var caretRectPoints: CGRect = CGRect(x: 0, y: 0, width: 1, height: 20)
 
     public var hasText: Bool { true }
     public override var canBecomeFirstResponder: Bool { true }
@@ -221,11 +222,21 @@ public final class LiposView: UIView, UITextInput {
                 }
                 return n
             },
-            update_ime: { raw, visible, kb, ret, corr, sec, _, _, _, _ in
+            update_ime: { raw, visible, kb, ret, corr, sec, x, y, w, h in
                 guard let raw = raw else { return }
                 let proxy = Unmanaged<LiposWeakProxy>.fromOpaque(raw).takeUnretainedValue()
                 DispatchQueue.main.async {
-                    proxy.view()?.applyIme(visible: visible, kb: kb, ret: ret, corr: corr, sec: sec)
+                    proxy.view()?.applyIme(
+                        visible: visible,
+                        kb: kb,
+                        ret: ret,
+                        corr: corr,
+                        sec: sec,
+                        x: x,
+                        y: y,
+                        w: w,
+                        h: h
+                    )
                 }
             },
             haptic: { _, kind in
@@ -382,7 +393,21 @@ public final class LiposView: UIView, UITextInput {
         let hc = traitCollection.accessibilityContrast == .high
         let reduced = UIAccessibility.isReduceMotionEnabled
         let scale = Float(UIFontMetrics.default.scaledValue(for: 16.0) / 16.0)
-        lipos_ios_appearance(app, dark, 0, hc, reduced, scale)
+        var tintRgba: UInt32 = 0
+        if let tint = tintColor?.resolvedColor(with: traitCollection) {
+            var r: CGFloat = 0
+            var g: CGFloat = 0
+            var b: CGFloat = 0
+            var a: CGFloat = 0
+            if tint.getRed(&r, green: &g, blue: &b, alpha: &a) && a > 0 {
+                let ri = UInt32(max(0, min(255, Int((r * 255.0).rounded()))))
+                let gi = UInt32(max(0, min(255, Int((g * 255.0).rounded()))))
+                let bi = UInt32(max(0, min(255, Int((b * 255.0).rounded()))))
+                let ai = UInt32(max(0, min(255, Int((a * 255.0).rounded()))))
+                tintRgba = (ri << 24) | (gi << 16) | (bi << 8) | ai
+            }
+        }
+        lipos_ios_appearance(app, dark, tintRgba, hc, reduced, scale)
         wakeFrame()
     }
 
@@ -393,7 +418,26 @@ public final class LiposView: UIView, UITextInput {
         pushInsets()
     }
 
-    private func applyIme(visible: Bool, kb: Int32, ret: Int32, corr: Bool, sec: Bool) {
+    private func applyIme(
+        visible: Bool,
+        kb: Int32,
+        ret: Int32,
+        corr: Bool,
+        sec: Bool,
+        x: Float,
+        y: Float,
+        w: Float,
+        h: Float
+    ) {
+        let s = max(contentScaleFactor, 1.0)
+        let cw = max(1.0, CGFloat(w) / s)
+        let ch = max(16.0, CGFloat(h) / s)
+        caretRectPoints = CGRect(
+            x: max(0.0, CGFloat(x) / s),
+            y: max(0.0, CGFloat(y) / s),
+            width: cw,
+            height: ch
+        )
         let nextKb = [
             UIKeyboardType.default, .default, .emailAddress, .numberPad,
             .decimalPad, .phonePad, .default, .URL, .webSearch,
@@ -519,8 +563,8 @@ public final class LiposView: UIView, UITextInput {
     }
     public func baseWritingDirection(for position: UITextPosition, in direction: UITextStorageDirection) -> NSWritingDirection { .natural }
     public func setBaseWritingDirection(_ writingDirection: NSWritingDirection, for range: UITextRange) {}
-    public func firstRect(for range: UITextRange) -> CGRect { CGRect(x: 0, y: 0, width: 1, height: 20) }
-    public func caretRect(for position: UITextPosition) -> CGRect { CGRect(x: 0, y: 0, width: 1, height: 20) }
+    public func firstRect(for range: UITextRange) -> CGRect { caretRectPoints }
+    public func caretRect(for position: UITextPosition) -> CGRect { caretRectPoints }
     public func selectionRects(for range: UITextRange) -> [UITextSelectionRect] { [] }
     public func closestPosition(to point: CGPoint) -> UITextPosition? { beginningOfDocument }
     public func closestPosition(to point: CGPoint, within range: UITextRange) -> UITextPosition? { range.start }

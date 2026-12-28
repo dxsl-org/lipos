@@ -3,6 +3,18 @@
 //! standard application data/cache directories.
 
 use std::path::PathBuf;
+use std::sync::{OnceLock, RwLock};
+
+static PLATFORM_DIRS: OnceLock<RwLock<(Option<PathBuf>, Option<PathBuf>)>> = OnceLock::new();
+
+/// Configure platform-supplied application data and cache directories
+/// (populated on Android from `Context.getFilesDir()` / `getCacheDir()`).
+pub fn set_android_app_dirs(data_dir: Option<PathBuf>, cache_dir: Option<PathBuf>) {
+    let slot = PLATFORM_DIRS.get_or_init(|| RwLock::new((None, None)));
+    if let Ok(mut guard) = slot.write() {
+        *guard = (data_dir, cache_dir);
+    }
+}
 
 /// Validate `url` for opening with an external OS handler.
 ///
@@ -125,10 +137,20 @@ pub fn open_external_url(url: &str) -> bool {
     }
 }
 
-/// Standard local data directory for `app_id` on non-Android platforms
-/// (Android adapters obtain `Context.getFilesDir()` via JNI).
+/// Standard local data directory for `app_id`.
+///
+/// On Android, returns the app-scoped `Context.getFilesDir()` configured by
+/// `lipos-android` via [`set_android_app_dirs`]. On desktop and iOS, resolves
+/// under the OS local data directory using the sanitized `app_id`.
 pub fn app_data_dir(app_id: &str) -> Option<PathBuf> {
     let id = sanitize_app_id(app_id)?;
+    if let Some(slot) = PLATFORM_DIRS.get() {
+        if let Ok(guard) = slot.read() {
+            if let Some(dir) = &guard.0 {
+                return Some(dir.clone());
+            }
+        }
+    }
     #[cfg(not(target_os = "android"))]
     {
         dirs::data_local_dir().map(|base| base.join(id))
@@ -140,10 +162,20 @@ pub fn app_data_dir(app_id: &str) -> Option<PathBuf> {
     }
 }
 
-/// Standard cache directory for `app_id` on non-Android platforms
-/// (Android adapters obtain `Context.getCacheDir()` via JNI).
+/// Standard cache directory for `app_id`.
+///
+/// On Android, returns the app-scoped `Context.getCacheDir()` configured by
+/// `lipos-android` via [`set_android_app_dirs`]. On desktop and iOS, resolves
+/// under the OS cache directory using the sanitized `app_id`.
 pub fn app_cache_dir(app_id: &str) -> Option<PathBuf> {
     let id = sanitize_app_id(app_id)?;
+    if let Some(slot) = PLATFORM_DIRS.get() {
+        if let Ok(guard) = slot.read() {
+            if let Some(dir) = &guard.1 {
+                return Some(dir.clone());
+            }
+        }
+    }
     #[cfg(not(target_os = "android"))]
     {
         dirs::cache_dir().map(|base| base.join(id))
@@ -227,5 +259,23 @@ mod tests {
         assert!(app_data_dir(".").is_none());
         assert!(app_data_dir(".hidden").is_none());
         assert!(app_data_dir("dev.lipos.showcase").is_some());
+
+        // Platform override (Android filesDir / cacheDir) applies to valid app_ids
+        // while continuing to reject traversal paths.
+        set_android_app_dirs(
+            Some(PathBuf::from("/data/user/0/dev.lipos.showcase/files")),
+            Some(PathBuf::from("/data/user/0/dev.lipos.showcase/cache")),
+        );
+        assert_eq!(
+            app_data_dir("dev.lipos.showcase"),
+            Some(PathBuf::from("/data/user/0/dev.lipos.showcase/files"))
+        );
+        assert_eq!(
+            app_cache_dir("dev.lipos.showcase"),
+            Some(PathBuf::from("/data/user/0/dev.lipos.showcase/cache"))
+        );
+        assert!(app_data_dir("../escape").is_none());
+        assert!(app_cache_dir("../escape").is_none());
+        set_android_app_dirs(None, None);
     }
 }

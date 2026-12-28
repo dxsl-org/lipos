@@ -180,10 +180,10 @@ jobs:
       - name: Design showcases
         shell: bash
         run: |
-          cargo build --locked -q -p lipos-examples --bin fluent --bin material --bin win32 --bin cellos --bin cupertino
+          cargo build --locked -q -p lipos-examples --bin fluent --bin material --bin win32 --bin cellos --bin cupertino --bin paper
           limit=""
           if [ "$RUNNER_OS" = Linux ]; then Xvfb :96 -screen 0 1280x900x24 & sleep 1; export DISPLAY=:96; limit="timeout 120"; fi
-          for bin in fluent material win32 cellos cupertino; do
+          for bin in fluent material win32 cellos cupertino paper; do
             $limit ./target/debug/$bin --smoke | tee showcase.log
             grep -q "showcase: done" showcase.log
           done
@@ -536,3 +536,17 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           ./node_modules/.bin/tree-sitter test
+
+      - name: Compile VS Code extension TypeScript
+        working-directory: editors/vscode
+        run: |
+          npm install --no-audit --no-fund
+          npm run compile
+
+      - name: Install Rust toolchain for Zed extension check
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master 2026-11-10
+        with:
+          toolchain: stable
+
+      - name: Check Zed extension crate
+        run: cargo check --manifest-path editors/zed/Cargo.toml
