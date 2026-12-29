@@ -768,9 +768,13 @@ impl App {
                 entry.widget.layout(screen, &mut lcx);
             }
 
-            // Layout toast widgets.
+            // Layout toast widgets, stacking each newer toast above the previous one.
+            let mut toast_offset = 0.0_f32;
             for entry in &mut self.toast_entries {
-                entry.widget.layout(screen, &mut lcx);
+                let mut c = screen;
+                c.max.h = (screen.max.h - toast_offset).max(0.0);
+                let sz = entry.widget.layout(c, &mut lcx);
+                toast_offset += sz.h + 8.0;
             }
 
             self.refresh_focus();

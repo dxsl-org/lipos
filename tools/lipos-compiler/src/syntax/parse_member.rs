@@ -125,6 +125,7 @@ impl Parser<'_> {
     /// `[extern] struct Name { f: type, .. }`, `[extern] enum Name { A, .. }` or
     /// `extern type Name;`
     pub(super) fn type_decl(&mut self) -> PResult<TypeDecl> {
+        let start = self.peek().span.start;
         let external = self.at_word("extern");
         if external {
             self.bump();
@@ -140,6 +141,7 @@ impl Parser<'_> {
                     name,
                     external,
                     kind: TypeKind::Opaque,
+                    span: start..self.toks_end(),
                 });
             }
             _ if external => return self.unexpected("`struct`, `enum` or `type`"),
@@ -178,6 +180,7 @@ impl Parser<'_> {
             name,
             external,
             kind,
+            span: start..self.toks_end(),
         })
     }
 }

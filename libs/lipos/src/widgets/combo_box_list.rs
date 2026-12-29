@@ -44,6 +44,10 @@ impl Node for List {
         self.bounds
     }
 
+    fn paint_overflow(&self) -> f32 {
+        36.0
+    }
+
     fn paint(&self, cx: &mut RenderCtx<'_>) {
         let look = cx.theme.look();
         look.popup(cx, self.bounds);

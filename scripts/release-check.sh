@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pre-publish release gate for all 16 publishable Lipos crates.
+# Pre-publish release gate for all 17 publishable Lipos crates.
 # Verifies version alignment, per-crate license files, CHANGELOG coverage,
 # cargo-deny policy, optional cargo-semver-checks, and the full CI suite
 # (`scripts/check.sh`).
@@ -27,6 +27,7 @@ DUAL_CRATES=(
     "libs/lipos-android"
     "libs/lipos-ios"
     "tools/cargo-lipos"
+    "tools/lipos-preview"
     "tools/tree-sitter-lipos"
     "tools/lipos-lsp"
 )
@@ -56,7 +57,7 @@ for dir in "${ALL_CRATES[@]}"; do
     done < <(grep -E '^(lipos(-[a-z]+)?|tree-sitter-lipos)[[:space:]]*=' "$manifest" || true)
 done
 
-echo "==> Checking license files in all 16 publishable crates"
+echo "==> Checking license files in all 17 publishable crates"
 for dir in "${OFL_CRATES[@]}"; do
     if [[ ! -f "$dir/fonts/inter/OFL.txt" || ! -f "$dir/fonts/jetbrains-mono/OFL.txt" ]]; then
         echo "ERROR: missing OFL.txt license files in $dir" >&2
@@ -98,6 +99,13 @@ if command -v cargo-semver-checks >/dev/null 2>&1; then
     cargo semver-checks --workspace || echo "NOTE: cargo semver-checks reported findings or no crates.io baseline yet"
 else
     echo "==> SKIP: cargo-semver-checks not installed (install with 'cargo install cargo-semver-checks')"
+fi
+
+if command -v node >/dev/null 2>&1; then
+    echo "==> Running scripts/package-editors.sh"
+    ./scripts/package-editors.sh
+else
+    echo "==> SKIP: node not installed (skipping scripts/package-editors.sh)"
 fi
 
 if [[ "${LIPOS_SKIP_CHECK_SH:-0}" != "1" ]]; then

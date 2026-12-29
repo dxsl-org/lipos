@@ -133,6 +133,11 @@ impl Node for QrCode {
         self.bounds
     }
 
+    fn accessibility(&self, node: &mut crate::access::AccessNode) {
+        node.role = Some(crate::access::AccessRole::Image);
+        node.label.clone_from(&self.data.get());
+    }
+
     fn paint(&self, cx: &mut RenderCtx<'_>) {
         self.refresh();
         let b = self.bounds;

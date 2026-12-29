@@ -230,21 +230,23 @@ pub fn decode_access_action(code: i32, text: Option<String>) -> Option<AccessAct
 /// Serialize one [`lipos_mobile::access::NodeSnapshot`] into the compact
 /// 3-line UTF-8 payload parsed by `LiposActivity.kt` (`AccessibilityNodeProvider`).
 ///
+/// `node.bounds` is already in physical pixels (produced by `App::build_access`).
+///
 /// Format:
-/// - Line 1: `<id>\t<left_px>\t<top_px>\t<right_px>\t<bottom_px>\t<flags>\t<checked>\t<children_csv>`
+/// - Line 1: `<v_id>\t<parent_v_id>\t<left_px>\t<top_px>\t<right_px>\t<bottom_px>\t<flags>\t<checked>\t<children_csv>`
 /// - Line 2: `<android_class_name>`
 /// - Line 3+: verbatim UTF-8 spoken text
 #[cfg(feature = "accesskit")]
-pub fn encode_access_node(node: &lipos_mobile::access::NodeSnapshot, scale: f32) -> String {
-    let s = if scale.is_finite() && scale > 0.0 {
-        f64::from(scale)
-    } else {
-        1.0
-    };
-    let left = (node.bounds.0 * s).round() as i32;
-    let top = (node.bounds.1 * s).round() as i32;
-    let right = (node.bounds.2 * s).round() as i32;
-    let bottom = (node.bounds.3 * s).round() as i32;
+pub fn encode_access_node_v32(
+    node: &lipos_mobile::access::NodeSnapshot,
+    virtual_id: i32,
+    parent_virtual_id: i32,
+    children_v32: &[i32],
+) -> String {
+    let left = node.bounds.0.round() as i32;
+    let top = node.bounds.1.round() as i32;
+    let right = node.bounds.2.round() as i32;
+    let bottom = node.bounds.3.round() as i32;
     let mut flags = 0u32;
     if node.clickable {
         flags |= access_flags::CLICKABLE;
@@ -264,15 +266,16 @@ pub fn encode_access_node(node: &lipos_mobile::access::NodeSnapshot, scale: f32)
         Some(true) => 1,
     };
     let mut children = String::new();
-    for (idx, child) in node.children.iter().enumerate() {
+    for (idx, child) in children_v32.iter().enumerate() {
         if idx > 0 {
             children.push(',');
         }
         children.push_str(&child.to_string());
     }
     format!(
-        "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n{}\n{}",
-        node.id,
+        "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n{}\n{}",
+        virtual_id,
+        parent_virtual_id,
         left,
         top,
         right,
@@ -283,6 +286,19 @@ pub fn encode_access_node(node: &lipos_mobile::access::NodeSnapshot, scale: f32)
         node.android_class_name(),
         node.text
     )
+}
+
+/// Legacy single-node serializer (bounds are already physical pixels; `_scale`
+/// is ignored so physical bounds are never scaled twice).
+#[cfg(feature = "accesskit")]
+pub fn encode_access_node(node: &lipos_mobile::access::NodeSnapshot, _scale: f32) -> String {
+    let kids: Vec<i32> = node
+        .children
+        .iter()
+        .enumerate()
+        .map(|(i, _)| (i + 2) as i32)
+        .collect();
+    encode_access_node_v32(node, 1, -1, &kids)
 }
 
 #[cfg(test)]
@@ -368,29 +384,34 @@ mod tests {
 
     #[cfg(feature = "accesskit")]
     #[test]
-    fn encode_access_node_scales_bounds_and_packs_flags() {
+    fn encode_access_node_preserves_physical_bounds_and_packs_flags() {
         use lipos::IntoNode;
         use lipos_mobile::access::NodeSnapshot;
-        let target = lipos::render::BufferTarget::new(200, 100);
+        let target = lipos::render::BufferTarget::new(400, 200);
         let mut app = lipos::App::new(
             lipos::widgets::Button::new("Submit").into_node(),
             Box::new(lipos::render::TargetRenderer::new(target)),
         );
+        app.set_scale(2.0);
         app.tick_with_dt(&[], 0);
         let mut tree = lipos_mobile::access::ConsumerTree::default();
         tree.activate(&mut app);
         let (_, nodes) = tree.snapshot_all().unwrap();
         let btn: &NodeSnapshot = nodes.iter().find(|n| n.text == "Submit").unwrap();
-        let encoded = encode_access_node(btn, 2.0);
+        let encoded = encode_access_node_v32(btn, 2, 1, &[]);
         let mut lines = encoded.lines();
         let header = lines.next().unwrap();
         let cols: Vec<&str> = header.split('\t').collect();
-        assert_eq!(cols.len(), 8);
-        assert_eq!(cols[0].parse::<u64>().unwrap(), btn.id);
-        let flags = cols[5].parse::<u32>().unwrap();
+        assert_eq!(cols.len(), 9);
+        assert_eq!(cols[0], "2");
+        assert_eq!(cols[1], "1");
+        // Physical bounds must NOT be double-scaled by 2.0 a second time.
+        assert_eq!(cols[2].parse::<i32>().unwrap(), btn.bounds.0.round() as i32);
+        assert_eq!(cols[4].parse::<i32>().unwrap(), btn.bounds.2.round() as i32);
+        let flags = cols[6].parse::<u32>().unwrap();
         assert_ne!(flags & access_flags::CLICKABLE, 0);
         assert_ne!(flags & access_flags::ENABLED, 0);
-        assert_eq!(cols[6], "-1");
+        assert_eq!(cols[7], "-1");
         assert_eq!(lines.next().unwrap(), "android.widget.Button");
         assert_eq!(lines.next().unwrap(), "Submit");
     }

@@ -167,18 +167,18 @@ static bool scan_rust_code(TSLexer *lexer) {
                 advance(lexer);
                 skip_nested_block_comment(lexer);
             }
-        } else if (c == 'r' || c == 'b') {
+        } else if (c == 'r' || c == 'b' || c == 'c') {
             int32_t first = c;
             advance(lexer);
             consumed = true;
 
-            if (first == 'b') {
+            if (first == 'b' || first == 'c') {
                 if (lexer->lookahead == '"') {
                     advance(lexer);
                     skip_quoted_string(lexer);
                     continue;
                 }
-                if (lexer->lookahead == '\'') {
+                if (first == 'b' && lexer->lookahead == '\'') {
                     advance(lexer);
                     skip_char_or_lifetime(lexer);
                     continue;
@@ -214,7 +214,7 @@ static bool scan_rust_code(TSLexer *lexer) {
                 }
             }
 
-            // Otherwise it was an ordinary identifier (`return`, `bar`, etc.):
+            // Otherwise it was an ordinary identifier (`return`, `bar`, `count`, etc.):
             // consume the rest so trailing `r"` in `bar"` cannot start a raw string.
             while (!lexer->eof(lexer) && is_ascii_ident_char(lexer->lookahead)) {
                 advance(lexer);
@@ -268,6 +268,10 @@ bool tree_sitter_lipos_external_scanner_scan(
     const bool *valid_symbols
 ) {
     (void)payload;
+
+    if (valid_symbols[STRING_CONTENT] && valid_symbols[RUST_CODE]) {
+        return false;
+    }
 
     if (valid_symbols[STRING_CONTENT]) {
         return scan_string_content(lexer);

@@ -271,15 +271,12 @@ impl Embedded {
                 self.app.set_window_state(geometry::state(&self.window));
                 self.redraw();
             }
-            WindowEvent::ScaleFactorChanged {
-                scale_factor,
-                inner_size_writer,
-            } => {
-                // Keep the logical size: ask for it at the new scale and size
-                // the buffer for it before the `Resized` that may follow.
-                let size =
-                    geometry::scaled_size(self.window.inner_size(), self.scale, *scale_factor);
-                let _ = inner_size_writer.clone().request_inner_size(size);
+            WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
+                // winit 0.30 preserves logical size across platforms (macOS,
+                // Wayland, Windows, X11); re-requesting a scaled inner size
+                // here would double-scale on macOS/Wayland where `inner_size`
+                // already reflects the new scale factor.
+                let size = self.window.inner_size();
                 self.scale = *scale_factor;
                 self.resize(size.width, size.height)?;
                 self.app.set_scale(*scale_factor as f32);
@@ -294,6 +291,8 @@ impl Embedded {
                 if *focused {
                     system_appearance::focused();
                 } else {
+                    self.mods = Modifiers::default();
+                    self.ime = Default::default();
                     self.pending.push(Event::Blur);
                 }
                 self.app.set_window_focused(*focused);

@@ -157,11 +157,13 @@ pub const fn corner_inset(r: u32, row: u32) -> u32 {
     }
     // Doubled coordinates keep the half-pixel center offset integral:
     // inset = r - round(sqrt(r^2 - (r - row - 0.5)^2)).
-    let d = 2 * (r - row) - 1;
-    r - isqrt(4 * r * r - d * d).div_ceil(2)
+    let r64 = r as u64;
+    let d64 = 2 * (r64 - row as u64) - 1;
+    let root = isqrt64(4 * r64 * r64 - d64 * d64);
+    r.saturating_sub(root.div_ceil(2) as u32)
 }
 
-pub(crate) const fn isqrt(n: u32) -> u32 {
+pub(crate) const fn isqrt64(n: u64) -> u64 {
     if n < 2 {
         return n;
     }
@@ -172,4 +174,9 @@ pub(crate) const fn isqrt(n: u32) -> u32 {
         y = (x + n / x) / 2;
     }
     x
+}
+
+#[allow(dead_code)]
+pub(crate) const fn isqrt(n: u32) -> u32 {
+    isqrt64(n as u64) as u32
 }

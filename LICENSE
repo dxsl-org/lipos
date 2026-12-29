@@ -7,7 +7,8 @@ MIT License OR Apache License 2.0, at your option
 (each crate ships LICENSE-MIT and LICENSE-APACHE):
   libs/lipos/  libs/lipos-macros/  libs/lipos-winit/  libs/lipos-designs/
   libs/lipos-webview/  libs/lipos-mobile/  libs/lipos-android/  libs/lipos-ios/
-  tools/lipos-compiler/  tools/lipos-build/  tools/lipos-eject-tests/  tools/cargo-lipos/
+  tools/lipos-compiler/  tools/lipos-build/  tools/lipos-eject-tests/
+  tools/cargo-lipos/  tools/lipos-preview/  tools/tree-sitter-lipos/  tools/lipos-lsp/
 
 Mozilla Public License 2.0 (file-level copyleft; see each crate's LICENSE):
   libs/lipos-raster/  libs/lipos-text/

@@ -483,6 +483,33 @@ impl Node for ListView {
     }
 
     /// Subscribe items + selected + (optionally) heights signals; mark bounds dirty on any change.
+    fn accessibility(&self, node: &mut crate::access::AccessNode) {
+        use crate::access::{AccessNode, AccessRole};
+        node.role = Some(AccessRole::List);
+        let items = self.items.get();
+        let selected = *self.selected.get();
+        let b = self.bounds_cache.get();
+        let scroll = self.scroll_offset.get();
+        let heights = self.item_heights.as_ref().map(|h| h.get().clone());
+        let mut y = b.y - scroll;
+        node.parts = items
+            .iter()
+            .enumerate()
+            .map(|(i, text)| {
+                let h = heights
+                    .as_ref()
+                    .and_then(|hs| hs.get(i).copied())
+                    .unwrap_or(self.item_height);
+                let mut part = AccessNode::new(AccessRole::ListItem, text.clone());
+                part.bounds = Rect::new(b.x, y, b.w, h);
+                part.clickable = true;
+                part.selected = Some(selected == Some(i));
+                y += h;
+                part
+            })
+            .collect();
+    }
+
     fn collect_dirty_handles(&mut self, region: DirtyRegion) -> Vec<SubscriptionHandle> {
         let clock: Rc<dyn Clock> = self.touch.clone();
         region.borrow_mut().add_clock(&clock);
@@ -558,6 +585,8 @@ pub struct VecProvider<T: Clone + 'static> {
     items: Signal<Vec<T>>,
     height: f32,
     builder: RowBuilder<T>,
+    reset: Rc<Cell<bool>>,
+    sub: core::cell::RefCell<Option<SubscriptionHandle>>,
 }
 
 impl<T: Clone + 'static> VecProvider<T> {
@@ -571,6 +600,8 @@ impl<T: Clone + 'static> VecProvider<T> {
             items,
             height: item_height,
             builder: Box::new(builder),
+            reset: Rc::new(Cell::new(false)),
+            sub: core::cell::RefCell::new(None),
         }
     }
 }
@@ -585,6 +616,17 @@ impl<T: Clone + 'static> ListDataProvider for VecProvider<T> {
     fn build_item(&self, index: usize) -> Box<dyn crate::node::Node> {
         let items = self.items.get();
         (self.builder)(&items[index], index)
+    }
+    fn take_reset(&self) -> bool {
+        self.reset.replace(false)
+    }
+    fn watch(&self, region: DirtyRegion) {
+        let reset = self.reset.clone();
+        let handle = self.items.subscribe(move || {
+            reset.set(true);
+            region.borrow_mut().request_layout();
+        });
+        *self.sub.borrow_mut() = Some(handle);
     }
 }
 
@@ -919,7 +961,6 @@ impl crate::node::Node for VirtualListView {
         if self.touch.has_step() {
             self.scroll_y -= self.touch.take_step().y;
             self.clamp_scroll();
-            self.rebind_slots();
         }
 
         let b = self.bounds_cache.get();
@@ -931,27 +972,59 @@ impl crate::node::Node for VirtualListView {
                     self.touch.stop_fling();
                     self.scroll_y -= unit.to_pixels(*delta_y, SCROLL_SPEED);
                     self.clamp_scroll();
-                    self.rebind_slots();
                     true
                 }
-                crate::event::Event::MousePress {
-                    pos,
-                    button: crate::event::MouseButton::Left,
-                } => {
-                    if !b.contains(*pos) {
-                        break 'handled false;
-                    }
-                    let item_h = self.provider.item_height();
-                    if item_h > 0.0 {
-                        let clicked = ((pos.y - b.y + self.scroll_y) / item_h) as usize;
-                        if clicked < self.provider.item_count() {
-                            self.selected.set(Some(clicked));
-                            if let Some(cb) = &self.on_select {
-                                cb(clicked as i32);
+                crate::event::Event::MouseMove { .. }
+                | crate::event::Event::MouseRelease { .. }
+                | crate::event::Event::DoubleClick { .. }
+                | crate::event::Event::TripleClick { .. } => {
+                    let mut child_handled = false;
+                    for slot in self.slots.iter_mut().rev() {
+                        if let Some((_, w)) = slot.bound.as_mut() {
+                            if w.event(event, cx) {
+                                child_handled = true;
+                                if event.press_pos().is_some() {
+                                    break;
+                                }
                             }
                         }
                     }
-                    true
+                    child_handled
+                }
+                crate::event::Event::MousePress { pos, button } => {
+                    if !b.contains(*pos) {
+                        break 'handled false;
+                    }
+                    let mut child_handled = false;
+                    for slot in self.slots.iter_mut().rev() {
+                        if let Some((_, w)) = slot.bound.as_mut() {
+                            let sb = w.bounds();
+                            let reach = crate::tree::paint_overflow(&**w);
+                            let hit = if reach > 0.0 { sb.inflate(reach) } else { sb };
+                            if hit.contains(*pos) && w.event(event, cx) {
+                                child_handled = true;
+                                break;
+                            }
+                        }
+                    }
+                    if child_handled {
+                        break 'handled true;
+                    }
+                    if *button == crate::event::MouseButton::Left {
+                        let item_h = self.provider.item_height();
+                        if item_h > 0.0 {
+                            let clicked = ((pos.y - b.y + self.scroll_y) / item_h) as usize;
+                            if clicked < self.provider.item_count() {
+                                self.selected.set(Some(clicked));
+                                if let Some(cb) = &self.on_select {
+                                    cb(clicked as i32);
+                                }
+                            }
+                        }
+                        true
+                    } else {
+                        false
+                    }
                 }
                 crate::event::Event::TouchBegin { .. }
                 | crate::event::Event::TouchMove { .. }
@@ -1025,14 +1098,12 @@ impl crate::node::Node for VirtualListView {
                             }
                             self.scroll_y -= delta.y;
                             self.clamp_scroll();
-                            self.rebind_slots();
                             true
                         }
                         TouchScrollAction::Scroll(delta) => {
                             self.tap_finger.set(None);
                             self.scroll_y -= delta.y;
                             self.clamp_scroll();
-                            self.rebind_slots();
                             true
                         }
                         TouchScrollAction::Consume => {
@@ -1080,6 +1151,19 @@ impl crate::node::Node for VirtualListView {
     fn child_mut(&mut self, index: usize) -> Option<&mut dyn crate::node::Node> {
         let (_, row) = self.slots.get_mut(index)?.bound.as_mut()?;
         Some(&mut **row)
+    }
+
+    fn accessibility(&self, node: &mut crate::access::AccessNode) {
+        node.role = Some(crate::access::AccessRole::List);
+    }
+
+    fn child_access(&self, index: usize, node: &mut crate::access::AccessNode) -> Option<u64> {
+        let (data_idx, _) = self.slots.get(index)?.bound.as_ref()?;
+        if node.role.is_none() {
+            node.role = Some(crate::access::AccessRole::ListItem);
+        }
+        node.selected = Some(*self.selected.get() == Some(*data_idx));
+        Some(*data_idx as u64)
     }
 }
 

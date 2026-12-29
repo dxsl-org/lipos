@@ -374,6 +374,10 @@ impl Node for Drawer {
         }
     }
 
+    fn access_order(&self) -> Option<&[usize]> {
+        (*self.open.get()).then_some(&[1][..])
+    }
+
     fn collect_dirty_handles(&mut self, region: DirtyRegion) -> Vec<SubscriptionHandle> {
         let r2 = region.clone();
         let r3 = region.clone();

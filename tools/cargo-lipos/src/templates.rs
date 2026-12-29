@@ -61,9 +61,19 @@ impl TemplateVars {
     }
 
     /// Substitute all `{{...}}` placeholders in `template` in a single pass
-    /// (preventing second-order expansion from user values) and assert none remain.
+    /// (preventing second-order expansion from user values) and assert none remain,
+    /// using XML escaping for `app_name`.
     pub fn render(&self, template: &str) -> Result<String, String> {
-        let escaped_name = xml_escape(&self.app_name);
+        self.render_with_name(template, &xml_escape(&self.app_name))
+    }
+
+    /// Substitute all `{{...}}` placeholders in a YAML template (`project.yml`),
+    /// escaping `app_name` for YAML double-quoted strings rather than XML entities.
+    pub fn render_yaml(&self, template: &str) -> Result<String, String> {
+        self.render_with_name(template, &yaml_double_quoted_escape(&self.app_name))
+    }
+
+    fn render_with_name(&self, template: &str, escaped_name: &str) -> Result<String, String> {
         let mut out = String::with_capacity(template.len() + 64);
         let mut rest = template;
         while let Some(start) = rest.find("{{") {
@@ -78,7 +88,7 @@ impl TemplateVars {
             let val = match key {
                 "app_id" => self.app_id.as_str(),
                 "bundle_prefix" => self.bundle_prefix.as_str(),
-                "app_name" => escaped_name.as_str(),
+                "app_name" => escaped_name,
                 "project_slug" => self.project_slug.as_str(),
                 "lib_name" => self.lib_name.as_str(),
                 other => {
@@ -258,4 +268,33 @@ fn xml_escape(input: &str) -> String {
         .replace('>', "&gt;")
         .replace('"', "&quot;")
         .replace('\'', "&apos;")
+}
+
+fn yaml_double_quoted_escape(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for ch in input.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// Sanitize a crate `lib_name` into a valid Java/Android package segment
+/// (non-empty, ASCII lowercase alphanumeric, not starting with a digit, not a Java keyword).
+pub(crate) fn sanitize_default_app_id_segment(lib_name: &str) -> String {
+    let mut seg: String = lib_name
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    if seg.is_empty()
+        || !seg.as_bytes()[0].is_ascii_alphabetic()
+        || JAVA_KEYWORDS.contains(&seg.as_str())
+    {
+        seg = format!("app{seg}");
+    }
+    seg
 }

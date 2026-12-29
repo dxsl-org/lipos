@@ -13,18 +13,24 @@ const RUST_KEYWORDS: &[&str] = &[
     "override", "priv", "typeof", "unsized", "virtual", "yield",
 ];
 
-/// Types and modules the generated module imports; a component of the same
-/// name would clash with them.
+/// Types, prelude items and modules the generated module imports or relies on;
+/// a component or type of the same name would clash with them.
 const IMPORTED: &[&str] = &[
     "AlignContent",
     "AlignItems",
     "Animated",
     "Box",
     "Callback",
+    "Clone",
     "Color",
+    "Copy",
     "CursorIcon",
     "Date",
     "DateLabels",
+    "Debug",
+    "Default",
+    "Eq",
+    "Err",
     "FlexItem",
     "FlexWrap",
     "FocusHandle",
@@ -35,11 +41,17 @@ const IMPORTED: &[&str] = &[
     "KeyEvent",
     "Length",
     "ModelRc",
-    "Paint",
-    "PopupHandle",
     "Node",
+    "None",
+    "Ok",
+    "Option",
+    "Paint",
+    "PartialEq",
+    "PopupHandle",
     "Rc",
+    "Result",
     "Signal",
+    "Some",
     "String",
     "TextOverflow",
     "TextSpan",
@@ -128,13 +140,37 @@ pub(super) fn check_type(lower: &mut Lower, t: &TypeDecl) {
     }
 }
 
-/// A callback or function name: a valid Rust name, not taken in the component.
+/// A callback or function name: a valid Rust name, not taken in the component,
+/// and not colliding with generated inherent methods.
 pub(super) fn check_member_name(lower: &mut Lower, name: &Name) {
     check_rust_name(lower, name);
     if lower.taken(&name.text) {
         lower.error(
             name.span.clone(),
             format!("`{}` is already a name here", name.text),
+        );
+    } else if matches!(name.text.as_str(), "new" | "into_node")
+        || (lower.slotted && matches!(name.text.as_str(), "with_children" | "set_children"))
+    {
+        lower.error(
+            name.span.clone(),
+            format!(
+                "`{}` is a method name the generated component uses; choose another name",
+                name.text
+            ),
+        );
+    } else if let Some(cb) = name
+        .text
+        .strip_prefix("on_")
+        .filter(|cb| lower.callback(cb).is_some())
+    {
+        lower.error(
+            name.span.clone(),
+            format!(
+                "`{}` collides with the generated `on_{cb}` setter for callback `{cb}`; \
+                 choose another name",
+                name.text
+            ),
         );
     }
 }

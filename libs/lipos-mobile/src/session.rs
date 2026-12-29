@@ -445,16 +445,17 @@ impl MobileSession {
             .app
             .tick_with_dt(&events, u32::try_from(dt).unwrap_or(u32::MAX));
         let full = std::mem::take(&mut self.needs_full_present);
-        let present_res = if let Some(presenter) = self.presenter.as_mut() {
-            if full {
+        let (present_res, still_stale) = if let Some(presenter) = self.presenter.as_mut() {
+            let res = if full {
                 presenter.present_all()
-            } else if rendered {
+            } else if rendered || presenter.is_stale() {
                 presenter.present()
             } else {
                 Ok(false)
-            }
+            };
+            (res, presenter.is_stale())
         } else {
-            Ok(false)
+            (Ok(false), false)
         };
         let presented = match present_res {
             Ok(v) => v,
@@ -473,6 +474,9 @@ impl MobileSession {
         }
         let mut should_close = self.app.take_close_request();
         let mut next_deadline_ms = self.app.next_deadline();
+        if still_stale {
+            next_deadline_ms = Some(next_deadline_ms.map_or(16, |d| d.min(16)));
+        }
         if let Some(limit) = self.smoke_ms {
             let elapsed = now.duration_since(self.smoke_start).as_millis() as u64;
             if elapsed >= limit {

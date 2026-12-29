@@ -4,7 +4,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 IOS_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 CRATE_DIR="$(cd "$IOS_DIR/../.." && pwd)"
 
-PROFILE="${1:-debug}"
+PROFILE="$(printf '%s' "${1:-debug}" | tr '[:upper:]' '[:lower:]')"
 if [ "${PLATFORM_NAME:-iphonesimulator}" = "iphoneos" ]; then
     TARGET="aarch64-apple-ios"
 else

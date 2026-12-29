@@ -8,7 +8,7 @@ repository = "https://github.com/dxsl-org/lipos"
 
 [grammars.lipos]
 repository = "https://github.com/dxsl-org/lipos"
-rev = "main"
+rev = "9d4916fbbb1aa943165e977ad73b62fd8cbd9e02"
 path = "tools/tree-sitter-lipos"
 
 [language_servers.lipos-lsp]

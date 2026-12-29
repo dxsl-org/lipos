@@ -617,8 +617,13 @@ dependencies = [
 name = "cargo-lipos"
 version = "0.5.2"
 dependencies = [
+ "lipos",
  "lipos-android",
+ "lipos-compiler",
+ "lipos-designs",
  "lipos-ios",
+ "lipos-preview",
+ "lipos-winit",
 ]
 
 [[package]]
@@ -2151,6 +2156,14 @@ dependencies = [
  "lipos-ios",
  "lipos-mobile",
  "lipos-winit",
+]
+
+[[package]]
+name = "lipos-preview"
+version = "0.5.2"
+dependencies = [
+ "lipos",
+ "lipos-compiler",
 ]
 
 [[package]]

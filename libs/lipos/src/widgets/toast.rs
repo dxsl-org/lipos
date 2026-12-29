@@ -169,6 +169,15 @@ impl Node for Toast {
         self.bounds.get()
     }
 
+    fn paint_overflow(&self) -> f32 {
+        36.0
+    }
+
+    fn accessibility(&self, node: &mut crate::access::AccessNode) {
+        node.role = Some(crate::access::AccessRole::Label);
+        node.label.clone_from(&self.message);
+    }
+
     fn paint(&self, cx: &mut RenderCtx<'_>) {
         let b = self.bounds.get();
         let theme = cx.theme;
@@ -194,12 +203,15 @@ impl Node for Toast {
             shape.border_width,
             &Paint::from(theme.border()),
         );
+        let text_clip = Rect::new(b.x + 12.0, b.y, (b.w - 24.0).max(0.0), b.h);
+        cx.canvas.push_clip(text_clip, Radii::ZERO);
         let text_y = b.y + (b.h - cx.line_height()) * 0.5;
         cx.draw_text(
             Point::new(b.x + 12.0, text_y),
             &self.message,
             theme.text_primary(),
         );
+        cx.canvas.pop_clip();
     }
 
     /// Toasts are non-interactive — never consume events.

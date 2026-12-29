@@ -27,9 +27,21 @@
 
 pub mod analysis;
 mod diagnostic;
+pub mod format;
 mod lower;
 mod project;
 mod syntax;
+
+/// Internal AST access shared with `lipos-preview`. Not a stable public API.
+#[doc(hidden)]
+#[allow(missing_docs)]
+pub mod preview_ast {
+    pub use crate::syntax::ast::*;
+
+    pub fn parse(src: &str) -> Result<File, crate::Diagnostic> {
+        crate::syntax::parse(src)
+    }
+}
 
 pub use diagnostic::Diagnostic;
 pub use project::{compile_files, Compiled};

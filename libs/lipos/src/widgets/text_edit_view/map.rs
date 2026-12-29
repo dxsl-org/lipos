@@ -72,7 +72,14 @@ pub(super) fn displayed(
         preedit: None,
     };
     if let Some((p, at)) = preedit.filter(|(p, _)| !p.is_empty()) {
-        let at_display = map.display(at);
+        let mut clamped = at.min(text.len());
+        while clamped > 0 && !text.is_char_boundary(clamped) {
+            clamped -= 1;
+        }
+        let mut at_display = map.display(clamped).min(shown.len());
+        while at_display > 0 && !shown.is_char_boundary(at_display) {
+            at_display -= 1;
+        }
         if password {
             let masked: String = core::iter::repeat_n(MASK, p.chars().count()).collect();
             shown.insert_str(at_display, &masked);

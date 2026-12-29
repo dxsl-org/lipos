@@ -30,8 +30,9 @@ lipos-lsp --version
 - Fault-tolerant completion (even while typing incomplete syntax): widgets, widget/box/flex/grid properties, handlers, enum keywords (`primary`, `fill`, `ease_out`, icons), `self.`/`alias.` members, list methods, struct fields, enum variants, and `import` paths/items
 - Hover docs with `.lipos` types and generated Rust `Signal` / `Callback` signatures
 - Go to definition (including imported `.lipos` modules and `image_url("...")` assets), Find references, and Workspace rename
-- Document symbols (outline), Folding ranges, and inline Color picker (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`)
+- Document symbols (outline), Folding ranges, Document formatting (`textDocument/formatting` via `lipos_compiler::format`), and inline Color picker (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`)
 - Quick-fix code actions for Slint-to-Lipos migrations (`in-out property` → `pub property`, `<=>` → `@=`, `font-size` → `font_size`, `id := Widget` → `Widget as id`, `@children` → `slot;`, widget renames)
+- Live `.lipos` preview via `cargo lipos preview <file.lipos>` (desktop hot-reload window or `--png <out.png>` headless render) and VS Code's **Lipos: Open Live Preview** command
 
 ---
 

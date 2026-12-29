@@ -25,13 +25,13 @@ use std::path::PathBuf;
 
 use lsp_server::{Connection, ErrorCode, Message, Notification, Request, Response};
 use lsp_types::notification::{
-    DidChangeTextDocument, DidCloseTextDocument, DidOpenTextDocument, DidSaveTextDocument,
-    Notification as _, PublishDiagnostics,
+    DidChangeTextDocument, DidChangeWatchedFiles, DidCloseTextDocument, DidOpenTextDocument,
+    DidSaveTextDocument, Notification as _, PublishDiagnostics,
 };
 use lsp_types::request::{
     CodeActionRequest, ColorPresentationRequest, Completion, DocumentColor, DocumentSymbolRequest,
-    FoldingRangeRequest, GotoDefinition, HoverRequest, PrepareRenameRequest, References, Rename,
-    Request as _, SemanticTokensFullRequest, SemanticTokensRangeRequest,
+    FoldingRangeRequest, Formatting, GotoDefinition, HoverRequest, PrepareRenameRequest,
+    References, Rename, Request as _, SemanticTokensFullRequest, SemanticTokensRangeRequest,
 };
 use lsp_types::{
     CodeActionKind, CodeActionOptions, CodeActionProviderCapability, CompletionOptions,
@@ -149,6 +149,7 @@ fn server_capabilities(encoding: Encoding) -> ServerCapabilities {
             work_done_progress_options: WorkDoneProgressOptions::default(),
         })),
         document_symbol_provider: Some(OneOf::Left(true)),
+        document_formatting_provider: Some(OneOf::Left(true)),
         folding_range_provider: Some(lsp_types::FoldingRangeProviderCapability::Simple(true)),
         color_provider: Some(lsp_types::ColorProviderCapability::Simple(true)),
         code_action_provider: Some(CodeActionProviderCapability::Options(CodeActionOptions {
@@ -246,6 +247,13 @@ fn handle_notification(
                 return ws.close_document(&p.text_document.uri);
             }
         }
+        DidChangeWatchedFiles::METHOD => {
+            if let Ok(p) =
+                serde_json::from_value::<lsp_types::DidChangeWatchedFilesParams>(notif.params)
+            {
+                return ws.handle_watched_files_changed(p.changes);
+            }
+        }
         _ => {}
     }
     Vec::new()
@@ -258,16 +266,21 @@ fn handle_request(req: Request, ws: &Workspace) -> Response {
             let uri = &p.text_document_position.text_document.uri;
             let pos = p.text_document_position.position;
             let items = match ws.docs.get(uri) {
-                Some(doc) => completion::complete(
-                    doc.path.as_deref(),
-                    &doc.text,
-                    &doc.line_index,
-                    &doc.tree,
-                    ws.best_analysis(uri),
-                    ws.project_for(uri),
-                    pos,
-                    ws.encoding,
-                ),
+                Some(doc) => {
+                    let crate_root = doc.path.as_deref().map(|p| ws.crate_root_for(p));
+                    completion::complete(
+                        doc.path.as_deref(),
+                        crate_root.as_deref(),
+                        &doc.text,
+                        &doc.line_index,
+                        &doc.tree,
+                        ws.best_analysis(uri),
+                        ws.project_for(uri),
+                        pos,
+                        ws.encoding,
+                        |path| ws.text_for_path(path),
+                    )
+                }
                 None => Vec::new(),
             };
             serde_json::to_value(CompletionResponse::Array(items)).unwrap()
@@ -302,6 +315,7 @@ fn handle_request(req: Request, ws: &Workspace) -> Response {
                         pos,
                         ws.encoding,
                         |path| ws.text_for_path(path),
+                        |path| ws.uri_for_path(path),
                     )
                 });
                 serde_json::to_value(res).unwrap()
@@ -321,6 +335,7 @@ fn handle_request(req: Request, ws: &Workspace) -> Response {
                     p.context.include_declaration,
                     ws.encoding,
                     |path| ws.text_for_path(path),
+                    |path| ws.uri_for_path(path),
                 ),
                 None => Vec::new(),
             };
@@ -333,7 +348,7 @@ fn handle_request(req: Request, ws: &Workspace) -> Response {
                     goto::prepare_rename(
                         &doc.text,
                         &doc.line_index,
-                        ws.best_analysis(uri),
+                        ws.strict_current_analysis(uri),
                         p.position,
                         ws.encoding,
                     )
@@ -351,12 +366,13 @@ fn handle_request(req: Request, ws: &Workspace) -> Response {
                 uri,
                 &doc.text,
                 &doc.line_index,
-                ws.best_analysis(uri),
+                ws.strict_current_analysis(uri),
                 ws.project_for(uri),
                 pos,
                 &p.new_name,
                 ws.encoding,
                 |path| ws.text_for_path(path),
+                |path| ws.uri_for_path(path),
             )
             .map(|edit| serde_json::to_value(edit).unwrap())
             .map_err(|msg| (ErrorCode::RequestFailed, msg))
@@ -375,6 +391,25 @@ fn handle_request(req: Request, ws: &Workspace) -> Response {
                     None => Vec::new(),
                 };
                 serde_json::to_value(DocumentSymbolResponse::Nested(syms)).unwrap()
+            })
+        }
+        Formatting::METHOD => {
+            parse_params::<lsp_types::DocumentFormattingParams>(req.params).map(|p| {
+                let uri = &p.text_document.uri;
+                let edits: Option<Vec<lsp_types::TextEdit>> = ws.docs.get(uri).and_then(|doc| {
+                    let formatted = lipos_compiler::format::format_source(&doc.text).ok()?;
+                    if formatted == doc.text {
+                        return Some(Vec::new());
+                    }
+                    let end = doc
+                        .line_index
+                        .position(&doc.text, doc.text.len(), ws.encoding);
+                    Some(vec![lsp_types::TextEdit {
+                        range: lsp_types::Range::new(lsp_types::Position::new(0, 0), end),
+                        new_text: formatted,
+                    }])
+                });
+                serde_json::to_value(edits).unwrap()
             })
         }
         FoldingRangeRequest::METHOD => parse_params::<lsp_types::FoldingRangeParams>(req.params)

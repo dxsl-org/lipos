@@ -215,6 +215,10 @@ impl MobilePresent for GpuPresenter {
         width <= max && height <= max
     }
 
+    fn is_stale(&self) -> bool {
+        self.stale
+    }
+
     fn resize(&mut self, width: u32, height: u32) -> bool {
         if !self.fits(width, height) {
             return false;

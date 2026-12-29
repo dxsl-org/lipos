@@ -2,15 +2,19 @@
 //! Open document store, incremental Tree-sitter state, and multi-file compiler overlay cache.
 
 use std::collections::{HashMap, HashSet};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use lipos_compiler::analysis::{self, FileAnalysis, ProjectAnalysis};
-use lsp_types::{Diagnostic, TextDocumentContentChangeEvent, Url};
+use lsp_types::{Diagnostic, FileChangeType, FileEvent, TextDocumentContentChangeEvent, Url};
 use tree_sitter::{Parser, Tree};
 
 use crate::diagnostics::to_lsp_diagnostics;
 use crate::line_index::{apply_incremental_edit, Encoding, LineIndex};
-use crate::uri::{path_to_url, url_to_path};
+use crate::uri::{normalize_fs_path, path_to_url, url_to_path};
+
+/// Maximum number of `.lipos` files discovered per crate root during workspace scans.
+const MAX_WORKSPACE_LIPOS_FILES: usize = 512;
 
 /// Per-open-document editor state.
 pub(crate) struct DocumentState {
@@ -29,6 +33,7 @@ pub(crate) struct Workspace {
     pub(crate) encoding: Encoding,
     pub(crate) roots: Vec<PathBuf>,
     pub(crate) docs: HashMap<Url, DocumentState>,
+    pub(crate) path_to_client_uri: HashMap<PathBuf, Url>,
     pub(crate) project_cache: HashMap<PathBuf, ProjectAnalysis>,
     published_uris: HashSet<Url>,
 }
@@ -43,11 +48,22 @@ impl Workspace {
         Self {
             parser,
             encoding,
-            roots,
+            roots: roots.into_iter().map(|r| normalize_fs_path(&r)).collect(),
             docs: HashMap::new(),
+            path_to_client_uri: HashMap::new(),
             project_cache: HashMap::new(),
             published_uris: HashSet::new(),
         }
+    }
+
+    /// Resolve a filesystem path to the client's exact open `Url` when open,
+    /// falling back to a normalized `file://` URL.
+    pub(crate) fn uri_for_path(&self, path: &Path) -> Option<Url> {
+        let norm = normalize_fs_path(path);
+        if let Some(uri) = self.path_to_client_uri.get(&norm) {
+            return Some(uri.clone());
+        }
+        path_to_url(&norm)
     }
 
     /// Open a document and return `(uri, diagnostics)` pairs to publish.
@@ -58,6 +74,9 @@ impl Workspace {
         text: String,
     ) -> Vec<(Url, Vec<Diagnostic>)> {
         let path = url_to_path(&uri);
+        if let Some(p) = &path {
+            self.path_to_client_uri.insert(p.clone(), uri.clone());
+        }
         let line_index = LineIndex::new(&text);
         let tree = self
             .parser
@@ -117,14 +136,91 @@ impl Workspace {
         self.reanalyze_for(uri)
     }
 
-    /// Close a document and clear its diagnostics if no longer needed.
+    /// Close a document, clear its diagnostics, and re-analyze remaining open documents in the same
+    /// crate root so stale diagnostics from discarded unsaved edits clear immediately.
     pub(crate) fn close_document(&mut self, uri: &Url) -> Vec<(Url, Vec<Diagnostic>)> {
-        self.docs.remove(uri);
-        if self.published_uris.remove(uri) {
-            vec![(uri.clone(), Vec::new())]
-        } else {
-            Vec::new()
+        let closed = self.docs.remove(uri);
+        let closed_path = closed.as_ref().and_then(|d| d.path.clone());
+        if let Some(p) = &closed_path {
+            if self.path_to_client_uri.get(p) == Some(uri) {
+                self.path_to_client_uri.remove(p);
+            }
         }
+
+        let mut publish: Vec<(Url, Vec<Diagnostic>)> = Vec::new();
+        let was_published = self.published_uris.remove(uri);
+
+        if let Some(path) = closed_path {
+            let root = self.crate_root_for(&path);
+            let survivor_uri = self.docs.iter().find_map(|(other_uri, other_doc)| {
+                let p = other_doc.path.as_deref()?;
+                (self.crate_root_for(p) == root).then(|| other_uri.clone())
+            });
+            if let Some(survivor) = survivor_uri {
+                publish = self.reanalyze_for(&survivor);
+            } else {
+                self.project_cache.remove(&root);
+            }
+        }
+
+        if was_published && !publish.iter().any(|(u, _)| u == uri) {
+            publish.push((uri.clone(), Vec::new()));
+        }
+        publish
+    }
+
+    /// Handle `workspace/didChangeWatchedFiles` by re-analyzing open documents in affected crate
+    /// roots and invalidating stale caches.
+    pub(crate) fn handle_watched_files_changed(
+        &mut self,
+        changes: Vec<FileEvent>,
+    ) -> Vec<(Url, Vec<Diagnostic>)> {
+        let mut affected_roots: HashSet<PathBuf> = HashSet::new();
+        let mut deleted_uris: Vec<Url> = Vec::new();
+
+        for ev in changes {
+            if let Some(path) = url_to_path(&ev.uri) {
+                affected_roots.insert(self.crate_root_for(&path));
+            }
+            if ev.typ == FileChangeType::DELETED {
+                deleted_uris.push(ev.uri);
+            }
+        }
+
+        let mut publish_map: HashMap<Url, Vec<Diagnostic>> = HashMap::new();
+        let mut order: Vec<Url> = Vec::new();
+
+        for root in affected_roots {
+            let open_in_root = self.docs.iter().find_map(|(u, d)| {
+                let p = d.path.as_deref()?;
+                (self.crate_root_for(p) == root).then(|| u.clone())
+            });
+            if let Some(uri) = open_in_root {
+                for (u, diags) in self.reanalyze_for(&uri) {
+                    if !publish_map.contains_key(&u) {
+                        order.push(u.clone());
+                    }
+                    publish_map.insert(u, diags);
+                }
+            } else {
+                self.project_cache.remove(&root);
+            }
+        }
+
+        for del_uri in deleted_uris {
+            if !self.docs.contains_key(&del_uri)
+                && self.published_uris.remove(&del_uri)
+                && !publish_map.contains_key(&del_uri)
+            {
+                order.push(del_uri.clone());
+                publish_map.insert(del_uri, Vec::new());
+            }
+        }
+
+        order
+            .into_iter()
+            .filter_map(|u| publish_map.remove(&u).map(|d| (u, d)))
+            .collect()
     }
 
     /// Re-run multi-file compiler analysis around `uri` using in-memory open buffers as overlays.
@@ -151,16 +247,31 @@ impl Workspace {
 
         let root = self.crate_root_for(&doc_path);
         let mut entry_files: Vec<PathBuf> = vec![doc_path.clone()];
+        let mut entry_seen: HashSet<PathBuf> = HashSet::from([doc_path.clone()]);
+
         // Include any other open `.lipos` documents inside the same crate root so cross-file edits
         // update importers immediately.
         for other in self.docs.values() {
             if let Some(p) = &other.path {
-                if p.starts_with(&root) && !entry_files.contains(p) {
+                if p.starts_with(&root) && entry_seen.insert(p.clone()) {
                     entry_files.push(p.clone());
                 }
             }
         }
-        // Snapshot open buffer overlays by path.
+
+        // Discover closed `.lipos` files under `root` so references & workspace rename find and
+        // update closed importers too (skipping system temp/root fallback dirs without a project).
+        if self.should_discover_under_root(&root) {
+            let mut discovered = Vec::new();
+            discover_lipos_files(&root, &mut discovered, MAX_WORKSPACE_LIPOS_FILES);
+            for p in discovered {
+                if entry_seen.insert(p.clone()) {
+                    entry_files.push(p);
+                }
+            }
+        }
+
+        // Snapshot open buffer overlays by normalized path.
         let overlays: HashMap<PathBuf, String> = self
             .docs
             .values()
@@ -168,7 +279,8 @@ impl Workspace {
             .collect();
 
         let project = analysis::analyze_project_with(&root, &entry_files, |p| {
-            if let Some(text) = overlays.get(p) {
+            let norm = normalize_fs_path(p);
+            if let Some(text) = overlays.get(&norm) {
                 return Ok(text.clone());
             }
             std::fs::read_to_string(p)
@@ -179,7 +291,13 @@ impl Workspace {
             let Some(fp) = file.path.as_deref() else {
                 continue;
             };
-            let Some(file_uri) = path_to_url(fp) else {
+            let norm_fp = normalize_fs_path(fp);
+            let Some(file_uri) = self
+                .path_to_client_uri
+                .get(&norm_fp)
+                .cloned()
+                .or_else(|| path_to_url(&norm_fp))
+            else {
                 continue;
             };
             let diags = if let Some(doc) = self.docs.get_mut(&file_uri) {
@@ -208,6 +326,15 @@ impl Workspace {
         publish
     }
 
+    /// Strict current analysis for `uri`: returns `Some` ONLY when the current buffer parsed and
+    /// checked cleanly (never falls back to `last_valid_analysis`, preventing stale-offset edits).
+    pub(crate) fn strict_current_analysis(&self, uri: &Url) -> Option<&FileAnalysis> {
+        let doc = self.docs.get(uri)?;
+        doc.current_analysis.as_ref().filter(|a| {
+            a.diagnostics.is_empty() && (!a.components.is_empty() || !a.types.is_empty())
+        })
+    }
+
     /// Effective analysis for `uri`: prefers current analysis when it parsed, else last valid snapshot.
     pub(crate) fn best_analysis(&self, uri: &Url) -> Option<&FileAnalysis> {
         let doc = self.docs.get(uri)?;
@@ -233,31 +360,90 @@ impl Workspace {
 
     /// Read the text of `path`, preferring any unsaved open buffer over disk.
     pub(crate) fn text_for_path(&self, path: &Path) -> Option<String> {
-        for doc in self.docs.values() {
-            if doc.path.as_deref() == Some(path) {
+        let norm = normalize_fs_path(path);
+        if let Some(uri) = self.path_to_client_uri.get(&norm) {
+            if let Some(doc) = self.docs.get(uri) {
                 return Some(doc.text.clone());
             }
         }
-        std::fs::read_to_string(path).ok()
+        std::fs::read_to_string(&norm)
+            .or_else(|_| std::fs::read_to_string(path))
+            .ok()
     }
 
-    fn crate_root_for(&self, file_path: &Path) -> PathBuf {
+    /// Determine the normalized crate/workspace root directory for `file_path`.
+    pub(crate) fn crate_root_for(&self, file_path: &Path) -> PathBuf {
+        let norm = normalize_fs_path(file_path);
         // Walk ancestors looking for `Cargo.toml`.
-        for ancestor in file_path.ancestors().skip(1) {
+        for ancestor in norm.ancestors().skip(1) {
             if ancestor.join("Cargo.toml").is_file() {
-                return ancestor.to_path_buf();
+                return normalize_fs_path(ancestor);
             }
         }
         // Next, check configured LSP workspace folders.
         for r in &self.roots {
-            if file_path.starts_with(r) {
+            if norm.starts_with(r) {
                 return r.clone();
             }
         }
         // Fallback: parent directory of the file.
-        file_path
-            .parent()
-            .unwrap_or_else(|| Path::new("/"))
-            .to_path_buf()
+        normalize_fs_path(norm.parent().unwrap_or_else(|| Path::new("/")))
+    }
+
+    fn should_discover_under_root(&self, root: &Path) -> bool {
+        if root.join("Cargo.toml").is_file() || self.roots.iter().any(|r| r == root) {
+            return true;
+        }
+        // Avoid crawling the filesystem root or shared OS temp directory for loose standalone files.
+        if root.parent().is_none() {
+            return false;
+        }
+        let temp_root = normalize_fs_path(&std::env::temp_dir());
+        root != temp_root
+    }
+}
+
+fn is_skipped_workspace_dir(name: &OsStr) -> bool {
+    matches!(
+        name.to_str(),
+        Some("target" | ".git" | "node_modules" | "build" | ".gradle")
+    )
+}
+
+fn discover_lipos_files(dir: &Path, out: &mut Vec<PathBuf>, limit: usize) {
+    if out.len() >= limit {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut subdirs = Vec::new();
+    for entry in entries.flatten() {
+        if out.len() >= limit {
+            break;
+        }
+        let Ok(ft) = entry.file_type() else {
+            continue;
+        };
+        if ft.is_symlink() {
+            continue;
+        }
+        if ft.is_dir() {
+            if !is_skipped_workspace_dir(&entry.file_name()) {
+                subdirs.push(entry.path());
+            }
+        } else if ft.is_file() {
+            let p = entry.path();
+            if p.extension().and_then(|e| e.to_str()) == Some("lipos") {
+                out.push(normalize_fs_path(&p));
+            }
+        }
+    }
+    subdirs.sort();
+    for sub in subdirs {
+        if out.len() >= limit {
+            break;
+        }
+        discover_lipos_files(&sub, out, limit);
     }
 }

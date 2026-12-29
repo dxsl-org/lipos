@@ -64,6 +64,8 @@ pub(super) fn event<T: Clone + 'static>(
         Event::MouseMove { pos } => {
             if let Some((col, from, w)) = t.resizing.get() {
                 t.columns[col].width.set((w + pos.x - from).max(MIN_COL));
+                let s = t.scroll.get();
+                t.scroll_to(s, cx);
                 cx.set_cursor(CursorIcon::ResizeHorizontal);
                 cx.repaint(b);
                 return true;
@@ -109,7 +111,10 @@ pub(super) fn event<T: Clone + 'static>(
         Event::MousePress {
             pos,
             button: MouseButton::Left,
-        } if b.contains(*pos) => {
+        }
+        | Event::TouchEnd { pos, .. }
+            if b.contains(*pos) && !in_header(*pos) =>
+        {
             if let Some(i) = row_at(t, pos.y) {
                 go_to(t, i, cx);
                 if let Some(col_idx) = column_at(t, pos.x) {
@@ -132,6 +137,7 @@ pub(super) fn event<T: Clone + 'static>(
             }
             true
         }
+        Event::TouchBegin { pos, .. } if b.contains(*pos) => true,
         Event::DoubleClick { pos } if b.contains(*pos) && !in_header(*pos) => {
             row_at(t, pos.y).is_some_and(|i| activate(t, i))
         }

@@ -47,13 +47,35 @@ pub fn plan_android_build(opts: &BuildOptions) -> Result<Vec<CommandSpec>, Strin
     ])
 }
 
+/// Synchronize the engine-owned `LiposActivity.kt` bridge in an existing
+/// `mobile/android` tree without modifying user-owned manifests or Gradle files.
+pub fn sync_android_bridge(dir: &Path) -> Result<(), String> {
+    let target = dir.join("mobile/android/app/src/main/java/dev/lipos/LiposActivity.kt");
+    if target.is_file() {
+        let cur = fs::read_to_string(&target).unwrap_or_default();
+        if cur != lipos_android::KOTLIN_ACTIVITY_SOURCE {
+            fs::write(&target, lipos_android::KOTLIN_ACTIVITY_SOURCE)
+                .map_err(|e| format!("failed to sync {}: {e}", target.display()))?;
+        }
+    }
+    Ok(())
+}
+
 /// Build the subprocess plan for `cargo lipos mobile dev --platform android`.
 pub fn plan_android_dev(opts: &BuildOptions) -> Result<Vec<CommandSpec>, String> {
     let mut plan = plan_android_build(opts)?;
     let android_dir = opts.dir.join("mobile/android");
     let app_id = read_android_app_id(&android_dir)?;
     let apk_rel = if opts.release {
-        "mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk"
+        let signed = android_dir.join("app/build/outputs/apk/release/app-release.apk");
+        let gradle =
+            fs::read_to_string(android_dir.join("app/build.gradle.kts")).unwrap_or_default();
+        if !signed.is_file() && !gradle.contains("signingConfig") {
+            return Err(String::from(
+                "`cargo lipos mobile dev --platform android --release` requires a signed release APK (`signingConfig` in mobile/android/app/build.gradle.kts); omit `--release` for debug `mobile dev`",
+            ));
+        }
+        "mobile/android/app/build/outputs/apk/release/app-release.apk"
     } else {
         "mobile/android/app/build/outputs/apk/debug/app-debug.apk"
     };
@@ -228,5 +250,34 @@ mod tests {
             .any(|a| a.contains("tmp-cargo-lipos-rel-android")));
 
         let _ = fs::remove_dir_all(&abs);
+    }
+
+    #[test]
+    fn rejects_unsigned_release_apk_in_android_dev() {
+        let dir =
+            std::env::temp_dir().join(format!("cargo-lipos-android-rel-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        scaffold_project(&InitOptions {
+            app_id: Some("dev.lipos.relfail".into()),
+            name: Some("RelFail".into()),
+            lib_name: Some("rel_fail".into()),
+            dir: dir.clone(),
+            force: true,
+        })
+        .unwrap();
+
+        let opts = BuildOptions {
+            platform: Platform::Android,
+            release: true,
+            sim: false,
+            dir: dir.clone(),
+        };
+        let err = plan_android_dev(&opts).unwrap_err();
+        assert!(
+            err.contains("signed release APK"),
+            "unexpected error: {err}"
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 }

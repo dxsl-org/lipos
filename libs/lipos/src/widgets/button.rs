@@ -270,6 +270,10 @@ impl Node for Button {
         crate::theme::ControlKind::Button
     }
 
+    fn paint_overflow(&self) -> f32 {
+        4.0
+    }
+
     fn is_focusable(&self) -> bool {
         true
     }
@@ -287,7 +291,7 @@ impl Node for Button {
             .as_ref()
             .map_or_else(alloc::vec::Vec::new, |f| f.watch(&region));
         // A new label may change the button's width: lay out again.
-        let bounds = self.bounds;
+        let bounds = self.bounds.inflate(4.0);
         handles.push(self.label.subscribe(move || {
             let mut region = region.borrow_mut();
             region.mark(bounds);
@@ -361,7 +365,7 @@ impl Node for Button {
             _ => false,
         };
         if before != (self.hovered, self.pressed) {
-            cx.repaint(self.bounds);
+            cx.repaint(self.bounds.inflate(4.0));
         }
         consumed
     }

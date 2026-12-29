@@ -350,8 +350,12 @@ impl Node for Markdown {
             region.mark(rect);
             region.request_layout();
         });
-        self.doc.borrow_mut().hooks.watch_images(wake);
+        self.doc
+            .borrow_mut()
+            .hooks
+            .watch_images(Rc::downgrade(&wake));
         let mark = move || {
+            let _keep_wake = &wake;
             doc.borrow_mut().stale = true;
             region.borrow_mut().queue_measure(probe.clone());
         };

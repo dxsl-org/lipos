@@ -9,6 +9,28 @@ version may break the API).
 
 ### Added
 
+- Desktop workbench & rich-text widgets and APIs (`lipos`, `lipos-winit`,
+  `lipos-webview`, `lipos-compiler`): added virtualized `CodeView`,
+  `DynamicTabStrip`, `Modal` (with close-lock), `ResponsiveBox`, `ZoomPanArea`,
+  `Drawer::chromeless`, pixel-sized `Splitter::fixed_first`/`fixed_second`,
+  grouped/disabled `SelectItem` entries in `Dropdown`, `TextEditHandle`,
+  `TextAnnotation` highlights/underlines/hit-testing, viewport-culled multiline
+  `TextEdit` composer auto-grow (`min_height`, `max_height`, `submit_on_enter`,
+  `on_focus`, `on_blur`, `on_key_down`, `on_selection_changed`), `EventCx`
+  input-state & desktop window lifecycle APIs, `WebviewBuilder`
+  `on_request`/`theme`/`background_color`/`min_size`/`on_closed`, and upgraded
+  `zbus` to `6.9.0`.
+- Canonical `.lipos` formatter (`lipos_compiler::format::format_source`) preserving
+  all `//` and `/* ... */` comments and verbatim `rust { ... }` blocks, wired into
+  `lipos-compiler --fmt [--check | -i]`, `cargo lipos fmt [--check]`, and
+  `lipos-lsp` (`textDocument/formatting`).
+- New [`lipos-preview`](tools/lipos-preview) crate: live `.lipos` UI evaluator
+  constructing interactive `lipos::Node` trees without `rustc`, powering
+  `cargo lipos preview <file.lipos>` (hot-reload desktop window across all 6
+  designs + `--png` headless render) and VS Code's **Lipos: Open Live Preview**.
+- Added `scripts/package-editors.sh`, `.vscodeignore`, missing-`lipos-lsp`
+  installation prompts in `editors/vscode`, and tagged release binary/VSIX
+  packaging in `.github/workflows/release.yml`.
 - Wired Android TalkBack accessibility end-to-end across `lipos-mobile`
   (`ConsumerTree::is_active`, `ConsumerTree::snapshot_all`,
   `NodeSnapshot::android_class_name`), `lipos-android` (non-blocking JNI
@@ -22,12 +44,46 @@ version may break the API).
 
 ### Fixed
 
-- `lipos-android`: included horizontal `x` coordinate in `LiposActivity`'s IME
-  `FieldKey` so switching focus between side-by-side `TextEdit` widgets in the
-  same `Row` cleanly restarts `InputConnection`.
-- `lipos-ios`: forwarded physical caret rectangle coordinates from `update_ime`
-  into `LiposShell.swift`'s `firstRect(for:)` and `caretRect(for:)` (converted
-  to UIKit points) and passed resolved `tintColor` in `pushAppearance()`.
+- `lipos` / `lipos-raster` / `lipos-text` / `lipos-designs`: fixed `Svg::new`
+  panic on malformed `transform` attributes and bounded SVG raster allocation;
+  fixed `TextEdit` fading-overlay `ImePreedit` UTF-8 panic, extended grapheme
+  cluster navigation/deletion (`Editor`), and reactive `placeholder` updates;
+  added touch, keyboard, and Escape-cancel handling to modal `Dialog`; fixed
+  `VirtualListView` `VecProvider` reactivity and mouse forwarding to row
+  children; added clipping, scrolling, keyboard, and touch support to
+  `Dropdown`/`DropdownPopup`; fixed partial-repaint `paint_overflow` across
+  `Slider`, `Button`, `Checkbox`, `RadioGroup`, `Dropdown`, `TextEdit`, and
+  popup transitions; fixed `lipos_raster::font8x8::draw_text` LSB-first glyph
+  orientation and `shadow::distance16` / `corner_inset` large-radius overflows;
+  fixed `TableView`, `RangeSlider`, `SpinBox`, `Calendar`, `DatePicker`,
+  `NumberInput`, `Splitter`, `DiffView`, `Drawer`, `Markdown`, `Carousel`,
+  `OtpInput`, `Toast`, `TimePicker` contrast, `FluentLook` vertical sliders,
+  and missing widget `Node::accessibility` implementations.
+- `lipos-android` / `lipos-ios` / `lipos-mobile` / `lipos-winit` / `lipos-webview`:
+  added stable `TextInputConfig::field_id` so Android and iOS IME composition
+  survives keystrokes while resetting cleanly on field switches; fixed Android
+  TalkBack 32-bit virtual view ID interning, physical bounds, Explore-by-Touch
+  hover hit-testing, `findFocus`, and overlapped Activity `teardown` races;
+  fixed `lipos_mobile::GpuPresenter` stale retry scheduling, iOS `keyboardWillChange`
+  screen-space conversion, and eager `accesskit_ios` attachment; fixed
+  `lipos-webview` non-ASCII URL byte-slicing panic and restricted `post`/`eval`
+  to own-origin pages; rejected `file:` URLs in `lipos-winit::open_url`, fixed
+  macOS/Wayland `ScaleFactorChanged` double-scaling, and dispatched `Event::Blur`
+  on `WindowEvent::Focused(false)`.
+- `lipos-compiler` / `lipos-build` / `lipos-preview` / `cargo-lipos` / `lipos-lsp` /
+  `tree-sitter-lipos` / editors / release scripts: fixed non-ASCII UTF-8 panics,
+  `'\''` escapes, and `cr#"..."#` raw C-strings in `rust { ... }` blocks; added
+  multi-hop component cycle detection, Rust prelude/method hygiene checks,
+  formatter `Tok::Rust` verbatim preservation, inline-brace and block-comment
+  newlines, and `lipos-build` output name disambiguation; fixed `lipos-preview`
+  recursion/arithmetic guards, `Markdown` `text:` binding, reactive sub-components,
+  `@=` two-way bindings, reactive `for` loops, `as id` widget signals, 15+
+  previously missing widgets, and `cargo lipos preview` hot-reload; hardened
+  `lipos-lsp` Windows URI matching, rename safety on syntax errors, closed-importer
+  discovery, cache invalidation, and import completions; added Tree-sitter
+  error-recovery guard; fixed VS Code Workspace Trust/machine-scoped settings,
+  process lifecycle, multi-line Rust TextMate injection, Zed/Helix queries, and
+  pre-publish editor & version-tag release gates.
 - Synchronized crate tables and design naming (`CELLOS` / `PAPER`) across
   `llms.txt`, `libs/lipos/README.md`, `docs/lipos-language.md`, and
   `scripts/publish.sh`.

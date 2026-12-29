@@ -154,19 +154,29 @@ impl Splitter {
         match self.mode {
             SplitMode::Ratio => {
                 let hi = (room - self.min_second).max(0.0);
-                (room * *self.ratio.get()).clamp(self.min_first.min(hi), hi)
+                let lo = self.min_first.min(hi).max(0.0);
+                let raw = *self.ratio.get();
+                let ratio = if raw.is_finite() { raw } else { 0.5 };
+                (room * ratio).clamp(lo, hi)
             }
             SplitMode::FixedFirst => {
-                let desired = self.fixed_px.as_ref().map_or(self.min_first, |v| *v.get());
+                let raw = self.fixed_px.as_ref().map_or(self.min_first, |v| *v.get());
+                let desired = if raw.is_finite() { raw } else { self.min_first };
                 let max_allowed = (room - self.min_second).max(0.0);
                 let hi = self.max_fixed.map_or(max_allowed, |m| m.min(max_allowed));
-                desired.clamp(self.min_first.min(hi), hi)
+                desired.clamp(self.min_first.min(hi).max(0.0), hi)
             }
             SplitMode::FixedSecond => {
-                let desired_second = self.fixed_px.as_ref().map_or(self.min_second, |v| *v.get());
+                let raw = self.fixed_px.as_ref().map_or(self.min_second, |v| *v.get());
+                let desired_second = if raw.is_finite() {
+                    raw
+                } else {
+                    self.min_second
+                };
                 let max_second = (room - self.min_first).max(0.0);
                 let hi_second = self.max_fixed.map_or(max_second, |m| m.min(max_second));
-                let second = desired_second.clamp(self.min_second.min(hi_second), hi_second);
+                let second =
+                    desired_second.clamp(self.min_second.min(hi_second).max(0.0), hi_second);
                 (room - second).max(0.0)
             }
         }
@@ -175,24 +185,26 @@ impl Splitter {
     /// Set the first pane's size (in pixels) into the bound signal.
     fn set_first(&self, size: f32) {
         let (_, room) = self.axis();
-        if room <= 0.0 {
+        if room <= 0.0 || !size.is_finite() {
             return;
         }
         match self.mode {
             SplitMode::Ratio => {
                 let hi = (room - self.min_second).max(0.0);
-                let clamped = size.clamp(self.min_first.min(hi), hi);
+                let clamped = size.clamp(self.min_first.min(hi).max(0.0), hi);
                 let ratio = clamped / room;
-                if (ratio - *self.ratio.get()).abs() > f32::EPSILON {
+                let cur = *self.ratio.get();
+                if !cur.is_finite() || (ratio - cur).abs() > f32::EPSILON {
                     self.ratio.set(ratio);
                 }
             }
             SplitMode::FixedFirst => {
                 let max_allowed = (room - self.min_second).max(0.0);
                 let hi = self.max_fixed.map_or(max_allowed, |m| m.min(max_allowed));
-                let clamped = size.clamp(self.min_first.min(hi), hi);
+                let clamped = size.clamp(self.min_first.min(hi).max(0.0), hi);
                 if let Some(fixed) = &self.fixed_px {
-                    if (clamped - *fixed.get()).abs() > f32::EPSILON {
+                    let cur = *fixed.get();
+                    if !cur.is_finite() || (clamped - cur).abs() > f32::EPSILON {
                         fixed.set(clamped);
                     }
                 }
@@ -201,9 +213,10 @@ impl Splitter {
                 let second = room - size;
                 let max_second = (room - self.min_first).max(0.0);
                 let hi_second = self.max_fixed.map_or(max_second, |m| m.min(max_second));
-                let clamped = second.clamp(self.min_second.min(hi_second), hi_second);
+                let clamped = second.clamp(self.min_second.min(hi_second).max(0.0), hi_second);
                 if let Some(fixed) = &self.fixed_px {
-                    if (clamped - *fixed.get()).abs() > f32::EPSILON {
+                    let cur = *fixed.get();
+                    if !cur.is_finite() || (clamped - cur).abs() > f32::EPSILON {
                         fixed.set(clamped);
                     }
                 }

@@ -86,7 +86,10 @@ pub fn scaffold_project(opts: &InitOptions) -> Result<Vec<PathBuf>, String> {
     let meta = infer_crate_metadata(&opts.dir);
     let lib_name = opts.lib_name.as_deref().unwrap_or(&meta.lib_name);
     let app_name = opts.name.as_deref().unwrap_or(&meta.app_name);
-    let default_id = format!("dev.lipos.{}", lib_name.replace('_', ""));
+    let default_id = format!(
+        "dev.lipos.{}",
+        templates::sanitize_default_app_id_segment(lib_name)
+    );
     let app_id = opts.app_id.as_deref().unwrap_or(&default_id);
     let vars = TemplateVars::new(app_id, app_name, lib_name)?;
 
@@ -125,7 +128,7 @@ pub fn scaffold_project(opts: &InitOptions) -> Result<Vec<PathBuf>, String> {
         ),
         (
             mobile_root.join("ios/project.yml"),
-            vars.render(templates::IOS_PROJECT_YML)?,
+            vars.render_yaml(templates::IOS_PROJECT_YML)?,
             false,
         ),
         (
@@ -352,6 +355,31 @@ mod tests {
         let nested = TemplateVars::new("dev.lipos.app", "My {{lib_name}}", "demo").unwrap();
         let rendered = nested.render("<app name=\"{{app_name}}\"/>").unwrap();
         assert_eq!(rendered, "<app name=\"My {{lib_name}}\"/>");
+    }
+
+    #[test]
+    fn escapes_xml_and_yaml_names_distinctly() {
+        let dir = scratch_dir("init-escape");
+        let opts = InitOptions {
+            app_id: Some("dev.lipos.tj".into()),
+            name: Some("Tom & Jerry".into()),
+            lib_name: Some("tj".into()),
+            dir: dir.clone(),
+            force: false,
+        };
+        scaffold_project(&opts).unwrap();
+        let manifest_xml =
+            fs::read_to_string(dir.join("mobile/android/app/src/main/AndroidManifest.xml"))
+                .unwrap();
+        assert!(manifest_xml.contains("Tom &amp; Jerry"));
+        let plist = fs::read_to_string(dir.join("mobile/ios/Info.plist")).unwrap();
+        assert!(plist.contains("Tom &amp; Jerry"));
+        let project_yml = fs::read_to_string(dir.join("mobile/ios/project.yml")).unwrap();
+        assert!(
+            !project_yml.contains("&amp;"),
+            "project.yml must not contain XML entities: {project_yml}"
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[cfg(unix)]

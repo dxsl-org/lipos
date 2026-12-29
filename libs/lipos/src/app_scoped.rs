@@ -90,6 +90,10 @@ impl App {
                 None => return false,
             }
         }
+        let old_ring = self
+            .focus
+            .current_bounds()
+            .filter(|_| self.focused_draws_ring());
         let reach = self.cull_margin;
         for path in &done {
             if let Some(b) = tree::bounds_in_root(&*self.root, path) {
@@ -103,6 +107,13 @@ impl App {
             }
             self.resubscribe_under(path);
             self.refresh_focus_under(path);
+        }
+        let new_ring = self
+            .focus
+            .current_bounds()
+            .filter(|_| self.focused_draws_ring());
+        if new_ring != old_ring {
+            self.repaint_focus(old_ring);
         }
         true
     }

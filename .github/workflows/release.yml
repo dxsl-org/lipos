@@ -61,23 +61,31 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           needs=false
+          has_new_crate=false
           for c in lipos-fonts lipos-raster lipos-compiler tree-sitter-lipos lipos-text lipos-build lipos-macros \
-                   lipos lipos-designs lipos-winit lipos-mobile lipos-webview lipos-android lipos-ios cargo-lipos lipos-lsp; do
-            code="$(curl -s -o /dev/null -w "%{http_code}" \
+                   lipos lipos-designs lipos-preview lipos-winit lipos-mobile lipos-webview lipos-android lipos-ios cargo-lipos lipos-lsp; do
+            ver_code="$(curl -s -o /dev/null -w "%{http_code}" \
               -A "lipos-release-workflow (https://github.com/dxsl-org/lipos)" \
               "https://crates.io/api/v1/crates/${c}/${VERSION}")"
-            if [[ "$code" != "200" ]]; then
+            if [[ "$ver_code" != "200" ]]; then
               needs=true
-              break
+              crate_code="$(curl -s -o /dev/null -w "%{http_code}" \
+                -A "lipos-release-workflow (https://github.com/dxsl-org/lipos)" \
+                "https://crates.io/api/v1/crates/${c}")"
+              if [[ "$crate_code" == "404" ]]; then
+                has_new_crate=true
+              fi
             fi
           done
           echo "needs_publish=$needs" >> "$GITHUB_OUTPUT"
+          echo "has_new_crate=$has_new_crate" >> "$GITHUB_OUTPUT"
 
       - name: Exchange OIDC token for crates.io Trusted Publishing
         id: auth
         if: ${{ steps.check_crates.outputs.needs_publish == 'true' && (github.event_name == 'push' || inputs.dry_run == false) }}
         env:
           SECRET_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          HAS_NEW_CRATE: ${{ steps.check_crates.outputs.has_new_crate }}
         run: |
           if [[ -n "$SECRET_TOKEN" ]]; then
             echo "Using CARGO_REGISTRY_TOKEN repository secret"
@@ -85,6 +93,10 @@ jobs:
             echo "CARGO_REGISTRY_TOKEN=$SECRET_TOKEN" >> "$GITHUB_ENV"
             echo "oidc_ephemeral=false" >> "$GITHUB_OUTPUT"
             exit 0
+          fi
+          if [[ "$HAS_NEW_CRATE" == "true" ]]; then
+            echo "ERROR: at least one workspace crate is not yet registered on crates.io (e.g. lipos-preview); crates.io OIDC Trusted Publishing cannot publish brand-new crates. Set repository secret CARGO_REGISTRY_TOKEN with publish-new scope for the initial upload." >&2
+            exit 1
           fi
           OIDC_JWT="$(curl -fsSL \
             -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
@@ -136,3 +148,64 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" \
             --title "Lipos ${GITHUB_REF_NAME}" \
             --notes-file release-notes.md
+
+  release-binaries:
+    name: Build CLI/LSP binaries & VS Code extension (${{ matrix.os }})
+    needs: release
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            ext: ""
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            ext: ""
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            ext: ".exe"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install stable toolchain
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master 2026-11-10
+        with:
+          toolchain: stable
+
+      - name: Build lipos-lsp and cargo-lipos release binaries
+        shell: bash
+        run: |
+          cargo build --locked --release -p lipos-lsp -p cargo-lipos
+          mkdir -p dist
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z a "dist/lipos-lsp-${{ matrix.target }}.zip" "./target/release/lipos-lsp${{ matrix.ext }}"
+            7z a "dist/cargo-lipos-${{ matrix.target }}.zip" "./target/release/cargo-lipos${{ matrix.ext }}"
+          else
+            tar -czf "dist/lipos-lsp-${{ matrix.target }}.tar.gz" -C target/release "lipos-lsp${{ matrix.ext }}"
+            tar -czf "dist/cargo-lipos-${{ matrix.target }}.tar.gz" -C target/release "cargo-lipos${{ matrix.ext }}"
+          fi
+
+      - name: Setup Node.js
+        if: matrix.os == 'ubuntu-24.04'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      - name: Package VS Code extension (.vsix)
+        if: matrix.os == 'ubuntu-24.04'
+        working-directory: editors/vscode
+        run: |
+          npm install --no-audit --no-fund
+          npm run compile
+          ../../scripts/package-editors.sh
+          npx --yes @vscode/vsce package -o ../../dist/lipos-lang-${{ github.ref_name }}.vsix
+
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: gh release upload "${GITHUB_REF_NAME}" dist/* --clobber

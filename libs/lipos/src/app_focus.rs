@@ -328,6 +328,30 @@ impl App {
     /// from the nearest up; `true` once one takes it.
     fn bubble_key(&mut self, ev: &Event) -> bool {
         let Some(path) = self.focus.current.clone() else {
+            if matches!(
+                ev,
+                Event::KeyPress {
+                    key: crate::event::KeyCode::Escape,
+                    ..
+                }
+            ) {
+                let actions = Rc::clone(&self.action_queue);
+                let platform = Rc::clone(&self.platform);
+                let region = Rc::clone(&self.dirty_region);
+                let modifiers = self.modifiers;
+                let mouse_buttons = self.mouse_buttons;
+                let layer: &mut dyn Node = match self.focus.layer {
+                    Layer::Root => &mut *self.root,
+                    Layer::Overlay(i) => match self.overlays.get_mut(i) {
+                        Some(entry) => &mut *entry.widget,
+                        None => return false,
+                    },
+                };
+                let cx = EventCx::new(&region, &actions)
+                    .with_platform(&*platform)
+                    .with_input_state(modifiers, mouse_buttons);
+                return offer_unhandled_tree(layer, ev, &cx);
+            }
             return false;
         };
         let Some(layer) = self.layer_node(self.focus.layer) else {
@@ -355,6 +379,17 @@ impl App {
                 .is_some_and(|node| node.unhandled_key(ev, &cx))
         })
     }
+}
+
+fn offer_unhandled_tree(node: &mut dyn Node, ev: &Event, cx: &EventCx<'_>) -> bool {
+    for i in (0..node.child_count()).rev() {
+        if let Some(child) = node.child_mut(i) {
+            if offer_unhandled_tree(child, ev, cx) {
+                return true;
+            }
+        }
+    }
+    node.unhandled_key(ev, cx)
 }
 
 impl App {

@@ -209,6 +209,17 @@ impl Node for Slider {
         self.bounds_cache.get()
     }
 
+    fn paint_overflow(&self) -> f32 {
+        12.0
+    }
+
+    fn accessibility(&self, node: &mut crate::access::AccessNode) {
+        node.role = Some(crate::access::AccessRole::Group);
+        node.description = alloc::string::String::from("slider");
+        node.value = Some(alloc::format!("{:.2}", *self.value.get()));
+        node.focusable = true;
+    }
+
     fn paint(&self, cx: &mut RenderCtx<'_>) {
         let b = self.bounds_cache.get();
         let (start, len) = self.track(b);
@@ -288,7 +299,7 @@ impl Node for Slider {
         // The thumb colour follows the drag state; value changes repaint
         // through the value signal.
         if was_dragging != self.dragging.get() {
-            cx.repaint(b);
+            cx.repaint(b.inflate(12.0));
         }
         consumed
     }
@@ -298,7 +309,7 @@ impl Node for Slider {
             .focus
             .as_ref()
             .map_or_else(Vec::new, |f| f.watch(&region));
-        let bounds = self.bounds_cache.get();
+        let bounds = self.bounds_cache.get().inflate(12.0);
         let h = self.value.subscribe(move || {
             region.borrow_mut().mark(bounds);
         });

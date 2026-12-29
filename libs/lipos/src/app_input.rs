@@ -124,6 +124,18 @@ impl App {
         let (layer, path) = self.focused_path()?;
         let mut config = crate::tree::node_at(layer, path)?.text_input_config()?;
         config.area = crate::tree::to_root(layer, path).map_rect(config.area);
+        let layer_tag: u64 = match self.focus.layer {
+            super::app_focus::Layer::Root => 1,
+            super::app_focus::Layer::Overlay(i) => (i as u64).wrapping_add(2),
+        };
+        let mut h = 0x9e37_79b9_7f4a_7c15_u64 ^ layer_tag;
+        for &idx in path {
+            h = h.wrapping_mul(0xbf58_476d_1ce4_e5b9) ^ (idx as u64).wrapping_add(1);
+            h ^= h >> 30;
+        }
+        h = h.wrapping_mul(0x94d0_49bb_1331_11eb);
+        h ^= h >> 31;
+        config.field_id = if h == 0 { 1 } else { h };
         Some(config)
     }
 

@@ -25,8 +25,9 @@ pub struct LiposIosCallbacks {
     /// Read UTF-8 bytes from `UIPasteboard.general` into `out_buf` (returns byte length).
     pub get_clipboard_utf8: Option<unsafe extern "C" fn(*mut c_void, *mut u8, usize) -> usize>,
     /// Show/update or hide the iOS virtual keyboard on `LiposView`.
-    pub update_ime:
-        Option<unsafe extern "C" fn(*mut c_void, bool, i32, i32, bool, bool, f32, f32, f32, f32)>,
+    pub update_ime: Option<
+        unsafe extern "C" fn(*mut c_void, bool, i32, i32, bool, bool, f32, f32, f32, f32, u64),
+    >,
     /// Trigger UIKit haptic feedback.
     pub haptic: Option<unsafe extern "C" fn(*mut c_void, i32)>,
     /// Open a validated external URL via `UIApplication.shared.open`.
@@ -147,7 +148,19 @@ impl Platform for IosPlatform {
         };
         match config {
             None => unsafe {
-                f(cb.user_data, false, 0, 0, false, false, 0.0, 0.0, 0.0, 0.0);
+                f(
+                    cb.user_data,
+                    false,
+                    0,
+                    0,
+                    false,
+                    false,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0,
+                );
             },
             Some(c) => {
                 let secure = c.kind == TextInputKind::Password;
@@ -163,6 +176,7 @@ impl Platform for IosPlatform {
                         c.area.y,
                         c.area.w,
                         c.area.h,
+                        c.field_id,
                     );
                 }
             }

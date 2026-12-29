@@ -145,7 +145,7 @@ pub struct NodeSnapshot {
     pub role: Role,
     /// Spoken label or text value.
     pub text: String,
-    /// Bounding box in logical pixels `(x0, y0, x1, y1)`.
+    /// Bounding box in physical pixels `(x0, y0, x1, y1)`.
     pub bounds: (f64, f64, f64, f64),
     /// Child node identifiers in reading order.
     pub children: Vec<u64>,
@@ -223,12 +223,16 @@ impl ConsumerTree {
     }
 
     /// Apply any incremental update produced by `app` after a frame.
-    pub fn sync_after_frame(&mut self, app: &mut App) {
+    /// Returns `true` when the accessibility tree changed.
+    pub fn sync_after_frame(&mut self, app: &mut App) -> bool {
         let Some(tree) = self.tree.as_mut() else {
-            return;
+            return false;
         };
         if let Some(update) = app.access_update() {
             tree.update_and_process_changes(to_tree_update(update, false), &mut NoopChanges);
+            true
+        } else {
+            false
         }
     }
 

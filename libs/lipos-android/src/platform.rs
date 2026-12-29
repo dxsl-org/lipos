@@ -59,6 +59,13 @@ impl AndroidPlatform {
         (query("liposGetFilesDir"), query("liposGetCacheDir"))
     }
 
+    pub(crate) fn notify_accessibility_changed(&self) {
+        let _ = self.with_env(|env, act| {
+            let _ = env.call_method(act, "liposNotifyAccessibilityChanged", "()V", &[]);
+            Some(())
+        });
+    }
+
     fn with_env<T>(
         &self,
         f: impl FnOnce(&mut jni::JNIEnv<'_>, &JObject<'_>) -> Option<T>,
@@ -134,7 +141,7 @@ impl Platform for AndroidPlatform {
             let _ = env.call_method(
                 act,
                 "liposShowIme",
-                "(IILjava/lang/String;IIFFFF)V",
+                "(IILjava/lang/String;IIFFFFJ)V",
                 &[
                     JValue::Int(input_type),
                     JValue::Int(ime_options),
@@ -145,6 +152,7 @@ impl Platform for AndroidPlatform {
                     JValue::Float(cfg.area.y),
                     JValue::Float(cfg.area.w),
                     JValue::Float(cfg.area.h),
+                    JValue::Long(cfg.field_id as i64),
                 ],
             );
             Some(())

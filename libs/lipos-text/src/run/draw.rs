@@ -44,8 +44,8 @@ impl Fonts {
             if g.color {
                 if let Some(image) = self.color_image(g.font, g.glyph, run.px) {
                     let at = (
-                        round_pixel(x + g.x) + image.left,
-                        round_pixel(baseline + g.y) + image.top,
+                        round_pixel(x + g.x).saturating_add(image.left),
+                        round_pixel(baseline + g.y).saturating_add(image.top),
                     );
                     crate::color::blit(pixels, stride, at, &image, color[3], clip);
                     continue;

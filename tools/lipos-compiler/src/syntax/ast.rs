@@ -2,18 +2,20 @@
 //! The parsed `.lipos` file. Every node keeps the byte span it came from, so
 //! later passes report errors at the source text and slice it verbatim.
 
+#![allow(missing_docs)]
+
 use std::ops::Range;
 
-pub(crate) type Span = Range<usize>;
+pub type Span = Range<usize>;
 
 #[derive(Debug, Clone)]
-pub(crate) struct Name {
+pub struct Name {
     pub text: String,
     pub span: Span,
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct File {
+pub struct File {
     pub imports: Vec<Import>,
     pub components: Vec<Component>,
     pub types: Vec<TypeDecl>,
@@ -21,7 +23,7 @@ pub(crate) struct File {
 
 /// `import { A, B } from "path.lipos";`
 #[derive(Debug, Clone)]
-pub(crate) struct Import {
+pub struct Import {
     pub names: Vec<Name>,
     /// The path as written, and the span of its string literal.
     pub path: String,
@@ -30,32 +32,36 @@ pub(crate) struct Import {
 
 /// `[extern] struct`, `[extern] enum` or `extern type`.
 #[derive(Debug, Clone)]
-pub(crate) struct TypeDecl {
+pub struct TypeDecl {
     pub name: Name,
     /// Defined in Rust; the compiler emits nothing for it.
     pub external: bool,
     pub kind: TypeKind,
+    /// Full byte span covering the declaration.
+    pub span: Span,
 }
 
 #[derive(Debug, Clone)]
-pub(crate) enum TypeKind {
+pub enum TypeKind {
     Struct(Vec<Param>),
     Enum(Vec<Name>),
     Opaque,
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct Component {
+pub struct Component {
     pub name: Name,
     pub properties: Vec<Property>,
     pub callbacks: Vec<CallbackDecl>,
     pub functions: Vec<Function>,
     pub body: Vec<Node>,
+    /// Full byte span covering `component Name { ... }`.
+    pub span: Span,
 }
 
 /// `callback name(p: type, ..) [-> type];`
 #[derive(Debug, Clone)]
-pub(crate) struct CallbackDecl {
+pub struct CallbackDecl {
     pub name: Name,
     pub params: Vec<Param>,
     pub ret: Option<Name>,
@@ -63,7 +69,7 @@ pub(crate) struct CallbackDecl {
 
 /// `name: type` in a callback or function declaration.
 #[derive(Debug, Clone)]
-pub(crate) struct Param {
+pub struct Param {
     pub name: Name,
     pub ty: Name,
 }
@@ -71,7 +77,7 @@ pub(crate) struct Param {
 /// `[pub] fn name(params) -> type { expr }` (pure) or
 /// `[pub] fn name(params) { stmts }` (action).
 #[derive(Debug, Clone)]
-pub(crate) struct Function {
+pub struct Function {
     pub public: bool,
     pub name: Name,
     pub params: Vec<Param>,
@@ -79,13 +85,13 @@ pub(crate) struct Function {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) enum FnBody {
+pub enum FnBody {
     Pure { ret: Name, expr: Expr },
     Action(Vec<Stmt>),
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct Property {
+pub struct Property {
     pub public: bool,
     pub ty: Name,
     pub name: Name,
@@ -93,7 +99,7 @@ pub(crate) struct Property {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) enum Node {
+pub enum Node {
     Element(Element),
     If(If),
     For(For),
@@ -113,7 +119,7 @@ impl Node {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct Element {
+pub struct Element {
     pub name: Name,
     /// `as id`
     pub id: Option<Name>,
@@ -129,7 +135,7 @@ pub(crate) struct Element {
 
 /// `animate prop { duration: e; easing: name; }`
 #[derive(Debug, Clone)]
-pub(crate) struct Animation {
+pub struct Animation {
     pub prop: Name,
     pub duration: Option<Expr>,
     pub easing: Option<Name>,
@@ -137,7 +143,7 @@ pub(crate) struct Animation {
 
 /// `name when cond { bindings }` in a `states` block.
 #[derive(Debug, Clone)]
-pub(crate) struct State {
+pub struct State {
     pub name: Name,
     pub when: Expr,
     pub bindings: Vec<Binding>,
@@ -145,7 +151,7 @@ pub(crate) struct State {
 
 /// `name: value;` or, with `two_way`, `name @= value;`.
 #[derive(Debug, Clone)]
-pub(crate) struct Binding {
+pub struct Binding {
     pub name: Name,
     pub two_way: bool,
     pub value: Expr,
@@ -153,14 +159,14 @@ pub(crate) struct Binding {
 
 /// `name(params) => { body }`.
 #[derive(Debug, Clone)]
-pub(crate) struct Handler {
+pub struct Handler {
     pub name: Name,
     pub params: Option<Vec<Name>>,
     pub body: Vec<Stmt>,
 }
 
 #[derive(Debug, Clone)]
-pub(crate) enum Stmt {
+pub enum Stmt {
     /// `target op value;`
     Assign {
         target: Target,
@@ -184,7 +190,7 @@ pub(crate) enum Stmt {
 /// What an assignment writes: a property (`count`, `self.count`) or a member
 /// of a named element (`input.text`).
 #[derive(Debug, Clone)]
-pub(crate) struct Target {
+pub struct Target {
     /// `count`, `input.text`, `me.pos.x`: a name, then members or fields.
     pub path: Vec<Name>,
     /// `xs[i] = ..`, `xs[i].f = ..`: a row of the list `path[0]`, before the
@@ -194,14 +200,14 @@ pub(crate) struct Target {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum AssignOp {
+pub enum AssignOp {
     Set,
     Add,
     Sub,
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct If {
+pub struct If {
     pub cond: Expr,
     pub then: Vec<Node>,
     /// `else { .. }`; `else if` is an `otherwise` holding one `If`.
@@ -210,7 +216,7 @@ pub(crate) struct If {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct For {
+pub struct For {
     pub var: Name,
     /// `for x[i] in ..`: the row position.
     pub index: Option<Name>,
@@ -220,13 +226,13 @@ pub(crate) struct For {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct Expr {
+pub struct Expr {
     pub kind: ExprKind,
     pub span: Span,
 }
 
 #[derive(Debug, Clone)]
-pub(crate) enum ExprKind {
+pub enum ExprKind {
     Int(i64),
     Float(f64),
     /// A length in pixels (`16px`).
@@ -262,19 +268,19 @@ pub(crate) enum ExprKind {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) enum StrPart {
+pub enum StrPart {
     Lit(String),
     Expr(Expr),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum UnaryOp {
+pub enum UnaryOp {
     Not,
     Neg,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum BinOp {
+pub enum BinOp {
     Add,
     Sub,
     Mul,

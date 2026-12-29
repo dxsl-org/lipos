@@ -277,6 +277,10 @@ impl Fonts {
         }
     }
 
+    pub(crate) fn fallback_fonts(&self) -> &[FontId] {
+        &self.fallback
+    }
+
     /// Run `f` on the atlas of `font` (an unknown or absent id is the default
     /// face: the UI face, or the first of [`with_faces`](Self::with_faces)).
     pub(crate) fn with<R>(&self, font: FontId, f: impl FnOnce(&mut GlyphAtlas) -> R) -> R {

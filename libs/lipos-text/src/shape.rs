@@ -83,18 +83,29 @@ impl Fonts {
     /// the current run's font when it has them (so a fallback run is not
     /// split at every space); anything else resolves from `font`.
     fn cluster_font(&self, cluster: &str, font: FontId, current: Option<FontId>) -> FontId {
-        let Some(base) = normalized_chars(cluster).next() else {
+        let chars: Vec<char> = normalized_chars(cluster).collect();
+        let Some(&base) = chars.first() else {
             return current.unwrap_or(font);
         };
+        let is_emoji_cluster = chars.iter().any(|&c| {
+            matches!(
+                c,
+                '\u{FE0F}'
+                    | '\u{200D}'
+                    | '\u{20E3}'
+                    | '\u{1F3FB}'..='\u{1F3FF}'
+                    | '\u{1F1E6}'..='\u{1F1FF}'
+            )
+        });
         if let Some(current) = current {
-            let emoji = cluster.contains(['\u{FE0F}', '\u{20E3}']);
-            let neutral = (base.is_whitespace() || base.is_ascii_punctuation()) && !emoji;
+            let neutral =
+                (base.is_whitespace() || base.is_ascii_punctuation()) && !is_emoji_cluster;
             if neutral && self.with(current, |a| a.glyph_id(base)) != 0 {
                 return current;
             }
         }
         #[cfg(feature = "color-glyphs")]
-        if cluster.contains('\u{FE0F}') {
+        if is_emoji_cluster {
             if let Some(emoji) = self.resolve_emoji(base) {
                 return emoji;
             }
@@ -105,7 +116,38 @@ impl Fonts {
         } else {
             base
         };
-        self.resolve(key, font).0
+        let primary = self.resolve(key, font).0;
+        if chars.len() <= 1 || self.cluster_covered_by(&chars, primary) {
+            return primary;
+        }
+        // If `primary` covers the base character but lacks a combining mark or
+        // modifier in the cluster, prefer a fallback font that covers every
+        // non-ignorable scalar in the cluster.
+        for &other in self.fallback_fonts() {
+            if self.cluster_covered_by(&chars, other) {
+                return other;
+            }
+        }
+        for &ch in &chars[1..] {
+            if is_cluster_ignorable(ch) {
+                continue;
+            }
+            if self.with(primary, |a| a.glyph_id(ch)) == 0 {
+                let (alt, gid) = self.resolve(ch, font);
+                if gid != 0 && self.cluster_covered_by(&chars, alt) {
+                    return alt;
+                }
+            }
+        }
+        primary
+    }
+
+    fn cluster_covered_by(&self, chars: &[char], font: FontId) -> bool {
+        chars
+            .iter()
+            .copied()
+            .filter(|&c| !is_cluster_ignorable(c))
+            .all(|c| self.with(font, |a| a.glyph_id(c)) != 0)
     }
 
     /// Shapes `buffer` (the characters of `source`: its byte offset and text)
@@ -200,6 +242,19 @@ fn reverse_segments(out: &mut Vec<ShapedGlyph>, segments: &[(usize, f32)], width
         }));
     }
     *out = placed;
+}
+
+fn is_cluster_ignorable(c: char) -> bool {
+    matches!(
+        c,
+        '\u{034F}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{202A}'..='\u{202E}'
+            | '\u{2060}'..='\u{206F}'
+            | '\u{FE00}'..='\u{FE0F}'
+            | '\u{FEFF}'
+            | '\u{E0100}'..='\u{E01EF}'
+    )
 }
 
 fn glyph_at(glyph: u16, font: FontId, x: f32, y: f32, cluster: u32) -> ShapedGlyph {

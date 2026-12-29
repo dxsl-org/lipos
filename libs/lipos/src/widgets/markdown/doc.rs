@@ -3,7 +3,12 @@
 //! caches of the app's hooks (highlighted code, image values).
 
 extern crate alloc;
-use alloc::{collections::BTreeMap, rc::Rc, string::String, vec::Vec};
+use alloc::{
+    collections::BTreeMap,
+    rc::{Rc, Weak},
+    string::String,
+    vec::Vec,
+};
 use core::cell::Cell;
 use core::hash::{Hash, Hasher};
 
@@ -64,8 +69,9 @@ pub(crate) struct HookState {
     highlights: BTreeMap<u64, Vec<TextSpan>>,
     pub resolver: Option<ImageResolver>,
     images: BTreeMap<String, ImageEntry>,
-    /// Called when an image loads; set once the widget is in a tree.
-    wake: Option<Rc<dyn Fn()>>,
+    /// Called when an image loads; weak so hidden tabs drop notifications when
+    /// `collect_dirty_handles` subscriptions are dropped.
+    wake: Option<Weak<dyn Fn()>>,
     /// An image loaded since the last layout. A cell, not a `Doc` field:
     /// a resolver may load synchronously while the document is borrowed.
     pub loaded: Rc<Cell<bool>>,
@@ -116,10 +122,13 @@ impl Hooks for HookState {
         let resolver = self.resolver.as_ref()?;
         if !self.images.contains_key(src) {
             let value = resolver(src);
-            let watch = self
-                .wake
-                .clone()
-                .map(|wake| value.subscribe(move || wake()));
+            let watch = self.wake.clone().map(|wake| {
+                value.subscribe(move || {
+                    if let Some(wake) = wake.upgrade() {
+                        wake();
+                    }
+                })
+            });
             self.images.insert(
                 String::from(src),
                 ImageEntry {
@@ -151,10 +160,14 @@ impl HookState {
     }
 
     /// Subscribes every known image to `wake` (the widget joined a tree).
-    pub(crate) fn watch_images(&mut self, wake: Rc<dyn Fn()>) {
+    pub(crate) fn watch_images(&mut self, wake: Weak<dyn Fn()>) {
         for entry in self.images.values_mut() {
             let wake = wake.clone();
-            entry._watch = Some(entry.value.subscribe(move || wake()));
+            entry._watch = Some(entry.value.subscribe(move || {
+                if let Some(wake) = wake.upgrade() {
+                    wake();
+                }
+            }));
         }
         self.wake = Some(wake);
     }

@@ -93,15 +93,36 @@ impl RangeSlider {
         self
     }
 
+    fn range_bounds(&self) -> (f32, f32) {
+        let a = if self.minimum.is_finite() {
+            self.minimum
+        } else {
+            0.0
+        };
+        let b = if self.maximum.is_finite() {
+            self.maximum
+        } else {
+            a.max(1.0)
+        };
+        if a <= b {
+            (a, b)
+        } else {
+            (b, a)
+        }
+    }
+
     fn span(&self) -> f32 {
-        (self.maximum - self.minimum).max(f32::EPSILON)
+        let (lo, hi) = self.range_bounds();
+        (hi - lo).max(f32::EPSILON)
     }
 
     fn snap(&self, v: f32) -> f32 {
-        let clamped = v.clamp(self.minimum, self.maximum);
-        if self.step > 0.0 {
-            let k = libm::roundf((clamped - self.minimum) / self.step);
-            (self.minimum + k * self.step).clamp(self.minimum, self.maximum)
+        let (lo, hi) = self.range_bounds();
+        let v = if v.is_finite() { v } else { lo };
+        let clamped = v.clamp(lo, hi);
+        if self.step.is_finite() && self.step > 0.0 {
+            let k = libm::roundf((clamped - lo) / self.step);
+            (lo + k * self.step).clamp(lo, hi)
         } else {
             clamped
         }
@@ -116,20 +137,33 @@ impl RangeSlider {
     }
 
     fn x_for(&self, v: f32) -> f32 {
+        let (lo, _) = self.range_bounds();
         let (x0, w) = self.track_x();
-        let t = ((v - self.minimum) / self.span()).clamp(0.0, 1.0);
+        let t = ((v - lo) / self.span()).clamp(0.0, 1.0);
         x0 + t * w
     }
 
     fn value_at(&self, x: f32) -> f32 {
+        let (lo, _) = self.range_bounds();
         let (x0, w) = self.track_x();
         let t = ((x - x0) / w).clamp(0.0, 1.0);
-        self.snap(self.minimum + t * self.span())
+        self.snap(lo + t * self.span())
     }
 
     fn ordered(&self) -> (f32, f32) {
-        let a = self.low.get().clamp(self.minimum, self.maximum);
-        let b = self.high.get().clamp(self.minimum, self.maximum);
+        let (min, max) = self.range_bounds();
+        let raw_a = *self.low.get();
+        let raw_b = *self.high.get();
+        let a = if raw_a.is_finite() {
+            raw_a.clamp(min, max)
+        } else {
+            min
+        };
+        let b = if raw_b.is_finite() {
+            raw_b.clamp(min, max)
+        } else {
+            max
+        };
         if a <= b {
             (a, b)
         } else {
@@ -145,7 +179,12 @@ impl RangeSlider {
         } else {
             hi = v.max(lo);
         }
-        let changed = (lo - *self.low.get()).abs() > 1e-6 || (hi - *self.high.get()).abs() > 1e-6;
+        let cur_lo = *self.low.get();
+        let cur_hi = *self.high.get();
+        let changed = !cur_lo.is_finite()
+            || !cur_hi.is_finite()
+            || (lo - cur_lo).abs() > 1e-6
+            || (hi - cur_hi).abs() > 1e-6;
         if changed {
             self.low.set(lo);
             self.high.set(hi);

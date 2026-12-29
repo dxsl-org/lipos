@@ -29,7 +29,8 @@ typedef struct LiposIosCallbacks {
         float x,
         float y,
         float w,
-        float h
+        float h,
+        uint64_t field_id
     );
     void (*haptic)(void *user_data, int32_t kind);
     bool (*open_url_utf8)(void *user_data, const uint8_t *ptr, size_t len);

@@ -130,10 +130,15 @@ impl App {
     }
 
     fn build_access(&self) -> Built {
-        let mut layers: Vec<(Layer, &dyn Node)> = Vec::with_capacity(1 + self.overlays.len());
+        let mut layers: Vec<(Layer, &dyn Node)> =
+            Vec::with_capacity(1 + self.overlays.len() + self.toast_entries.len());
         layers.push((Layer::Root, &*self.root));
         for (i, entry) in self.overlays.iter().enumerate() {
             layers.push((Layer::Overlay(i), &*entry.widget));
+        }
+        let base_overlay = self.overlays.len();
+        for (j, entry) in self.toast_entries.iter().enumerate() {
+            layers.push((Layer::Overlay(base_overlay + j), &entry.widget));
         }
         let focus = self
             .focus
@@ -175,6 +180,9 @@ impl App {
         let mut shown = false;
         for depth in (0..path.len()).rev() {
             let took = self.with_node(layer, &path[..depth], |n, cx| {
+                if let Some(t) = n.transform() {
+                    area = t.map_rect(area);
+                }
                 n.reveal(area, cx).then(|| n.bounds())
             });
             if let Some(Some(scroller)) = took {

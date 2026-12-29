@@ -199,6 +199,9 @@ pub struct TextInputConfig {
     pub surrounding_text: String,
     /// `(start, end)` UTF-8 byte range of the selection inside `surrounding_text`.
     pub selection_utf8: (usize, usize),
+    /// Stable identifier of the focused text-input widget (changes only when
+    /// keyboard focus moves to a different field, not as the caret moves).
+    pub field_id: u64,
 }
 
 impl TextInputConfig {
@@ -212,6 +215,7 @@ impl TextInputConfig {
             autocapitalize: AutoCapitalize::Sentences,
             surrounding_text: String::new(),
             selection_utf8: (0, 0),
+            field_id: 0,
         }
     }
 }

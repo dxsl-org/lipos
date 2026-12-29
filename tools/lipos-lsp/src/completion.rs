@@ -2,6 +2,7 @@
 //! Fault-tolerant, context-aware completion driven by Tree-sitter CST + `lipos-compiler::analysis`.
 
 use std::collections::HashSet;
+use std::ffi::OsStr;
 use std::path::Path;
 
 use lipos_compiler::analysis::{
@@ -14,11 +15,16 @@ use lsp_types::{
 use tree_sitter::{Node, Tree};
 
 use crate::line_index::{Encoding, LineIndex};
+use crate::uri::normalize_fs_path;
+
+/// Maximum number of `.lipos` import path candidates collected in one scan.
+const MAX_IMPORT_PATH_CANDIDATES: usize = 1024;
 
 /// Compute completion items at `pos` (works on both valid and syntactically incomplete buffers).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn complete(
+pub(crate) fn complete<F>(
     current_path: Option<&Path>,
+    crate_root: Option<&Path>,
     src: &str,
     index: &LineIndex,
     tree: &Tree,
@@ -26,7 +32,11 @@ pub(crate) fn complete(
     project: Option<&ProjectAnalysis>,
     pos: Position,
     encoding: Encoding,
-) -> Vec<CompletionItem> {
+    load_text: F,
+) -> Vec<CompletionItem>
+where
+    F: Fn(&Path) -> Option<String>,
+{
     let offset = index.offset(src, pos, encoding);
     let prefix_before = &src[..offset];
     let line_start = prefix_before.rfind('\n').map_or(0, |i| i + 1);
@@ -38,7 +48,9 @@ pub(crate) fn complete(
     }
 
     // 2. Inside `import { | } from "parts/row.lipos"` → suggest exported items from target.
-    if let Some(items) = complete_import_names(current_path, src, offset, project) {
+    if let Some(items) =
+        complete_import_names(current_path, crate_root, src, offset, project, &load_text)
+    {
         return items;
     }
 
@@ -907,16 +919,39 @@ fn complete_import_path(
     )
 }
 
+fn is_skipped_import_dir(name: &OsStr) -> bool {
+    matches!(
+        name.to_str(),
+        Some("target" | ".git" | "node_modules" | "build" | ".gradle" | ".vscode")
+    )
+}
+
 fn collect_relative_lipos(base: &Path, dir: &Path, exclude: Option<&Path>, out: &mut Vec<String>) {
+    if out.len() >= MAX_IMPORT_PATH_CANDIDATES {
+        return;
+    }
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
+    let exclude_norm = exclude.map(normalize_fs_path);
     for entry in entries.flatten() {
+        if out.len() >= MAX_IMPORT_PATH_CANDIDATES {
+            break;
+        }
+        let Ok(ft) = entry.file_type() else {
+            continue;
+        };
+        if ft.is_symlink() {
+            continue;
+        }
         let p = entry.path();
-        if p.is_dir() {
-            collect_relative_lipos(base, &p, exclude, out);
-        } else if p.extension().and_then(|e| e.to_str()) == Some("lipos")
-            && Some(p.as_path()) != exclude
+        if ft.is_dir() {
+            if !is_skipped_import_dir(&entry.file_name()) {
+                collect_relative_lipos(base, &p, exclude, out);
+            }
+        } else if ft.is_file()
+            && p.extension().and_then(|e| e.to_str()) == Some("lipos")
+            && exclude_norm.as_deref() != Some(normalize_fs_path(&p).as_path())
         {
             if let Ok(rel) = p.strip_prefix(base) {
                 let s = rel
@@ -930,12 +965,17 @@ fn collect_relative_lipos(base: &Path, dir: &Path, exclude: Option<&Path>, out: 
     }
 }
 
-fn complete_import_names(
+fn complete_import_names<F>(
     current_path: Option<&Path>,
+    crate_root: Option<&Path>,
     src: &str,
     offset: usize,
     project: Option<&ProjectAnalysis>,
-) -> Option<Vec<CompletionItem>> {
+    load_text: &F,
+) -> Option<Vec<CompletionItem>>
+where
+    F: Fn(&Path) -> Option<String>,
+{
     let line_start = src[..offset].rfind('\n').map_or(0, |i| i + 1);
     let line_end = src[offset..].find('\n').map_or(src.len(), |i| offset + i);
     let line = &src[line_start..line_end];
@@ -954,8 +994,36 @@ fn complete_import_names(
     let rest = &after_from[q1 + 1..];
     let q2 = rest.find('"')?;
     let rel_path = &rest[..q2];
-    let target = current_path?.parent()?.join(rel_path);
-    let file = project?.file(&target)?;
+    let raw_target = current_path?.parent()?.join(rel_path);
+    let target = normalize_fs_path(&raw_target);
+
+    // Ensure the resolved import target stays within the crate root.
+    if let Some(root) = crate_root {
+        let norm_root = normalize_fs_path(root);
+        if !target.starts_with(&norm_root) {
+            return Some(Vec::new());
+        }
+    }
+
+    let project_file = project.and_then(|p| {
+        p.file(&target).or_else(|| {
+            p.files.iter().find(|f| {
+                f.path
+                    .as_deref()
+                    .is_some_and(|fp| normalize_fs_path(fp) == target)
+            })
+        })
+    });
+
+    let owned_fallback;
+    let file = if let Some(f) = project_file {
+        f
+    } else {
+        let text = load_text(&target)?;
+        owned_fallback = analysis::analyze_source(&text, target.to_str());
+        &owned_fallback
+    };
+
     let mut items = Vec::new();
     for c in &file.components {
         items.push(simple_item(&c.name, CompletionItemKind::CLASS, "component"));
@@ -995,5 +1063,74 @@ fn snippet_item(label: &str, snippet: &str, detail: &str) -> CompletionItem {
         insert_text: Some(snippet.to_string()),
         insert_text_format: Some(InsertTextFormat::SNIPPET),
         ..CompletionItem::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::*;
+
+    #[test]
+    fn completes_import_names_from_fallback_loader_when_project_lacks_target() {
+        let root = PathBuf::from("/tmp/lipos-comp-unit");
+        let app_path = root.join("ui/app.lipos");
+        let badge_path = root.join("ui/parts/badge.lipos");
+        let badge_src = "\
+struct BadgeTone { label: string }
+component ToneBadge {
+    pub property <string> label: \"ok\";
+    Text { text: label; }
+}
+";
+        let src =
+            "import {  } from \"./parts/badge.lipos\";\ncomponent App { Text { text: \"hi\"; } }\n";
+        let idx = LineIndex::new(src);
+        let mut parser = tree_sitter::Parser::new();
+        parser
+            .set_language(&tree_sitter_lipos::LANGUAGE.into())
+            .unwrap();
+        let tree = parser.parse(src, None).unwrap();
+
+        // Cursor inside `{ | }` on line 0, col 9, with `project = None`.
+        let items = complete(
+            Some(&app_path),
+            Some(&root),
+            src,
+            &idx,
+            &tree,
+            None,
+            None,
+            Position::new(0, 9),
+            Encoding::Utf16,
+            |p| (p == badge_path).then(|| badge_src.to_string()),
+        );
+        let labels: Vec<&str> = items.iter().map(|i| i.label.as_str()).collect();
+        assert!(
+            labels.contains(&"ToneBadge") && labels.contains(&"BadgeTone"),
+            "expected ToneBadge & BadgeTone in import completion, got: {labels:?}"
+        );
+
+        // Path traversal outside crate root is blocked.
+        let escape_src = "import {  } from \"../../secret.lipos\";\n";
+        let escape_idx = LineIndex::new(escape_src);
+        let escape_tree = parser.parse(escape_src, None).unwrap();
+        let escape_items = complete(
+            Some(&app_path),
+            Some(&root),
+            escape_src,
+            &escape_idx,
+            &escape_tree,
+            None,
+            None,
+            Position::new(0, 9),
+            Encoding::Utf16,
+            |_| Some("component Secret { Text { text: \"x\"; } }\n".to_string()),
+        );
+        assert!(
+            escape_items.is_empty(),
+            "import completion must not read outside crate root"
+        );
     }
 }

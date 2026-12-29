@@ -24,7 +24,7 @@ When writing `.lipos`, read the one-page syntax first; port Slint code with the 
 - [Shared mobile runtime](libs/lipos-mobile): `MobileSession`, suspendable `SoftPresenter` / `GpuPresenter`, AccessKit consumer tree, URL/path services
 - [Android adapter](libs/lipos-android): `lipos_android::export_main!(build_ui)` + thin `LiposActivity.kt` bridge
 - [iOS adapter](libs/lipos-ios): `lipos_ios::export_main!(build_ui)` + `lipos_ios.h` + thin `LiposShell.swift` shell
-- [Mobile CLI](tools/cargo-lipos): `cargo run -p cargo-lipos -- mobile doctor | init | build | dev`
+- [CLI & live preview](tools/cargo-lipos): `cargo lipos fmt | preview | mobile doctor | init | build | dev` (powered by [`lipos-preview`](tools/lipos-preview))
 - [Build-time compilation](tools/lipos-build): `lipos_build::compile("ui/*.lipos")` in `build.rs`, then `include!(concat!(env!("OUT_DIR"), "/lipos.rs"));`
 - [Tree-sitter grammar & LSP](docs/editor-setup.md): `tree-sitter-lipos` (`tools/tree-sitter-lipos`), `lipos-lsp` (`tools/lipos-lsp`), and editor configs in `editors/` (VS Code, Neovim, Helix, Zed)
 

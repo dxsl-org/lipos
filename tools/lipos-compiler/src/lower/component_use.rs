@@ -9,21 +9,123 @@
 //! becomes `{ search.on_submitted(move |q| { .. }); search.clone() }`: the
 //! handle `search` was created with the scope's names.
 
+use std::collections::{HashMap, HashSet};
+
 use super::emit::block;
 use super::ty::Ty;
 use super::widgets::{self, Args};
 use super::{Lower, Named};
-use crate::syntax::ast::{Element, Node};
+use crate::syntax::ast::{Component, Element, Node, Span};
+
+/// Every non-widget element name referenced anywhere inside `nodes`.
+pub(crate) fn component_refs(nodes: &[Node]) -> Vec<(String, Span)> {
+    fn walk(nodes: &[Node], out: &mut Vec<(String, Span)>) {
+        for node in nodes {
+            match node {
+                Node::Element(el) => {
+                    if widgets::find(&el.name.text).is_none() {
+                        out.push((el.name.text.clone(), el.name.span.clone()));
+                    }
+                    walk(&el.children, out);
+                }
+                Node::If(i) => {
+                    walk(&i.then, out);
+                    if let Some(o) = &i.otherwise {
+                        walk(o, out);
+                    }
+                }
+                Node::For(f) => walk(&f.body, out),
+                Node::Slot(_) => {}
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(nodes, &mut out);
+    out
+}
+
+/// White/Gray/Black DFS over `components` to detect direct and multi-hop
+/// component containment cycles (e.g. `A → B → A`).
+pub(super) fn check_component_cycles(lower: &mut Lower, components: &[Component]) {
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Color {
+        White,
+        Gray,
+        Black,
+    }
+    let mut index_by_name = HashMap::new();
+    for (i, c) in components.iter().enumerate() {
+        index_by_name.entry(c.name.text.as_str()).or_insert(i);
+    }
+    let edges: Vec<Vec<(usize, Span)>> = components
+        .iter()
+        .map(|c| {
+            let mut seen = HashSet::new();
+            let mut out = Vec::new();
+            for (name, span) in component_refs(&c.body) {
+                if let Some(&target) = index_by_name.get(name.as_str()) {
+                    if seen.insert(target) {
+                        out.push((target, span));
+                    }
+                }
+            }
+            out
+        })
+        .collect();
+
+    fn dfs(
+        u: usize,
+        components: &[Component],
+        edges: &[Vec<(usize, Span)>],
+        color: &mut [Color],
+        stack: &mut Vec<usize>,
+        lower: &mut Lower,
+    ) {
+        color[u] = Color::Gray;
+        stack.push(u);
+        for (v, span) in &edges[u] {
+            match color[*v] {
+                Color::Gray => {
+                    let pos = stack.iter().position(|&x| x == *v).unwrap_or(0);
+                    let mut cycle: Vec<&str> = stack[pos..]
+                        .iter()
+                        .map(|&idx| components[idx].name.text.as_str())
+                        .collect();
+                    cycle.push(components[*v].name.text.as_str());
+                    let target_name = &components[*v].name.text;
+                    let msg = if cycle.len() == 2 {
+                        format!("component `{target_name}` cannot contain itself")
+                    } else {
+                        format!(
+                            "component `{target_name}` cannot contain itself: {}",
+                            cycle.join(" → ")
+                        )
+                    };
+                    lower.error(span.clone(), msg);
+                }
+                Color::White => dfs(*v, components, edges, color, stack, lower),
+                Color::Black => {}
+            }
+        }
+        stack.pop();
+        color[u] = Color::Black;
+    }
+
+    let mut color = vec![Color::White; components.len()];
+    let mut stack = Vec::new();
+    for i in 0..components.len() {
+        if color[i] == Color::White {
+            dfs(i, components, &edges, &mut color, &mut stack, lower);
+        }
+    }
+}
 
 impl Lower<'_> {
     /// The code placing component element `el`, or an error for an unknown name.
     pub(super) fn component_use(&mut self, el: &Element) -> String {
         let name = el.name.text.clone();
         if name == self.current {
-            self.error(
-                el.name.span.clone(),
-                format!("component `{name}` cannot contain itself"),
-            );
+            // Direct self-recursion is already reported by `check_component_cycles`.
             return "ui::column![]".into();
         }
         if !self.ifaces.contains_key(&name) {

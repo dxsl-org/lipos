@@ -95,6 +95,13 @@ impl Lower<'_> {
         if !target.is_file() {
             return Err(format!("no file `{file}` next to this one"));
         }
+        let canon_root =
+            std::fs::canonicalize(root).map_err(|_| format!("`{file}` is outside the crate"))?;
+        let canon_target = std::fs::canonicalize(&target)
+            .map_err(|_| format!("no file `{file}` next to this one"))?;
+        if !canon_target.starts_with(&canon_root) {
+            return Err(format!("`{file}` is outside the crate"));
+        }
         Ok(target)
     }
 

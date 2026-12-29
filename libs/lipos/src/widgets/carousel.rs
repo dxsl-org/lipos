@@ -315,6 +315,9 @@ impl Node for Carousel {
                 }
                 self.active_finger = Some(*finger_id);
                 self.drag_start = Some(pos.x);
+                if let Some(idx) = self.active_index() {
+                    self.slides[idx].event(event, cx);
+                }
                 true
             }
             Event::TouchEnd { finger_id, pos } if self.active_finger == Some(*finger_id) => {
@@ -329,11 +332,17 @@ impl Node for Carousel {
                         return true;
                     }
                 }
+                if let Some(idx) = self.active_index() {
+                    return self.slides[idx].event(event, cx);
+                }
                 false
             }
             Event::TouchCancel { finger_id } if self.active_finger == Some(*finger_id) => {
                 self.active_finger = None;
                 self.drag_start = None;
+                if let Some(idx) = self.active_index() {
+                    return self.slides[idx].event(event, cx);
+                }
                 false
             }
             Event::Blur => {

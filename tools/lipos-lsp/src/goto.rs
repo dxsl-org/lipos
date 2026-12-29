@@ -13,11 +13,10 @@ use lsp_types::{
 use tree_sitter::Tree;
 
 use crate::line_index::{Encoding, LineIndex};
-use crate::uri::path_to_url;
 
 /// Resolve `textDocument/definition` at `pos`, including cross-file imports and `image_url(...)`.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn goto_definition<F>(
+pub(crate) fn goto_definition<F, G>(
     uri: &Url,
     current_path: Option<&Path>,
     src: &str,
@@ -27,27 +26,37 @@ pub(crate) fn goto_definition<F>(
     pos: Position,
     encoding: Encoding,
     mut load_text: F,
+    resolve_uri: G,
 ) -> Option<GotoDefinitionResponse>
 where
     F: FnMut(&Path) -> Option<String>,
+    G: Fn(&Path) -> Option<Url>,
 {
     let offset = index.offset(src, pos, encoding);
 
     // 1. Check `image_url("path.png")` string literal jump.
-    if let Some(loc) = image_url_target(current_path, src, tree, offset) {
+    if let Some(loc) = image_url_target(current_path, src, tree, offset, &resolve_uri) {
         return Some(GotoDefinitionResponse::Scalar(loc));
     }
 
     let a = analysis?;
     let sym = symbol_at(a, offset)?;
     let target = sym.target.as_ref()?;
-    let loc = target_to_location(uri, src, index, target, encoding, &mut load_text)?;
+    let loc = target_to_location(
+        uri,
+        src,
+        index,
+        target,
+        encoding,
+        &mut load_text,
+        &resolve_uri,
+    )?;
     Some(GotoDefinitionResponse::Scalar(loc))
 }
 
 /// Resolve `textDocument/references` across all files in `project` (or single `analysis`).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn find_references<F>(
+pub(crate) fn find_references<F, G>(
     uri: &Url,
     src: &str,
     index: &LineIndex,
@@ -57,9 +66,11 @@ pub(crate) fn find_references<F>(
     include_declaration: bool,
     encoding: Encoding,
     mut load_text: F,
+    resolve_uri: G,
 ) -> Vec<Location>
 where
     F: FnMut(&Path) -> Option<String>,
+    G: Fn(&Path) -> Option<Url>,
 {
     let offset = index.offset(src, pos, encoding);
     let Some(a) = analysis else {
@@ -78,7 +89,7 @@ where
             let Some(file_path) = file.path.as_deref() else {
                 continue;
             };
-            let Some(file_uri) = path_to_url(file_path) else {
+            let Some(file_uri) = resolve_uri(file_path) else {
                 continue;
             };
             let Some(file_text) = load_text(file_path) else {
@@ -130,7 +141,7 @@ pub(crate) fn prepare_rename(
 
 /// Compute a workspace-wide rename edit for the symbol at `pos`.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn rename<F>(
+pub(crate) fn rename<F, G>(
     uri: &Url,
     src: &str,
     index: &LineIndex,
@@ -140,9 +151,11 @@ pub(crate) fn rename<F>(
     new_name: &str,
     encoding: Encoding,
     load_text: F,
+    resolve_uri: G,
 ) -> Result<WorkspaceEdit, String>
 where
     F: FnMut(&Path) -> Option<String>,
+    G: Fn(&Path) -> Option<Url>,
 {
     if !is_valid_lipos_ident(new_name) {
         return Err(format!(
@@ -156,7 +169,16 @@ where
         return Err(format!("`{}` cannot be renamed", sym.name));
     }
     let locs = find_references(
-        uri, src, index, analysis, project, pos, true, encoding, load_text,
+        uri,
+        src,
+        index,
+        analysis,
+        project,
+        pos,
+        true,
+        encoding,
+        load_text,
+        resolve_uri,
     );
     let mut changes: HashMap<Url, Vec<TextEdit>> = HashMap::new();
     for loc in locs {
@@ -181,20 +203,22 @@ fn symbol_at(
         .min_by_key(|s| s.span.len())
 }
 
-fn target_to_location<F>(
+fn target_to_location<F, G>(
     current_uri: &Url,
     current_src: &str,
     current_index: &LineIndex,
     target: &DefTarget,
     encoding: Encoding,
     load_text: &mut F,
+    resolve_uri: &G,
 ) -> Option<Location>
 where
     F: FnMut(&Path) -> Option<String>,
+    G: Fn(&Path) -> Option<Url>,
 {
     match &target.file {
         Some(path) => {
-            let url = path_to_url(path)?;
+            let url = resolve_uri(path)?;
             if &url == current_uri {
                 return Some(Location::new(
                     url,
@@ -215,12 +239,16 @@ where
     }
 }
 
-fn image_url_target(
+fn image_url_target<G>(
     current_path: Option<&Path>,
     src: &str,
     tree: &Tree,
     offset: usize,
-) -> Option<Location> {
+    resolve_uri: &G,
+) -> Option<Location>
+where
+    G: Fn(&Path) -> Option<Url>,
+{
     let dir = current_path?.parent()?;
     let probe = offset.min(src.len().saturating_sub(1));
     let mut node = tree.root_node().descendant_for_byte_range(probe, probe)?;
@@ -245,7 +273,7 @@ fn image_url_target(
     if !asset.is_file() {
         return None;
     }
-    let url = path_to_url(&asset)?;
+    let url = resolve_uri(&asset)?;
     Some(Location::new(
         url,
         Range::new(Position::new(0, 0), Position::new(0, 0)),

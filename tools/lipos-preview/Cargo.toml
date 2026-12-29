@@ -1,0 +1,20 @@
+[package]
+name = "lipos-preview"
+version = "0.5.2"
+edition = "2021"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+description = "Live .lipos UI preview and dynamic widget-tree evaluator for Lipos"
+repository = "https://github.com/dxsl-org/lipos"
+documentation = "https://docs.rs/lipos-preview"
+readme = "README.md"
+exclude = ["tests/**"]
+keywords = ["lipos", "ui", "preview", "hot-reload", "gui"]
+categories = ["gui", "development-tools"]
+
+[dependencies]
+lipos = { path = "../../libs/lipos", version = "0.5.2", default-features = false, features = ["image-decode", "svg", "qr"] }
+lipos-compiler = { path = "../lipos-compiler", version = "0.5.2" }
+
+[package.metadata.docs.rs]
+all-features = true

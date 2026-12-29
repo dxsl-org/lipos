@@ -25,6 +25,16 @@
   "activationEvents": [
     "onLanguage:lipos"
   ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "restrictedConfigurations": [
+        "lipos.server.path",
+        "lipos.server.extraArgs",
+        "lipos.cli.path"
+      ]
+    }
+  },
   "main": "./out/extension.js",
   "contributes": {
     "languages": [
@@ -64,6 +74,10 @@
       {
         "command": "lipos.restartServer",
         "title": "Lipos: Restart Language Server"
+      },
+      {
+        "command": "lipos.openPreview",
+        "title": "Lipos: Open Live Preview"
       }
     ],
     "configuration": {
@@ -72,7 +86,8 @@
         "lipos.server.path": {
           "type": "string",
           "default": "lipos-lsp",
-          "description": "Path to the `lipos-lsp` executable (defaults to searching PATH)."
+          "scope": "machine",
+          "description": "Path to the `lipos-lsp` executable (defaults to searching PATH and extension storage)."
         },
         "lipos.server.extraArgs": {
           "type": "array",
@@ -80,14 +95,22 @@
             "type": "string"
           },
           "default": [],
+          "scope": "machine",
           "description": "Extra CLI arguments passed to `lipos-lsp`."
+        },
+        "lipos.cli.path": {
+          "type": "string",
+          "default": "cargo-lipos",
+          "scope": "machine",
+          "description": "Path to the `cargo-lipos` CLI used for live `.lipos` previews."
         }
       }
     }
   },
   "scripts": {
     "compile": "tsc -p ./",
-    "watch": "tsc -watch -p ./"
+    "watch": "tsc -watch -p ./",
+    "package": "npm run compile && npx @vscode/vsce package"
   },
   "dependencies": {
     "vscode-languageclient": "^9.0.1"

@@ -164,6 +164,7 @@ impl<'a> Parser<'a> {
         if !self.at_word("component") {
             return self.unexpected("`component`");
         }
+        let start = self.peek().span.start;
         self.bump();
         let name = self.name("a component name")?;
         if self.at_word("inherits") {
@@ -226,6 +227,7 @@ impl<'a> Parser<'a> {
             callbacks,
             functions,
             body,
+            span: start..self.toks_end(),
         })
     }
 

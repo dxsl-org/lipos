@@ -70,6 +70,41 @@ pub struct Tooltip {
     _text: Value<String>,
 }
 
+struct TooltipBubble(Card);
+
+impl Node for TooltipBubble {
+    fn layout(&mut self, constraints: Constraints, cx: &mut crate::layout::LayoutCx<'_>) -> Size {
+        self.0.layout(constraints, cx)
+    }
+    fn measure(&mut self, constraints: Constraints, cx: &mut crate::layout::LayoutCx<'_>) -> Size {
+        self.0.measure(constraints, cx)
+    }
+    fn bounds(&self) -> Rect {
+        self.0.bounds()
+    }
+    fn paint_overflow(&self) -> f32 {
+        36.0
+    }
+    fn paint(&self, cx: &mut RenderCtx<'_>) {
+        self.0.paint(cx);
+    }
+    fn event(&mut self, event: &Event, cx: &EventCx<'_>) -> bool {
+        self.0.event(event, cx)
+    }
+    fn collect_dirty_handles(&mut self, region: DirtyRegion) -> Vec<SubscriptionHandle> {
+        self.0.collect_dirty_handles(region)
+    }
+    fn child_count(&self) -> usize {
+        self.0.child_count()
+    }
+    fn child(&self, index: usize) -> Option<&dyn Node> {
+        self.0.child(index)
+    }
+    fn child_mut(&mut self, index: usize) -> Option<&mut dyn Node> {
+        self.0.child_mut(index)
+    }
+}
+
 impl Tooltip {
     /// `child` with the hint `text`.
     pub fn new(child: impl IntoNode, text: impl Into<Value<String>>) -> Self {
@@ -77,7 +112,7 @@ impl Tooltip {
         let shown = Signal::clone(&text);
         let popup = PopupHandle::new();
         let inner = PopupAnchor::new(child).popup(&popup, move || {
-            Card::new(Text::new(shown.clone())).padding(4.0)
+            TooltipBubble(Card::new(Text::new(shown.clone())).padding(4.0))
         });
         Self {
             inner: inner.into_node(),

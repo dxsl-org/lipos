@@ -4,7 +4,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 //! Soft drop shadow.
 
-use super::{isqrt, Bgra, Canvas, RoundRect};
+use super::{Bgra, Canvas, RoundRect};
 
 /// Soft drop shadow, alpha-blended over what is already painted.
 ///
@@ -141,6 +141,7 @@ fn distance16(c: &RoundRect, offset: (i64, i64), x: i64, y: i64) -> i64 {
     let reach = i64::from(MAX_SPREAD) + r;
     let dx = (left + r - x).max(x - (left + w - 1 - r)).clamp(0, reach);
     let dy = (top + r - y).max(y - (top + h - 1 - r)).clamp(0, reach);
-    let length16 = i64::from(isqrt((256 * (dx * dx + dy * dy)) as u32));
+    let sq = 256_u64.saturating_mul((dx * dx + dy * dy) as u64);
+    let length16 = crate::isqrt64(sq) as i64;
     (length16 - 16 * r).max(0)
 }

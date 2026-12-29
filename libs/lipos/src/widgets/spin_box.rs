@@ -29,7 +29,10 @@ struct Shared {
 
 impl Shared {
     fn clamp(&self, v: i64) -> i32 {
-        v.clamp(self.minimum.get().into(), self.maximum.get().into()) as i32
+        let a = i64::from(self.minimum.get());
+        let b = i64::from(self.maximum.get());
+        let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
+        v.clamp(lo, hi) as i32
     }
 
     /// Make `v` (clamped) the value; the field shows it.

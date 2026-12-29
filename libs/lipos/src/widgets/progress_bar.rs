@@ -148,6 +148,12 @@ impl Node for ProgressBar {
         false
     }
 
+    fn accessibility(&self, node: &mut crate::access::AccessNode) {
+        node.role = Some(crate::access::AccessRole::Label);
+        let pct = libm::roundf(self.value.get().clamp(0.0, 1.0) * 100.0) as u32;
+        node.value = Some(format_pct(pct));
+    }
+
     fn collect_dirty_handles(&mut self, region: DirtyRegion) -> Vec<SubscriptionHandle> {
         let rect = self.bounds;
         let h = self.value.subscribe(move || {

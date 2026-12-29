@@ -236,6 +236,10 @@ impl Node for MenuPopup {
         self.bounds
     }
 
+    fn paint_overflow(&self) -> f32 {
+        36.0
+    }
+
     fn paint(&self, cx: &mut RenderCtx<'_>) {
         let theme = cx.theme;
         let look = theme.look();

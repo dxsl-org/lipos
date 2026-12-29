@@ -56,14 +56,14 @@ impl fmt::Display for Diagnostic {
         writeln!(f, "{file}:{}:{}: {}", self.line, self.column, self.message)?;
         let number = self.line.to_string();
         let pad = " ".repeat(number.len());
-        // The underline covers the span on this line, at least one character.
-        let width = self
+        // The underline covers the span on this line in Unicode scalar chars, at least one.
+        let rest = self
             .source_line
-            .chars()
-            .skip(self.column - 1)
-            .take(self.span.len().max(1))
-            .count()
-            .max(1);
+            .char_indices()
+            .nth(self.column.saturating_sub(1))
+            .map_or("", |(byte_idx, _)| &self.source_line[byte_idx..]);
+        let byte_len = floor_char_boundary(rest, self.span.len().min(rest.len()));
+        let width = rest[..byte_len].chars().count().max(1);
         writeln!(f, "{pad} |")?;
         writeln!(f, "{number} | {}", self.source_line)?;
         write!(

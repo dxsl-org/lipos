@@ -250,7 +250,14 @@ impl Fonts {
     /// The longest start of `range` that fits with the ellipsis after it.
     fn elided(&self, text: &str, range: Range<usize>, run: &TextRun, o: &LayoutOptions) -> Line {
         let para = &text[range.clone()];
-        let room = o.max_width - self.shape_line(ELLIPSIS, o).width;
+        let dots_w = self.shape_line(ELLIPSIS, o).width;
+        if o.max_width < dots_w {
+            return Line {
+                range: range.start..range.start,
+                run: self.shape_line("", o),
+            };
+        }
+        let room = o.max_width - dots_w;
         let mut bounds = Vec::new();
         run.advances(para.len(), &mut bounds);
         let keep = bounds

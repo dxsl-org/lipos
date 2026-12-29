@@ -362,21 +362,21 @@ pub(crate) fn ceil(text: &str, pos: usize) -> usize {
     pos
 }
 
-/// After a base character and its combining marks.
+/// After one extended grapheme cluster starting at `pos`.
 fn next_char(text: &str, pos: usize) -> usize {
+    use unicode_segmentation::UnicodeSegmentation;
     text[pos..]
-        .char_indices()
-        .skip(1)
-        .find(|&(_, c)| !is_combining_mark(c))
-        .map_or(text.len(), |(i, _)| pos + i)
+        .graphemes(true)
+        .next()
+        .map_or(text.len(), |g| pos + g.len())
 }
 
-/// Before the base character whose marks end at `pos`.
+/// Before the extended grapheme cluster ending at `pos`.
 fn prev_char(text: &str, pos: usize) -> usize {
+    use unicode_segmentation::UnicodeSegmentation;
     text[..pos]
-        .char_indices()
-        .rev()
-        .find(|&(_, c)| !is_combining_mark(c))
+        .grapheme_indices(true)
+        .next_back()
         .map_or(0, |(i, _)| i)
 }
 

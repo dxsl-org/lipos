@@ -50,6 +50,8 @@ pub struct Dialog {
     message: String,
     buttons: Vec<DialogButton>,
     bounds: Cell<Rect>,
+    focused: bool,
+    focused_button: usize,
     /// Width of the card, at most the screen width minus 32 px.
     width: Length,
     /// Height of the card.
@@ -78,6 +80,8 @@ impl Dialog {
             message: String::new(),
             buttons: Vec::new(),
             bounds: Cell::new(Rect::ZERO),
+            focused: false,
+            focused_button: 0,
             width: Length::Fixed(320.0),
             height: Length::Fixed(160.0),
         }
@@ -100,6 +104,7 @@ impl Dialog {
     }
 
     fn add_button(mut self, label: String, is_primary: bool, action: Box<dyn Fn()>) -> Self {
+        let idx = self.buttons.len();
         self.buttons.push(DialogButton {
             label,
             is_primary,
@@ -108,6 +113,9 @@ impl Dialog {
             hovered: false,
             pressed: false,
         });
+        if is_primary || self.buttons.len() == 1 {
+            self.focused_button = idx;
+        }
         self
     }
 
@@ -228,7 +236,7 @@ impl Node for Dialog {
             theme.text_secondary(),
         );
 
-        for btn in &self.buttons {
+        for (i, btn) in self.buttons.iter().enumerate() {
             let bb = btn.bounds.get();
             let (bg, fg) = if btn.is_primary {
                 let accent = theme.accent();
@@ -260,6 +268,14 @@ impl Node for Dialog {
                     &Paint::from(theme.border()),
                 );
             }
+            if self.focused && i == self.focused_button {
+                cx.canvas.stroke_round_rect(
+                    bb.inflate(2.0),
+                    shape.control(),
+                    2.0,
+                    &Paint::from(theme.accent()),
+                );
+            }
 
             let text_x = bb.x + (bb.w - cx.measure(&btn.label)) / 2.0;
             let text_y = bb.y + (bb.h - cx.line_height()) / 2.0;
@@ -285,6 +301,14 @@ impl Node for Dialog {
             return true;
         }
         match event {
+            Event::Focus => {
+                self.focused = true;
+                cx.repaint(self.bounds.get().inflate(4.0));
+            }
+            Event::Blur => {
+                self.focused = false;
+                cx.repaint(self.bounds.get().inflate(4.0));
+            }
             Event::MouseMove { pos } => {
                 for btn in &mut self.buttons {
                     btn.hovered = btn.bounds.get().contains(*pos);
@@ -293,22 +317,40 @@ impl Node for Dialog {
             Event::MousePress {
                 pos,
                 button: MouseButton::Left,
-            } => {
+            }
+            | Event::TouchBegin { pos, .. } => {
                 if self.bounds.get().contains(*pos) {
-                    for btn in &mut self.buttons {
+                    for (i, btn) in self.buttons.iter_mut().enumerate() {
                         if btn.bounds.get().contains(*pos) {
                             btn.pressed = true;
+                            self.focused_button = i;
                         }
                     }
                 } else {
-                    // Click outside → dismiss.
+                    // Click or tap outside → cancel if present, then dismiss.
+                    if let Some(cancel) = self.buttons.iter().find(|b| !b.is_primary) {
+                        (cancel.action)();
+                    }
                     cx.pop_overlay();
+                }
+            }
+            Event::TouchMove { pos, .. } => {
+                for btn in &mut self.buttons {
+                    if btn.pressed && !btn.bounds.get().contains(*pos) {
+                        btn.pressed = false;
+                    }
+                }
+            }
+            Event::TouchCancel { .. } => {
+                for btn in &mut self.buttons {
+                    btn.pressed = false;
                 }
             }
             Event::MouseRelease {
                 pos,
                 button: MouseButton::Left,
-            } => {
+            }
+            | Event::TouchEnd { pos, .. } => {
                 let mut clicked = None;
                 for (i, btn) in self.buttons.iter_mut().enumerate() {
                     if btn.pressed && clicked.is_none() && btn.bounds.get().contains(*pos) {
@@ -321,10 +363,40 @@ impl Node for Dialog {
                     cx.pop_overlay();
                 }
             }
+            Event::KeyPress { key, .. } => match key {
+                crate::event::KeyCode::Escape => {
+                    if let Some(cancel) = self.buttons.iter().find(|b| !b.is_primary) {
+                        (cancel.action)();
+                    }
+                    cx.pop_overlay();
+                }
+                crate::event::KeyCode::Tab
+                | crate::event::KeyCode::Right
+                | crate::event::KeyCode::Left => {
+                    let n = self.buttons.len();
+                    if n > 1 {
+                        let back = matches!(key, crate::event::KeyCode::Left);
+                        self.focused_button = if back {
+                            (self.focused_button + n - 1) % n
+                        } else {
+                            (self.focused_button + 1) % n
+                        };
+                        self.focused = true;
+                        cx.repaint(self.bounds.get().inflate(4.0));
+                    }
+                }
+                crate::event::KeyCode::Enter | crate::event::KeyCode::Space => {
+                    if let Some(btn) = self.buttons.get(self.focused_button) {
+                        (btn.action)();
+                        cx.pop_overlay();
+                    }
+                }
+                _ => {}
+            },
             _ => {}
         }
         if before != self.button_states() {
-            cx.repaint(self.bounds.get());
+            cx.repaint(self.bounds.get().inflate(4.0));
         }
         // Blocking overlay: consume everything so nothing leaks to root.
         true
@@ -335,7 +407,17 @@ impl Node for Dialog {
     }
 
     fn is_focusable(&self) -> bool {
-        false
+        true
+    }
+
+    fn activate(&mut self, cx: &EventCx<'_>) -> bool {
+        if let Some(btn) = self.buttons.get(self.focused_button) {
+            (btn.action)();
+            cx.pop_overlay();
+            true
+        } else {
+            false
+        }
     }
 }
 

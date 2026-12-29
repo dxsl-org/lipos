@@ -177,6 +177,26 @@ impl Node for MenuBar {
         !self.bar.menus.is_empty()
     }
 
+    fn accessibility(&self, node: &mut crate::access::AccessNode) {
+        use crate::access::{AccessNode, AccessRole};
+        node.role = Some(AccessRole::Menu);
+        node.parts = self
+            .bar
+            .titles
+            .borrow()
+            .iter()
+            .zip(&self.bar.labels)
+            .enumerate()
+            .map(|(i, (r, label))| {
+                let mut part = AccessNode::new(AccessRole::MenuItem, label.text.clone());
+                part.bounds = *r;
+                part.clickable = true;
+                part.expanded = Some(self.bar.open.get() == Some(i));
+                part
+            })
+            .collect();
+    }
+
     fn activate_mnemonic(&mut self, key: char, cx: &EventCx<'_>) -> bool {
         let Some(i) = self.bar.labels.iter().position(|l| l.key == Some(key)) else {
             return false;

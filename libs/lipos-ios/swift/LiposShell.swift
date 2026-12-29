@@ -129,8 +129,10 @@ public final class LiposView: UIView, UITextInput {
     private var autoCorrect: UITextAutocorrectionType = .default
     private var secureEntry: Bool = false
     private var imeVisible: Bool = false
+    private var lastImeFieldId: UInt64 = 0
     private var markedTextBuffer: String = ""
     private var caretRectPoints: CGRect = CGRect(x: 0, y: 0, width: 1, height: 20)
+    private var viewAttached: Bool = false
 
     public var hasText: Bool { true }
     public override var canBecomeFirstResponder: Bool { true }
@@ -222,7 +224,7 @@ public final class LiposView: UIView, UITextInput {
                 }
                 return n
             },
-            update_ime: { raw, visible, kb, ret, corr, sec, x, y, w, h in
+            update_ime: { raw, visible, kb, ret, corr, sec, x, y, w, h, fieldId in
                 guard let raw = raw else { return }
                 let proxy = Unmanaged<LiposWeakProxy>.fromOpaque(raw).takeUnretainedValue()
                 DispatchQueue.main.async {
@@ -235,7 +237,8 @@ public final class LiposView: UIView, UITextInput {
                         x: x,
                         y: y,
                         w: w,
-                        h: h
+                        h: h,
+                        fieldId: fieldId
                     )
                 }
             },
@@ -271,6 +274,14 @@ public final class LiposView: UIView, UITextInput {
             }
         )
         self.app = lipos_ios_app_create(cbs)
+        if let app = self.app {
+            // Attach eagerly before the view enters a UIWindow or receives KVO
+            // observers so `accesskit_ios::SubclassingAdapter` safely swizzles.
+            let s = Float(contentScaleFactor)
+            let w = UInt32(max(1.0, bounds.width * contentScaleFactor))
+            let h = UInt32(max(1.0, bounds.height * contentScaleFactor))
+            viewAttached = lipos_ios_attach_view(app, Unmanaged.passUnretained(self).toOpaque(), w, h, s)
+        }
         let link = CADisplayLink(target: proxy, selector: #selector(LiposWeakProxy.onDisplayLink))
         if #available(iOS 15.0, *) {
             link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
@@ -286,14 +297,20 @@ public final class LiposView: UIView, UITextInput {
             let s = Float(contentScaleFactor)
             let w = UInt32(max(1.0, bounds.width * contentScaleFactor))
             let h = UInt32(max(1.0, bounds.height * contentScaleFactor))
-            if !lipos_ios_attach_view(app, Unmanaged.passUnretained(self).toOpaque(), w, h, s) {
-                NSLog("Lipos: lipos_ios_attach_view failed")
+            if !viewAttached {
+                viewAttached = lipos_ios_attach_view(app, Unmanaged.passUnretained(self).toOpaque(), w, h, s)
+                if !viewAttached {
+                    NSLog("Lipos: lipos_ios_attach_view failed")
+                }
+            } else {
+                lipos_ios_resize(app, w, h, s)
             }
             pushAppearance()
             pushInsets()
             wakeFrame()
         } else {
             displayLink?.isPaused = true
+            viewAttached = false
             lipos_ios_detach_view(app)
         }
     }
@@ -412,8 +429,9 @@ public final class LiposView: UIView, UITextInput {
     }
 
     @objc private func keyboardWillChange(_ note: Notification) {
-        guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-        let local = convert(frame, from: nil)
+        guard let window = self.window,
+              let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+        let local = convert(frame, from: window.screen.coordinateSpace)
         keyboardBottom = max(0, bounds.height - local.minY)
         pushInsets()
     }
@@ -427,7 +445,8 @@ public final class LiposView: UIView, UITextInput {
         x: Float,
         y: Float,
         w: Float,
-        h: Float
+        h: Float,
+        fieldId: UInt64
     ) {
         let s = max(contentScaleFactor, 1.0)
         let cw = max(1.0, CGFloat(w) / s)
@@ -447,17 +466,27 @@ public final class LiposView: UIView, UITextInput {
         ][Int(max(0, min(5, ret)))]
         let nextCorr: UITextAutocorrectionType = corr ? .yes : .no
         let attrsChanged = nextKb != kbType || nextRet != retKey || nextCorr != autoCorrect || sec != secureEntry
+        let switchedField = visible && fieldId != 0 && fieldId != lastImeFieldId
         kbType = nextKb
         retKey = nextRet
         autoCorrect = nextCorr
         secureEntry = sec
         if visible {
+            if switchedField && isFirstResponder && !markedTextBuffer.isEmpty {
+                inputDelegate?.textWillChange(self)
+                inputDelegate?.selectionWillChange(self)
+                markedTextBuffer = ""
+                inputDelegate?.selectionDidChange(self)
+                inputDelegate?.textDidChange(self)
+            }
+            lastImeFieldId = fieldId
             if !isFirstResponder {
                 becomeFirstResponder()
             } else if attrsChanged {
                 reloadInputViews()
             }
         } else if imeVisible || isFirstResponder {
+            lastImeFieldId = 0
             clearMarkedText()
             resignFirstResponder()
         }

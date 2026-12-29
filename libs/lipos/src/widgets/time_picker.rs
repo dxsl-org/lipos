@@ -164,6 +164,13 @@ impl Node for TimePicker {
         self.focus.as_ref().is_some_and(crate::FocusHandle::take)
     }
 
+    fn accessibility(&self, node: &mut crate::access::AccessNode) {
+        node.role = Some(crate::access::AccessRole::Group);
+        let texts = self.texts();
+        node.value = Some(texts.join(":"));
+        node.focusable = true;
+    }
+
     fn paint(&self, cx: &mut RenderCtx<'_>) {
         let theme = cx.theme;
         let b = self.bounds;
@@ -178,7 +185,8 @@ impl Node for TimePicker {
             .stroke_round_rect(b, Radii::all(4.0), 1.0, &Paint::from(border));
         let line_h = cx.line_height();
         for (i, (r, text)) in self.parts.iter().zip(self.texts()).enumerate() {
-            if self.focused.get() && i == self.part.get() {
+            let active = self.focused.get() && i == self.part.get();
+            if active {
                 cx.canvas.fill_round_rect(
                     *r,
                     Radii::all(3.0),
@@ -186,7 +194,12 @@ impl Node for TimePicker {
                 );
             }
             let at = Point::new(r.x + 2.0, r.y + (r.h - line_h) * 0.5);
-            cx.draw_text(at, &text, theme.text_primary());
+            let fg = if active {
+                theme.list_selected_fg()
+            } else {
+                theme.text_primary()
+            };
+            cx.draw_text(at, &text, fg);
             if i == 0 {
                 let colon = Point::new(r.x + r.w, at.y);
                 cx.draw_text(colon, " : ", theme.text_secondary());

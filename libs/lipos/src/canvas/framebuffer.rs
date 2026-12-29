@@ -108,8 +108,9 @@ impl<'fb> FramebufferCanvas<'fb> {
     fn shape(rect: Rect, radii: Radii) -> Option<RoundRect> {
         let (x0, y0) = (rect.x as i32, rect.y as i32);
         let (x1, y1) = ((rect.x + rect.w) as i32, (rect.y + rect.h) as i32);
-        (x1 > x0 && y1 > y0)
-            .then(|| RoundRect::new(x0, y0, (x1 - x0) as u32, (y1 - y0) as u32, radii.pixels()))
+        let w = (i64::from(x1) - i64::from(x0)).clamp(0, i64::from(u32::MAX)) as u32;
+        let h = (i64::from(y1) - i64::from(y0)).clamp(0, i64::from(u32::MAX)) as u32;
+        (w > 0 && h > 0).then(|| RoundRect::new(x0, y0, w, h, radii.pixels()))
     }
 
     /// A rotated or skewed layer: drawn into a buffer of its own (twice, see
@@ -307,8 +308,8 @@ impl Canvas for FramebufferCanvas<'_> {
         let spread = px(shadow.blur).max(0) as u32;
         if spread == 0 {
             let moved = RoundRect::new(
-                shape.x + offset_x,
-                shape.y + offset_y,
+                shape.x.saturating_add(offset_x),
+                shape.y.saturating_add(offset_y),
                 shape.w,
                 shape.h,
                 shape.radii,

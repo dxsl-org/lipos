@@ -4,6 +4,7 @@
 //! minimised/maximised state, and its size across DPI changes.
 
 use lipos::WindowState;
+#[cfg(test)]
 use winit::dpi::PhysicalSize;
 use winit::window::Window;
 
@@ -43,6 +44,7 @@ pub(crate) fn state(window: &Window) -> WindowState {
 
 /// The physical size that keeps a window of `size` at `old` scale the same
 /// logical size at `new` scale.
+#[cfg(test)]
 pub(crate) fn scaled_size(size: PhysicalSize<u32>, old: f64, new: f64) -> PhysicalSize<u32> {
     let scale = |px: u32| ((f64::from(px) / old * new).round() as u32).max(1);
     PhysicalSize::new(scale(size.width), scale(size.height))

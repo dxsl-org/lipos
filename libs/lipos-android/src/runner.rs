@@ -50,6 +50,7 @@ fn run_session(app: AndroidApp, backend: Backend, mut session: MobileSession) {
         lipos_mobile::services::set_android_app_dirs(Some(data_dir), None);
     }
 
+    let session_id = jni_bridge::register_session();
     let waker = app.create_waker();
     session.set_waker({
         let waker = waker.clone();
@@ -176,10 +177,13 @@ fn run_session(app: AndroidApp, backend: Backend, mut session: MobileSession) {
                         if !access_tree.is_active() {
                             access_tree.activate(session.app_mut());
                         }
-                        jni_bridge::publish_access_snapshot(access_tree.snapshot_all(), scale);
+                        jni_bridge::publish_access_snapshot(access_tree.snapshot_all());
+                        if let Some(p) = &android_platform {
+                            p.notify_accessibility_changed();
+                        }
                     } else {
                         access_tree.deactivate(session.app_mut());
-                        jni_bridge::publish_access_snapshot(None, scale);
+                        jni_bridge::publish_access_snapshot(None);
                     }
                 }
                 #[cfg(feature = "accesskit")]
@@ -192,9 +196,11 @@ fn run_session(app: AndroidApp, backend: Backend, mut session: MobileSession) {
         match session.tick_frame() {
             Ok(outcome) => {
                 #[cfg(feature = "accesskit")]
-                if access_tree.is_active() {
-                    access_tree.sync_after_frame(session.app_mut());
-                    jni_bridge::publish_access_snapshot(access_tree.snapshot_all(), scale);
+                if access_tree.is_active() && access_tree.sync_after_frame(session.app_mut()) {
+                    jni_bridge::publish_access_snapshot(access_tree.snapshot_all());
+                    if let Some(p) = &android_platform {
+                        p.notify_accessibility_changed();
+                    }
                 }
                 if outcome.should_close {
                     running = false;
@@ -209,7 +215,7 @@ fn run_session(app: AndroidApp, backend: Backend, mut session: MobileSession) {
             }
         }
     }
-    jni_bridge::teardown();
+    jni_bridge::teardown(session_id);
 }
 
 fn forward_motion(me: &android_activity::input::MotionEvent<'_>, session: &mut MobileSession) {

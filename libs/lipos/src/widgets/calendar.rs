@@ -58,11 +58,20 @@ impl Calendar {
         }
     }
 
+    fn ordered_range(&self) -> (Date, Date) {
+        if self.min <= self.max {
+            (self.min, self.max)
+        } else {
+            (self.max, self.min)
+        }
+    }
+
     /// Highlight `today` and show its month when `value` is not a valid date.
     pub fn today(mut self, today: Date) -> Self {
         self.today = Some(today);
         if !self.value.get().is_valid() && today.is_valid() {
-            self.cursor.set(today.clamp(self.min, self.max));
+            let (lo, hi) = self.ordered_range();
+            self.cursor.set(today.clamp(lo, hi));
         }
         self
     }
@@ -76,16 +85,18 @@ impl Calendar {
     /// Earliest selectable date.
     pub fn minimum(mut self, min: Date) -> Self {
         self.min = min;
+        let (lo, hi) = self.ordered_range();
         let cur = *self.cursor.get();
-        self.cursor.set(cur.clamp(self.min, self.max));
+        self.cursor.set(cur.clamp(lo, hi));
         self
     }
 
     /// Latest selectable date.
     pub fn maximum(mut self, max: Date) -> Self {
         self.max = max;
+        let (lo, hi) = self.ordered_range();
         let cur = *self.cursor.get();
-        self.cursor.set(cur.clamp(self.min, self.max));
+        self.cursor.set(cur.clamp(lo, hi));
         self
     }
 
@@ -119,7 +130,8 @@ impl Calendar {
     }
 
     fn move_to(&self, d: Date) {
-        self.cursor.set(d.clamp(self.min, self.max));
+        let (lo, hi) = self.ordered_range();
+        self.cursor.set(d.clamp(lo, hi));
     }
 
     fn title_row(&self) -> Rect {
@@ -203,7 +215,8 @@ impl Node for Calendar {
 
         for col in 0..7 {
             let r = Rect::new(title.x + col as f32 * CELL, title.y + CELL, CELL, NAMES_H);
-            let wd = &self.labels.weekdays[((self.labels.first_weekday + col) % 7) as usize];
+            let wd =
+                &self.labels.weekdays[(self.labels.first_weekday + col).rem_euclid(7) as usize];
             centred(cx, r, wd, theme.text_secondary());
         }
 

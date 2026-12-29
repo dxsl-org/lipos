@@ -108,7 +108,12 @@ impl Node for Svg {
 
     fn paint(&self, cx: &mut RenderCtx<'_>) {
         let b = self.bounds;
-        let (w, h) = (libm::roundf(b.w) as u32, libm::roundf(b.h) as u32);
+        if !b.w.is_finite() || !b.h.is_finite() || b.w <= 0.0 || b.h <= 0.0 {
+            return;
+        }
+        let raw_w = libm::roundf(b.w).min(u32::MAX as f32) as u32;
+        let raw_h = libm::roundf(b.h).min(u32::MAX as f32) as u32;
+        let (w, h) = svg::clamp_svg_size(raw_w, raw_h);
         if w == 0 || h == 0 {
             return;
         }
@@ -123,13 +128,16 @@ impl Node for Svg {
             *drawn = Bitmap::from_bgra(w, h, pixels).map(|bm| (w, h, tint, bm));
         }
         if let Some((_, _, _, bitmap)) = &*drawn {
-            cx.canvas
-                .draw_bitmap(Rect::new(b.x, b.y, w as f32, h as f32), bitmap);
+            cx.canvas.draw_bitmap(Rect::new(b.x, b.y, b.w, b.h), bitmap);
         }
     }
 
     fn event(&mut self, _event: &Event, _cx: &EventCx<'_>) -> bool {
         false
+    }
+
+    fn accessibility(&self, node: &mut crate::access::AccessNode) {
+        node.role = Some(crate::access::AccessRole::Image);
     }
 
     fn collect_dirty_handles(&mut self, region: DirtyRegion) -> Vec<SubscriptionHandle> {

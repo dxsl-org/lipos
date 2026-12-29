@@ -45,7 +45,8 @@ pub(crate) fn transform(s: &str) -> Option<Affine> {
     let mut rest = s.trim();
     while !rest.is_empty() {
         let open = rest.find('(')?;
-        let close = rest.find(')')?;
+        let rel_close = rest[open + 1..].find(')')?;
+        let close = open + 1 + rel_close;
         let name = rest[..open].trim().trim_start_matches(',').trim();
         let v: alloc::vec::Vec<f32> = numbers(&rest[open + 1..close]).collect();
         let step = match (name, v.as_slice()) {

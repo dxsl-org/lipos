@@ -14,7 +14,7 @@ mod style;
 mod xml;
 
 use path::Seg;
-pub(crate) use raster::render;
+pub(crate) use raster::{clamp_svg_size, render};
 use style::{Affine, Fill};
 
 /// One painted shape.

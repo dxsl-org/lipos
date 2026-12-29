@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Safe, resumable, rate-limit-aware publisher for all 16 publishable Lipos crates.
+# Safe, resumable, rate-limit-aware publisher for all 17 publishable Lipos crates.
 # Defaults to --dry-run; pass --execute to upload to crates.io.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -17,8 +17,9 @@ CRATES=(
     lipos-macros
     # Tier 3 (core)
     lipos
-    # Tier 4 (design systems)
+    # Tier 4 (design systems & live preview)
     lipos-designs
+    lipos-preview
     # Tier 5 (desktop & mobile runtimes)
     lipos-winit
     lipos-mobile
@@ -43,7 +44,7 @@ usage() {
     cat <<'EOF'
 Usage: scripts/publish.sh [OPTIONS]
 
-Publishes all 16 publishable Lipos crates to crates.io in dependency order.
+Publishes all 17 publishable Lipos crates to crates.io in dependency order.
 Safe by default: runs in --dry-run mode unless --execute is explicitly passed.
 
 Options:
@@ -60,9 +61,9 @@ Environment:
 Examples:
   ./scripts/publish.sh --dry-run
   CARGO_REGISTRY_TOKEN=... ./scripts/publish.sh --execute
-  # After first publish, grant org team ownership on all 16 crates:
+  # After first publish, grant org team ownership on all 17 crates:
   # for c in lipos-fonts lipos-raster lipos-compiler tree-sitter-lipos lipos-text lipos-build \
-  #          lipos-macros lipos lipos-designs lipos-winit lipos-mobile lipos-webview \
+  #          lipos-macros lipos lipos-designs lipos-preview lipos-winit lipos-mobile lipos-webview \
   #          lipos-android lipos-ios cargo-lipos lipos-lsp; do
   #   cargo owner --add github:dxsl-org:<team> "$c"
   # done
@@ -122,6 +123,14 @@ if [[ "$ALLOW_DIRTY" -eq 0 ]]; then
     fi
 else
     echo "WARNING: publishing with --allow-dirty enabled" >&2
+fi
+
+if existing_tag_sha="$(git rev-parse -q --verify "refs/tags/v${VERSION}^{commit}" 2>/dev/null)"; then
+    head_sha="$(git rev-parse HEAD)"
+    if [[ "$existing_tag_sha" != "$head_sha" ]]; then
+        echo "ERROR: tag 'v$VERSION' already exists at $existing_tag_sha (HEAD is $head_sha). Bump workspace version before running --execute." >&2
+        exit 1
+    fi
 fi
 
 if [[ "${LIPOS_REQUIRE_TAG:-0}" == "1" ]]; then

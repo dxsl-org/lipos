@@ -15,8 +15,9 @@ pub(crate) const OWN: &str = "lipos://localhost";
 /// Whether `origin` (`scheme://host[:port]`) is where `url` points.
 fn same_origin(url: &str, origin: &str) -> bool {
     let origin = origin.trim_end_matches('/');
-    url.len() >= origin.len()
-        && url[..origin.len()].eq_ignore_ascii_case(origin)
+    url.as_bytes()
+        .get(..origin.len())
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(origin.as_bytes()))
         && matches!(
             url.as_bytes().get(origin.len()),
             None | Some(b'/' | b'?' | b'#')

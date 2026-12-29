@@ -1,0 +1,8 @@
+.vscode/**
+.vscode-test/**
+src/**
+tsconfig.json
+*.ts
+!out/**
+node_modules/.cache/**
+**/*.map

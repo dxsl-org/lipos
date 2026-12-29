@@ -92,3 +92,25 @@ fn missing_foreign_and_escaping_files_are_errors() {
         diags[0].message
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn asset_symlink_escaping_crate_root_is_rejected() {
+    let outside =
+        std::env::temp_dir().join(format!("lipos-asset-outside-{}.png", std::process::id()));
+    std::fs::write(&outside, b"secret").unwrap();
+    let (root, app) = project(
+        "symlink-escape",
+        "Image { source: image_url(\"icons/escape.png\"); }",
+        &[],
+    );
+    std::os::unix::fs::symlink(&outside, root.join("ui/icons/escape.png")).unwrap();
+    let diags = compile_files(&root, &[app]).expect_err("symlink asset outside crate must fail");
+    assert_eq!(diags.len(), 1, "{diags:#?}");
+    assert!(
+        diags[0].message.contains("outside the crate"),
+        "expected outside the crate error, got: {}",
+        diags[0].message
+    );
+    let _ = std::fs::remove_file(&outside);
+}

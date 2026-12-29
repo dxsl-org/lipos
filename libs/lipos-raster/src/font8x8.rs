@@ -240,7 +240,9 @@ pub fn draw_text(pixels: &mut [u8], stride: usize, x: i32, y: i32, text: &str, c
         };
         let glyph = &FONT8X8[idx];
         for row in 0..8_i32 {
-            let py = y + row;
+            let Some(py) = y.checked_add(row) else {
+                continue;
+            };
             if py < 0 {
                 continue;
             }
@@ -248,15 +250,28 @@ pub fn draw_text(pixels: &mut [u8], stride: usize, x: i32, y: i32, text: &str, c
             if mask == 0 {
                 continue;
             }
+            let Some(row_off) = (py as usize).checked_mul(stride) else {
+                continue;
+            };
             for col in 0..8_i32 {
-                if mask & (0x80u8 >> col as u32) == 0 {
+                if mask & (1u8 << col as u32) == 0 {
                     continue;
                 }
-                let px = cx + col;
+                let Some(px) = cx.checked_add(col) else {
+                    continue;
+                };
                 if px < 0 {
                     continue;
                 }
-                let off = py as usize * stride + px as usize * 4;
+                let Some(col_off) = (px as usize).checked_mul(4) else {
+                    continue;
+                };
+                if col_off.saturating_add(4) > stride {
+                    continue;
+                }
+                let Some(off) = row_off.checked_add(col_off) else {
+                    continue;
+                };
                 if off + 4 <= pixels.len() {
                     pixels[off] = b;
                     pixels[off + 1] = g;
@@ -265,6 +280,33 @@ pub fn draw_text(pixels: &mut [u8], stride: usize, x: i32, y: i32, text: &str, c
                 }
             }
         }
-        cx += 8;
+        cx = cx.saturating_add(8);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn draw_text_renders_lsb_first_unmirrored_and_clips_right_edge() {
+        let (w, h) = (10usize, 8usize);
+        let stride = w * 4;
+        let mut pixels = vec![0u8; stride * h];
+        // 'L' has its vertical stem on columns 1..=2; draw at x=0 and '/' at x=8 (partially clipped).
+        draw_text(&mut pixels, stride, 0, 0, "L/", 0xFF_FF_FF_FF);
+        // Row 1 of 'L' is 0x06 (bits 1 and 2 set -> left columns 1 and 2, NOT 5 and 6).
+        assert_ne!(pixels[stride + 4 + 3], 0, "col 1 of 'L' must be lit");
+        assert_ne!(pixels[stride + 8 + 3], 0, "col 2 of 'L' must be lit");
+        assert_eq!(pixels[stride + 20 + 3], 0, "col 5 of 'L' must be dark");
+        // Row 6 of '/' is 0x01 (bit 0 -> col 0 of '/' -> x = 8), row 0 is 0x60 (cols 5..6 -> x = 13..14 clipped).
+        assert_ne!(
+            pixels[6 * stride + 8 * 4 + 3],
+            0,
+            "bottom-left of '/' at x=8"
+        );
+        // Right-edge pixels of '/' at row 0 (x=13..14) must NOT wrap onto row 1 left edge (x=3..4).
+        assert_eq!(pixels[stride + 12 + 3], 0, "must not wrap across scanlines");
+        assert_eq!(pixels[stride + 16 + 3], 0, "must not wrap across scanlines");
     }
 }

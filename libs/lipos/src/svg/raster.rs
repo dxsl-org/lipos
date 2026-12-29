@@ -12,11 +12,45 @@ use super::path::{p, Seg, P};
 use super::style::{Affine, Fill};
 use super::SvgDoc;
 
+/// Hard upper bound on rasterized SVG pixel dimensions to prevent unbounded OOM.
+pub(crate) const MAX_SVG_SIDE: u32 = 4096;
+/// Hard upper bound on rasterized SVG total pixels (16M px = 64 MiB BGRA).
+pub(crate) const MAX_SVG_PIXELS: usize = 16_777_216;
+
+/// Clamp requested SVG raster dimensions proportionally within safety bounds.
+pub(crate) fn clamp_svg_size(w: u32, h: u32) -> (u32, u32) {
+    if w == 0 || h == 0 {
+        return (0, 0);
+    }
+    let mut fw = w as f64;
+    let mut fh = h as f64;
+    let max_side = MAX_SVG_SIDE as f64;
+    if fw > max_side || fh > max_side {
+        let s = (max_side / fw).min(max_side / fh);
+        fw *= s;
+        fh *= s;
+    }
+    let pixels = fw * fh;
+    if pixels > MAX_SVG_PIXELS as f64 {
+        let s = libm::sqrt(MAX_SVG_PIXELS as f64 / pixels);
+        fw *= s;
+        fh *= s;
+    }
+    (
+        (libm::floor(fw) as u32).clamp(1, MAX_SVG_SIDE),
+        (libm::floor(fh) as u32).clamp(1, MAX_SVG_SIDE),
+    )
+}
+
 /// `doc` drawn into a `w × h` BGRA buffer (straight alpha), scaled to fit
 /// and centred; every colour becomes `tint` (alpha kept) when given.
 pub(crate) fn render(doc: &SvgDoc, w: u32, h: u32, tint: Option<[u8; 3]>) -> Vec<u8> {
-    let (w, h) = (w as usize, h as usize);
-    let mut out = alloc::vec![0u8; w * h * 4];
+    let (cw, ch) = clamp_svg_size(w, h);
+    let (w, h) = (cw as usize, ch as usize);
+    let Some(byte_len) = w.checked_mul(h).and_then(|n| n.checked_mul(4)) else {
+        return Vec::new();
+    };
+    let mut out = alloc::vec![0u8; byte_len];
     let (vx, vy, vw, vh) = doc.view;
     if w == 0 || h == 0 || vw <= 0.0 || vh <= 0.0 {
         return out;

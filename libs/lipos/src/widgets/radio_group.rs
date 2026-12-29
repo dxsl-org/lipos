@@ -103,6 +103,31 @@ impl Node for RadioGroup {
         self.bounds.get()
     }
 
+    fn paint_overflow(&self) -> f32 {
+        4.0
+    }
+
+    fn accessibility(&self, node: &mut crate::access::AccessNode) {
+        use crate::access::{AccessNode, AccessRole};
+        node.role = Some(AccessRole::Group);
+        node.focusable = !self.rows.is_empty();
+        let selected = *self.selected.get();
+        let options = self.options.get();
+        node.parts = self
+            .rows
+            .iter()
+            .zip(options.iter())
+            .enumerate()
+            .map(|(i, (row, opt))| {
+                let mut part = AccessNode::new(AccessRole::CheckBox, opt.clone());
+                part.bounds = *row;
+                part.clickable = true;
+                part.checked = Some(i as i32 == selected);
+                part
+            })
+            .collect();
+    }
+
     fn paint(&self, cx: &mut RenderCtx<'_>) {
         let selected = *self.selected.get();
         let options = self.options.get();
@@ -159,7 +184,7 @@ impl Node for RadioGroup {
             .focus
             .as_ref()
             .map_or_else(Vec::new, |f| f.watch(&region));
-        let bounds = self.bounds.get();
+        let bounds = self.bounds.get().inflate(4.0);
         let r = region.clone();
         handles.push(self.selected.subscribe(move || r.borrow_mut().mark(bounds)));
         handles.push(

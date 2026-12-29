@@ -49,13 +49,36 @@ struct Shared {
     maximum: Cell<f32>,
     step: Cell<f32>,
     decimals: Cell<usize>,
+    editing: Cell<bool>,
     on_change: OnChange,
 }
 
 impl Shared {
+    fn range(&self) -> (f32, f32) {
+        let a = if self.minimum.get().is_finite() {
+            self.minimum.get()
+        } else {
+            f32::MIN
+        };
+        let b = if self.maximum.get().is_finite() {
+            self.maximum.get()
+        } else {
+            f32::MAX
+        };
+        if a <= b {
+            (a, b)
+        } else {
+            (b, a)
+        }
+    }
+
     fn clamp(&self, v: f32) -> f32 {
-        let lo = self.minimum.get();
-        let hi = self.maximum.get().max(lo);
+        let (lo, hi) = self.range();
+        let v = if v.is_finite() {
+            v
+        } else {
+            lo.max(0.0).min(hi)
+        };
         let c = v.clamp(lo, hi);
         let scale = match self.decimals.get().min(6) {
             0 => 1.0f64,
@@ -71,7 +94,8 @@ impl Shared {
 
     fn choose(&self, v: f32) {
         let v = self.clamp(v);
-        if (v - *self.value.get()).abs() > 1e-6 {
+        let cur = *self.value.get();
+        if !cur.is_finite() || (v - cur).abs() > 1e-6 {
             self.value.set(v);
             if let Some(cb) = &*self.on_change.borrow() {
                 cb(v);
@@ -81,11 +105,16 @@ impl Shared {
     }
 
     fn by(&self, steps: f32) {
-        let v = *self.value.get() + steps * self.step.get();
+        let cur = *self.value.get();
+        let base = if cur.is_finite() { cur } else { 0.0 };
+        let v = base + steps * self.step.get();
         self.choose(v);
     }
 
     fn show(&self) {
+        if self.editing.get() {
+            return;
+        }
         let v = *self.value.get();
         let formatted = format_fixed(v, self.decimals.get());
         if *self.text.get() != formatted {
@@ -116,10 +145,12 @@ impl NumberInput {
             .input_type(crate::platform::TextInputKind::Decimal)
             .on_edited(move |t| {
                 if let Some(v) = edited.typed(t) {
-                    let lo = edited.minimum.get();
-                    let hi = edited.maximum.get().max(lo);
-                    if v >= lo && v <= hi && (v - *edited.value.get()).abs() > 1e-6 {
+                    let (lo, hi) = edited.range();
+                    let cur = *edited.value.get();
+                    if v >= lo && v <= hi && (!cur.is_finite() || (v - cur).abs() > 1e-6) {
+                        edited.editing.set(true);
                         edited.value.set(v);
+                        edited.editing.set(false);
                         if let Some(cb) = &*edited.on_change.borrow() {
                             cb(v);
                         }
@@ -156,6 +187,7 @@ impl NumberInput {
             maximum: Cell::new(100.0),
             step: Cell::new(1.0),
             decimals: Cell::new(2),
+            editing: Cell::new(false),
             on_change: RefCell::new(None),
         });
         let inner = Self::build_inner(&shared, None);
@@ -264,6 +296,10 @@ impl Node for NumberInput {
                 self.shared.by(if *delta_y > 0.0 { 1.0 } else { -1.0 });
                 return true;
             }
+        }
+        if matches!(event, Event::Blur) {
+            self.shared.editing.set(false);
+            self.shared.show();
         }
         self.inner.event(event, cx)
     }

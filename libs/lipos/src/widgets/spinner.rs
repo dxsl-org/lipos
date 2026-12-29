@@ -110,6 +110,15 @@ impl Node for Spinner {
         self.bounds.get()
     }
 
+    fn accessibility(&self, node: &mut crate::access::AccessNode) {
+        node.role = Some(crate::access::AccessRole::Label);
+        node.label = alloc::string::String::from("Loading");
+        if let Some(p) = &self.progress {
+            let pct = libm::roundf(p.get().clamp(0.0, 1.0) * 100.0) as u32;
+            node.value = Some(alloc::format!("{pct}%"));
+        }
+    }
+
     fn paint(&self, cx: &mut RenderCtx<'_>) {
         let b = self.bounds.get();
         let side = b.w.min(b.h);

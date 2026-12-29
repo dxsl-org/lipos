@@ -57,6 +57,21 @@ fn grown(r: Rect, by: f32) -> Rect {
     Rect::new(r.x - by, r.y - by, r.w + 2.0 * by, r.h + 2.0 * by)
 }
 
+/// Smallest rectangle covering both `a` and `b` (ignoring empty rects).
+fn union_rect(a: Rect, b: Rect) -> Rect {
+    if a.w <= 0.0 || a.h <= 0.0 {
+        return b;
+    }
+    if b.w <= 0.0 || b.h <= 0.0 {
+        return a;
+    }
+    let x0 = a.x.min(b.x);
+    let y0 = a.y.min(b.y);
+    let x1 = (a.x + a.w).max(b.x + b.w);
+    let y1 = (a.y + a.h).max(b.y + b.h);
+    Rect::new(x0, y0, x1 - x0, y1 - y0)
+}
+
 /// How far `outer` reaches past `inner` on its farthest side.
 fn beyond(outer: Rect, inner: Rect) -> f32 {
     let sides = [
@@ -157,7 +172,10 @@ impl Node for Transform {
             frame,
         } = cx;
         let child = &self.child;
-        canvas.paint_layer(self.child_bounds.get(), &style, &mut |canvas| {
+        let current_child_bounds = grown(child.bounds(), crate::tree::paint_overflow(&**child));
+        let paint_bounds = union_rect(self.child_bounds.get(), current_child_bounds);
+        self.child_bounds.set(paint_bounds);
+        canvas.paint_layer(paint_bounds, &style, &mut |canvas| {
             let mut sub = RenderCtx {
                 canvas,
                 font,
@@ -187,8 +205,14 @@ impl Node for Transform {
 
     fn child_region(&self, region: &DirtyRegion) -> Option<DirtyRegion> {
         let matrix = Rc::clone(&self.matrix);
+        let child_bounds = Rc::clone(&self.child_bounds);
+        let drawn = Rc::clone(&self.drawn);
         Some(DirtyRect::forwarding(Rc::clone(region), move |r| {
-            matrix.get().map_rect(r)
+            let expanded = union_rect(child_bounds.get(), r);
+            child_bounds.set(expanded);
+            let mapped = matrix.get().map_rect(r);
+            drawn.set(union_rect(drawn.get(), mapped));
+            mapped
         }))
     }
 

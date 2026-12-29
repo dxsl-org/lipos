@@ -6,7 +6,7 @@
 //! so all files of one project go into one Rust module and share one
 //! namespace; a name declared in two files is an error.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
 
 use crate::diagnostic::Diagnostic;
@@ -53,7 +53,19 @@ struct Unit {
 /// Every problem in every file: syntax, imports (missing files, paths outside
 /// `root`, cycles, unknown names), and each file's own errors.
 pub fn compile_files(root: &Path, files: &[PathBuf]) -> Result<Vec<Compiled>, Vec<Diagnostic>> {
-    let mut loader = |p: &Path| std::fs::read_to_string(p);
+    let canon_root = std::fs::canonicalize(root).ok();
+    let mut loader = |p: &Path| -> std::io::Result<String> {
+        if let Some(canon_root) = &canon_root {
+            let canon = std::fs::canonicalize(p)?;
+            if !canon.starts_with(canon_root) {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    "path resolves outside the crate root",
+                ));
+            }
+        }
+        std::fs::read_to_string(p)
+    };
     let (units, compiled, diags) = run_project(root, files, &mut loader, true);
     let _ = units;
     if diags.is_empty() {
@@ -166,6 +178,7 @@ fn run_project(
         units[i].deps = deps;
     }
     let order = topological(&mut units, &mut diags);
+    check_cross_file_component_cycles(&mut units, &mut diags);
     let mut exports: HashMap<usize, Exports> = HashMap::new();
     let mut imported_by_unit: HashMap<usize, Imported> = HashMap::new();
     let mut declared: HashMap<String, String> = HashMap::new();
@@ -370,10 +383,126 @@ fn resolve_with(
     if !target.starts_with(root) {
         return Err(format!("`{path}` is outside the crate"));
     }
+    if let (Ok(canon_root), Ok(canon_target)) =
+        (std::fs::canonicalize(root), std::fs::canonicalize(&target))
+    {
+        if !canon_target.starts_with(&canon_root) {
+            return Err(format!("`{path}` is outside the crate"));
+        }
+    }
     if !target.is_file() && load(&target).is_err() {
         return Err(format!("no file `{path}` next to this one"));
     }
     Ok(target)
+}
+
+/// White/Gray/Black DFS across all parsed units to catch multi-file component
+/// containment cycles (same-file-only cycles are reported in `lower`).
+fn check_cross_file_component_cycles(units: &mut [Unit], diags: &mut Vec<Diagnostic>) {
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Color {
+        White,
+        Gray,
+        Black,
+    }
+    let mut nodes: Vec<(usize, String)> = Vec::new();
+    let mut node_index: HashMap<(usize, String), usize> = HashMap::new();
+    for (u_idx, unit) in units.iter().enumerate() {
+        let Some(file) = &unit.file else { continue };
+        for comp in &file.components {
+            let key = (u_idx, comp.name.text.clone());
+            node_index.entry(key.clone()).or_insert_with(|| {
+                let id = nodes.len();
+                nodes.push(key);
+                id
+            });
+        }
+    }
+    let mut edges: Vec<Vec<(usize, std::ops::Range<usize>)>> = vec![Vec::new(); nodes.len()];
+    for (u_idx, unit) in units.iter().enumerate() {
+        let Some(file) = &unit.file else { continue };
+        let mut imported_from: HashMap<&str, usize> = HashMap::new();
+        for (im, dep) in file.imports.iter().zip(&unit.deps) {
+            let Some(dep_idx) = dep else { continue };
+            for name in &im.names {
+                imported_from.insert(name.text.as_str(), *dep_idx);
+            }
+        }
+        for comp in &file.components {
+            let Some(&from_id) = node_index.get(&(u_idx, comp.name.text.clone())) else {
+                continue;
+            };
+            let mut seen = HashSet::new();
+            for (ref_name, span) in lower::component_refs(&comp.body) {
+                let target_id = node_index
+                    .get(&(u_idx, ref_name.clone()))
+                    .copied()
+                    .or_else(|| {
+                        let &dep_idx = imported_from.get(ref_name.as_str())?;
+                        node_index.get(&(dep_idx, ref_name)).copied()
+                    });
+                if let Some(tid) = target_id {
+                    if seen.insert(tid) {
+                        edges[from_id].push((tid, span));
+                    }
+                }
+            }
+        }
+    }
+
+    fn dfs(
+        u: usize,
+        nodes: &[(usize, String)],
+        edges: &[Vec<(usize, std::ops::Range<usize>)>],
+        color: &mut [Color],
+        stack: &mut Vec<usize>,
+        units: &mut [Unit],
+        diags: &mut Vec<Diagnostic>,
+    ) {
+        color[u] = Color::Gray;
+        stack.push(u);
+        for (v, span) in &edges[u] {
+            match color[*v] {
+                Color::Gray => {
+                    let pos = stack.iter().position(|&x| x == *v).unwrap_or(0);
+                    let spans_multiple_files =
+                        stack[pos..].iter().any(|&idx| nodes[idx].0 != nodes[u].0);
+                    if spans_multiple_files {
+                        let mut cycle: Vec<&str> = stack[pos..]
+                            .iter()
+                            .map(|&idx| nodes[idx].1.as_str())
+                            .collect();
+                        cycle.push(nodes[*v].1.as_str());
+                        let u_unit = nodes[u].0;
+                        let diag = at(
+                            &units[u_unit].src,
+                            &units[u_unit].relative,
+                            span.clone(),
+                            format!(
+                                "component `{}` cannot contain itself: {}",
+                                nodes[*v].1,
+                                cycle.join(" → ")
+                            ),
+                        );
+                        diags.push(diag.clone());
+                        units[u_unit].diags.push(diag);
+                    }
+                }
+                Color::White => dfs(*v, nodes, edges, color, stack, units, diags),
+                Color::Black => {}
+            }
+        }
+        stack.pop();
+        color[u] = Color::Black;
+    }
+
+    let mut color = vec![Color::White; nodes.len()];
+    let mut stack = Vec::new();
+    for i in 0..nodes.len() {
+        if color[i] == Color::White {
+            dfs(i, &nodes, &edges, &mut color, &mut stack, units, diags);
+        }
+    }
 }
 
 fn relative(root: &Path, path: &Path) -> String {

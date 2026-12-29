@@ -53,6 +53,11 @@ fn symbols_from_analysis(
     let mut out = Vec::new();
     for t in &analysis.types {
         let sel = index.range(src, t.name_span.clone(), encoding);
+        let full = if t.span.start <= t.name_span.start && t.span.end >= t.name_span.end {
+            index.range(src, t.span.clone(), encoding)
+        } else {
+            sel
+        };
         let (kind, children) = match &t.kind {
             TypeDeclKind::Struct(fields) => {
                 let kids = fields
@@ -88,7 +93,7 @@ fn symbols_from_analysis(
             t.name.clone(),
             t.external.then(|| "extern".to_string()),
             kind,
-            sel,
+            full,
             sel,
             children,
         ));
@@ -96,6 +101,11 @@ fn symbols_from_analysis(
 
     for c in &analysis.components {
         let sel = index.range(src, c.name_span.clone(), encoding);
+        let full = if c.span.start <= c.name_span.start && c.span.end >= c.name_span.end {
+            index.range(src, c.span.clone(), encoding)
+        } else {
+            sel
+        };
         let mut children = Vec::new();
         for p in &c.properties {
             let r = index.range(src, p.name_span.clone(), encoding);
@@ -148,7 +158,7 @@ fn symbols_from_analysis(
             c.name.clone(),
             c.slotted.then(|| "slotted".to_string()),
             SymbolKind::CLASS,
-            sel,
+            full,
             sel,
             Some(children),
         ));

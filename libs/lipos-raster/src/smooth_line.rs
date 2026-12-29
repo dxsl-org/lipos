@@ -41,7 +41,9 @@ impl Canvas<'_> {
             let near = ((1.0 - frac) * 256.0 + 0.5) as u32;
             let base = base as i64;
             self.dot(steep, u, base, near.min(256), color);
-            self.dot(steep, u, base + 1, 256 - near.min(256), color);
+            if let Some(next) = base.checked_add(1) {
+                self.dot(steep, u, next, 256 - near.min(256), color);
+            }
         }
     }
 

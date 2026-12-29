@@ -108,6 +108,26 @@ impl Node for TabBar {
         self.bounds.get()
     }
 
+    fn accessibility(&self, node: &mut crate::access::AccessNode) {
+        use crate::access::{AccessNode, AccessRole};
+        node.role = Some(AccessRole::Group);
+        let b = self.bounds.get();
+        let current = self.selection.borrow().index();
+        node.parts = self
+            .titles
+            .iter()
+            .zip(self.spans.borrow().iter())
+            .enumerate()
+            .map(|(i, (title, &(x, w)))| {
+                let mut part = AccessNode::new(AccessRole::Button, title.get().clone());
+                part.bounds = Rect::new(x, b.y, w, b.h);
+                part.clickable = true;
+                part.selected = Some(i == current);
+                part
+            })
+            .collect();
+    }
+
     fn paint(&self, cx: &mut RenderCtx<'_>) {
         let b = self.bounds.get();
         let current = self.selection.borrow().index();

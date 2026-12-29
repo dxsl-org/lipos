@@ -838,10 +838,14 @@ impl Node for TextEdit {
 
     fn paint_overflow(&self) -> f32 {
         if self.touch_handles.get() && self.focused.get() {
-            HANDLE_OVERFLOW
+            HANDLE_OVERFLOW.max(4.0)
         } else {
-            0.0
+            4.0
         }
+    }
+
+    fn retired(&mut self) {
+        self.preedit = None;
     }
 
     fn paint(&self, cx: &mut RenderCtx<'_>) {
@@ -888,6 +892,7 @@ impl Node for TextEdit {
                 autocapitalize: AutoCapitalize::None,
                 surrounding_text: String::new(),
                 selection_utf8: (0, 0),
+                field_id: 0,
             });
         }
         let text = self.text.get();
@@ -901,6 +906,7 @@ impl Node for TextEdit {
             autocapitalize: self.autocapitalize,
             surrounding_text,
             selection_utf8,
+            field_id: 0,
         })
     }
 
@@ -934,12 +940,17 @@ impl Node for TextEdit {
         });
         let mark = region.clone();
         let mark_ann = region.clone();
+        let mark_ph = region.clone();
+        let dirty_bounds = bounds.inflate(4.0);
         let mut handles = alloc::vec![
             self.text.subscribe(move || {
-                mark.borrow_mut().mark_measure(bounds, probe.clone());
+                mark.borrow_mut().mark_measure(dirty_bounds, probe.clone());
             }),
             self.annotations.subscribe(move || {
-                mark_ann.borrow_mut().mark(bounds);
+                mark_ann.borrow_mut().mark(dirty_bounds);
+            }),
+            self.placeholder.subscribe(move || {
+                mark_ph.borrow_mut().mark(dirty_bounds);
             }),
         ];
         if let Some(min_h) = &self.min_height {
@@ -958,7 +969,7 @@ impl Node for TextEdit {
             self.shared
                 .borrow()
                 .revision
-                .subscribe(move || r.borrow_mut().mark(bounds)),
+                .subscribe(move || r.borrow_mut().mark(dirty_bounds)),
         );
         handles
     }

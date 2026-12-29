@@ -300,11 +300,28 @@ impl<T: Clone + 'static> Node for TableView<T> {
         input::event(self, event, cx)
     }
 
+    fn accessibility(&self, node: &mut crate::access::AccessNode) {
+        node.role = Some(crate::access::AccessRole::Table);
+        node.focusable = true;
+    }
+
     fn collect_dirty_handles(&mut self, region: DirtyRegion) -> Vec<SubscriptionHandle> {
         let bounds = self.bounds;
-        let (r1, r2) = (region.clone(), region.clone());
+        let (r1, r2, r3) = (region.clone(), region.clone(), region.clone());
         let revision = ModelRc::revision_of(&self.rows);
+        let current_for_swap = Signal::clone(&self.current);
+        let rows_for_swap = self.rows.clone();
         let mut handles = alloc::vec![
+            self.rows.subscribe(move || {
+                let len = rows_for_swap.get().len() as i32;
+                let cur = *current_for_swap.get();
+                if cur >= len {
+                    current_for_swap.set(if len > 0 { len - 1 } else { -1 });
+                }
+                let mut reg = r3.borrow_mut();
+                reg.mark(bounds);
+                reg.request_layout();
+            }),
             revision.subscribe(move || r1.borrow_mut().mark(bounds)),
             self.current.subscribe(move || r2.borrow_mut().mark(bounds)),
         ];

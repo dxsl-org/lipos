@@ -40,33 +40,45 @@ struct DiffLine {
     text: String,
 }
 
-fn parse_hunk_starts(line: &str) -> Option<(u32, u32)> {
+fn parse_hunk_header(line: &str) -> Option<(u32, u32, u32, u32)> {
     let rest = line.strip_prefix("@@ -")?;
     let space = rest.find(' ')?;
     let old_part = &rest[..space];
-    let old_start = old_part.split(',').next()?.parse::<u32>().ok()?;
+    let mut old_it = old_part.split(',');
+    let old_start = old_it.next()?.parse::<u32>().ok()?;
+    let old_count = old_it.next().map_or(Some(1), |s| s.parse::<u32>().ok())?;
     let after_plus = rest[space + 1..].strip_prefix('+')?;
     let end = after_plus.find(' ').unwrap_or(after_plus.len());
-    let new_start = after_plus[..end].split(',').next()?.parse::<u32>().ok()?;
-    Some((old_start, new_start))
+    let new_part = &after_plus[..end];
+    let mut new_it = new_part.split(',');
+    let new_start = new_it.next()?.parse::<u32>().ok()?;
+    let new_count = new_it.next().map_or(Some(1), |s| s.parse::<u32>().ok())?;
+    Some((old_start, old_count, new_start, new_count))
 }
 
 fn parse_unified_diff(src: &str) -> Vec<DiffLine> {
     let mut lines = Vec::new();
     let mut old_ln = 1u32;
     let mut new_ln = 1u32;
+    let mut old_rem = 0u32;
+    let mut new_rem = 0u32;
     for raw in src.lines() {
-        if raw.starts_with("diff ") || raw.starts_with("--- ") || raw.starts_with("+++ ") {
+        let in_hunk = old_rem > 0 || new_rem > 0;
+        if !in_hunk
+            && (raw.starts_with("diff ") || raw.starts_with("--- ") || raw.starts_with("+++ "))
+        {
             lines.push(DiffLine {
                 kind: DiffLineKind::Header,
                 old_no: None,
                 new_no: None,
                 text: String::from(raw),
             });
-        } else if raw.starts_with("@@") {
-            if let Some((o, n)) = parse_hunk_starts(raw) {
+        } else if !in_hunk && raw.starts_with("@@") {
+            if let Some((o, oc, n, nc)) = parse_hunk_header(raw) {
                 old_ln = o;
+                old_rem = oc;
                 new_ln = n;
+                new_rem = nc;
             }
             lines.push(DiffLine {
                 kind: DiffLineKind::Hunk,
@@ -82,6 +94,7 @@ fn parse_unified_diff(src: &str) -> Vec<DiffLine> {
                 text: String::from(raw),
             });
             new_ln = new_ln.saturating_add(1);
+            new_rem = new_rem.saturating_sub(1);
         } else if raw.starts_with('-') {
             lines.push(DiffLine {
                 kind: DiffLineKind::Remove,
@@ -90,6 +103,14 @@ fn parse_unified_diff(src: &str) -> Vec<DiffLine> {
                 text: String::from(raw),
             });
             old_ln = old_ln.saturating_add(1);
+            old_rem = old_rem.saturating_sub(1);
+        } else if raw.starts_with('\\') {
+            lines.push(DiffLine {
+                kind: DiffLineKind::Context,
+                old_no: None,
+                new_no: None,
+                text: String::from(raw),
+            });
         } else {
             lines.push(DiffLine {
                 kind: DiffLineKind::Context,
@@ -99,6 +120,8 @@ fn parse_unified_diff(src: &str) -> Vec<DiffLine> {
             });
             old_ln = old_ln.saturating_add(1);
             new_ln = new_ln.saturating_add(1);
+            old_rem = old_rem.saturating_sub(1);
+            new_rem = new_rem.saturating_sub(1);
         }
     }
     lines
@@ -232,11 +255,28 @@ impl DiffView {
         (total - self.bounds.get().h).max(0.0)
     }
 
+    fn max_scroll_x(&self) -> f32 {
+        let gutter = if self.show_line_numbers {
+            GUTTER_W
+        } else {
+            0.0
+        };
+        let viewport_w = (self.bounds.get().w - gutter - 16.0).max(0.0);
+        let max_chars = self
+            .parsed
+            .iter()
+            .map(|l| l.text.chars().count())
+            .max()
+            .unwrap_or(0);
+        // Approximate 8 px per monospace character at 12 px font size with headroom.
+        ((max_chars as f32 * 8.0) - viewport_w).max(0.0)
+    }
+
     fn apply_touch_step(&self) {
         if self.touch.has_step() {
             let step = self.touch.take_step();
             let (bx, by) = (self.scroll_x.get(), self.scroll_y.get());
-            let nx = (bx - step.x).max(0.0);
+            let nx = (bx - step.x).clamp(0.0, self.max_scroll_x());
             let ny = (by - step.y).clamp(0.0, self.max_scroll_y());
             self.scroll_x.set(nx);
             self.scroll_y.set(ny);
@@ -361,6 +401,8 @@ impl Node for DiffView {
                 );
             }
             let run = cx.font.fonts().shape(&line.text, opts.font, opts.px);
+            let code_clip = Rect::new(b.x + gutter, b.y, (b.w - gutter).max(0.0), b.h);
+            cx.canvas.push_clip(code_clip, crate::canvas::Radii::ZERO);
             cx.draw_run(
                 Point::new(
                     b.x + gutter + 8.0 - scroll_x,
@@ -369,6 +411,7 @@ impl Node for DiffView {
                 &run,
                 fg,
             );
+            cx.canvas.pop_clip();
         }
 
         if self.show_line_numbers {
@@ -401,7 +444,8 @@ impl Node for DiffView {
                 };
                 self.scroll_y
                     .set((self.scroll_y.get() + dy).clamp(0.0, self.max_scroll_y()));
-                self.scroll_x.set((self.scroll_x.get() + dx).max(0.0));
+                self.scroll_x
+                    .set((self.scroll_x.get() + dx).clamp(0.0, self.max_scroll_x()));
                 cx.repaint(b);
                 true
             }
@@ -415,7 +459,8 @@ impl Node for DiffView {
                 {
                     TouchScrollAction::CancelChildAndScroll { delta, .. }
                     | TouchScrollAction::Scroll(delta) => {
-                        self.scroll_x.set((self.scroll_x.get() - delta.x).max(0.0));
+                        self.scroll_x
+                            .set((self.scroll_x.get() - delta.x).clamp(0.0, self.max_scroll_x()));
                         self.scroll_y
                             .set((self.scroll_y.get() - delta.y).clamp(0.0, self.max_scroll_y()));
                         cx.repaint(b);

@@ -110,6 +110,16 @@ impl Rect {
         }
     }
 
+    /// Expand this rect outward by `by` on every side.
+    pub(crate) fn inflate(self, by: f32) -> Self {
+        Self {
+            x: self.x - by,
+            y: self.y - by,
+            w: (self.w + by * 2.0).max(0.0),
+            h: (self.h + by * 2.0).max(0.0),
+        }
+    }
+
     /// Whether `p` lies inside; left/top edges are inclusive, right/bottom exclusive.
     pub fn contains(self, p: Point) -> bool {
         p.x >= self.x && p.x < self.x + self.w && p.y >= self.y && p.y < self.y + self.h

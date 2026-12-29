@@ -16,6 +16,7 @@ members = [
     "tools/lipos-build",
     "tools/lipos-eject-tests",
     "tools/cargo-lipos",
+    "tools/lipos-preview",
     "tools/tree-sitter-lipos",
     "tools/lipos-lsp",
     "examples",

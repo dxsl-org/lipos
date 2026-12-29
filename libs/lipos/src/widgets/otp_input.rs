@@ -120,7 +120,7 @@ impl OtpInput {
             if ch.is_control() || ch.is_whitespace() {
                 continue;
             }
-            let idx = self.active.min(self.length - 1);
+            let idx = self.active.min(chars.len()).min(self.length - 1);
             if idx < chars.len() {
                 chars[idx] = ch;
             } else {
@@ -160,9 +160,10 @@ impl Node for OtpInput {
         let ts = Self::cell_style();
         let o = cx.font.options(&ts);
 
+        let eff_active = self.active.min(chars.len()).min(self.length - 1);
         for i in 0..self.length {
             let cell = self.cell_rect(i);
-            let is_active = self.focused && self.active == i;
+            let is_active = self.focused && eff_active == i;
             let bg = if is_active {
                 theme.input_focused_bg()
             } else {
@@ -206,8 +207,9 @@ impl Node for OtpInput {
     }
 
     fn text_input_area(&self) -> Option<Rect> {
+        let len = self.text.get().chars().count();
         self.focused
-            .then(|| self.cell_rect(self.active.min(self.length - 1)))
+            .then(|| self.cell_rect(self.active.min(len).min(self.length - 1)))
     }
 
     fn text_input_config(&self) -> Option<crate::platform::TextInputConfig> {

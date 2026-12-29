@@ -281,3 +281,65 @@ fn imports_resolve_inside_the_crate_without_cycles() {
         "`D` is imported; give this one another name",
     );
 }
+
+#[test]
+fn cross_file_mutual_component_recursion_is_reported() {
+    let root = project(
+        "cross-cycle",
+        &[
+            (
+                "ui/a.lipos",
+                "import { B } from \"b.lipos\";\ncomponent A { B { } }\n",
+            ),
+            (
+                "ui/b.lipos",
+                "import { A } from \"a.lipos\";\ncomponent B { A { } }\n",
+            ),
+        ],
+    );
+    let errors = import_errors(&root, "ui/a.lipos");
+    assert!(
+        errors
+            .iter()
+            .any(|(_, m)| m.contains("cannot contain itself: A → B → A")),
+        "expected cross-file component recursion error, got: {errors:?}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn symlink_escaping_crate_root_is_rejected() {
+    let outside = std::env::temp_dir().join(format!(
+        "lipos-symlink-outside-{}.lipos",
+        std::process::id()
+    ));
+    std::fs::write(&outside, "component Secret { Text { } }\n").unwrap();
+    let root = project(
+        "symlink-import",
+        &[(
+            "ui/app.lipos",
+            "import { Secret } from \"escape.lipos\";\ncomponent App { Secret { } }\n",
+        )],
+    );
+    let link = root.join("ui/escape.lipos");
+    std::os::unix::fs::symlink(&outside, &link).unwrap();
+
+    let errors = import_errors(&root, "ui/app.lipos");
+    assert!(
+        errors
+            .iter()
+            .any(|(f, m)| f == "ui/app.lipos" && m.contains("outside the crate")),
+        "expected symlink escape error, got: {errors:?}"
+    );
+
+    // Also reject a direct entry file that symlinks outside the crate root.
+    let direct_diags = compile_files(&root, &[link]).expect_err("entry symlink must fail");
+    assert!(
+        direct_diags
+            .iter()
+            .any(|d| d.message.contains("outside the crate")),
+        "expected outside-root error for entry symlink, got: {direct_diags:#?}"
+    );
+
+    let _ = std::fs::remove_file(&outside);
+}

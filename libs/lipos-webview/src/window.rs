@@ -238,9 +238,10 @@ impl Shared {
         }
     }
 
-    /// The page started or finished loading: scripts wait for it, then run.
-    fn page_load(&self, event: PageLoadEvent) {
-        self.loaded.set(matches!(event, PageLoadEvent::Finished));
+    /// The page started or finished loading: scripts wait for our own origin, then run.
+    fn page_load(&self, event: PageLoadEvent, url: &str) {
+        self.loaded
+            .set(matches!(event, PageLoadEvent::Finished) && nav::own(url));
         if !self.loaded.get() {
             return;
         }
@@ -372,26 +373,35 @@ fn configure(spec: WebviewBuilder, shared: &Rc<Shared>) -> Result<WebViewBuilder
             protocol::respond(&content, request.uri().path(), &csp, on_request.as_ref())
         })
         .with_url(START_URL)
-        .with_navigation_handler(move |url| nav::allowed(&url, &allowed))
+        .with_navigation_handler(move |url| {
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                nav::allowed(&url, &allowed)
+            }))
+            .unwrap_or(false)
+        })
         .with_new_window_req_handler(|_url, _features| NewWindowResponse::Deny)
         .with_download_started_handler(|_url, _path| false)
         .with_permission_handler(|_kind| PermissionResponse::Deny)
         .with_devtools(cfg!(debug_assertions))
-        .with_on_page_load_handler(move |event, _url| {
-            if let Some(shared) = loads.upgrade() {
-                shared.page_load(event);
-            }
+        .with_on_page_load_handler(move |event, url| {
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                if let Some(shared) = loads.upgrade() {
+                    shared.page_load(event, &url);
+                }
+            }));
         })
         .with_ipc_handler(move |request| {
-            // Only the window's own content speaks to the app (not a page
-            // an allowed origin led to).
-            if !nav::own(&request.uri().to_string()) {
-                return;
-            }
-            let text = request.into_body();
-            if let (Some(f), true) = (&on_message, text.len() <= bridge::MAX_MESSAGE) {
-                f(text);
-            }
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                // Only the window's own content speaks to the app (not a page
+                // an allowed origin led to).
+                if !nav::own(&request.uri().to_string()) {
+                    return;
+                }
+                let text = request.into_body();
+                if let (Some(f), true) = (&on_message, text.len() <= bridge::MAX_MESSAGE) {
+                    f(text);
+                }
+            }));
         });
     if let Some(rgba) = bg {
         builder = builder.with_background_color(rgba);
@@ -462,8 +472,13 @@ mod tests {
     fn posts_wait_for_the_page_to_load() {
         let shared = Shared::default();
         shared.run(String::from("1"));
-        shared.page_load(wry::PageLoadEvent::Started);
+        shared.page_load(wry::PageLoadEvent::Started, super::START_URL);
         assert_eq!(shared.queued.borrow().len(), 1, "kept while the page loads");
+        shared.page_load(wry::PageLoadEvent::Finished, "https://docs.example.org/");
+        assert!(
+            !shared.loaded.get(),
+            "external allow_origin pages must never receive host post/eval scripts"
+        );
         shared.closed.set(true);
         shared.run(String::from("2"));
         assert_eq!(

@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: MIT OR Apache-2.0
-; Indentation queries for `.lipos`.
+; Zed indentation queries for `.lipos`.
 
 [
   (component_declaration)
@@ -19,21 +19,10 @@
   (handler_parameters)
   (import_declaration)
   (rust_block)
-] @indent.begin
+] @indent
 
 [
   "}"
   ")"
   "]"
-] @indent.branch
-
-[
-  "}"
-  ")"
-  "]"
-] @indent.end
-
-[
-  (line_comment)
-  (block_comment)
-] @indent.ignore
+] @outdent

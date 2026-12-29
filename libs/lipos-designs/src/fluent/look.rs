@@ -154,9 +154,16 @@ impl Look for FluentLook {
     ) {
         let theme = cx.theme;
         let t = theme.metrics().track_thickness;
-        let line = |r: Rect| Rect::new(r.x, r.y + (r.h - t) * 0.5, r.w, t);
+        let vertical = track.h > track.w;
+        let line = |r: Rect| {
+            if vertical {
+                Rect::new(r.x + (r.w - t) * 0.5, r.y, t, r.h)
+            } else {
+                Rect::new(r.x, r.y + (r.h - t) * 0.5, r.w, t)
+            }
+        };
         fill(cx, line(track), t * 0.5, theme.slider_track());
-        if filled.w > 0.0 {
+        if (vertical && filled.h > 0.0) || (!vertical && filled.w > 0.0) {
             fill(cx, line(filled), t * 0.5, theme.accent());
         }
         let d = theme.metrics().thumb_radius * 2.0;

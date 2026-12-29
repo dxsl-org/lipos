@@ -20,9 +20,10 @@ or in `.lipos` markup compiled to that Rust at build time (or inline with `lipos
 | [`lipos-mobile`](libs/lipos-mobile) | Shared mobile runtime: suspendable presenters (`softbuffer`/`wgpu`), AccessKit, OS services | MIT OR Apache-2.0 |
 | [`lipos-android`](libs/lipos-android) | Native Android adapter: `android-activity` (`GameActivity`) + thin Kotlin bridge | MIT OR Apache-2.0 |
 | [`lipos-ios`](libs/lipos-ios) | Native iOS adapter: C-ABI + `accesskit_ios` + thin Swift `UIKit`/`CAMetalLayer` shell | MIT OR Apache-2.0 |
-| [`cargo-lipos`](tools/cargo-lipos) | Mobile CLI subcommand (`cargo lipos mobile doctor \| init \| build \| dev`) | MIT OR Apache-2.0 |
+| [`cargo-lipos`](tools/cargo-lipos) | CLI subcommand (`cargo lipos fmt \| preview \| mobile doctor \| init \| build \| dev`) | MIT OR Apache-2.0 |
+| [`lipos-preview`](tools/lipos-preview) | Live `.lipos` UI evaluator for instant hot-reload preview and playgrounds | MIT OR Apache-2.0 |
 | [`tree-sitter-lipos`](tools/tree-sitter-lipos) | Tree-sitter grammar, C11 external scanner, and editor queries for `.lipos` | MIT OR Apache-2.0 |
-| [`lipos-lsp`](tools/lipos-lsp) | Language Server Protocol (LSP) server for `.lipos` (diagnostics, completion, semantic tokens, navigation) | MIT OR Apache-2.0 |
+| [`lipos-lsp`](tools/lipos-lsp) | Language Server Protocol (LSP) server for `.lipos` (diagnostics, formatting, completion, semantic tokens, navigation) | MIT OR Apache-2.0 |
 
 `tools/lipos-eject-tests`, `examples`, and `examples/mobile-showcase` are workspace-only crates (`publish = false`).
 
@@ -86,7 +87,7 @@ rustdoc `-D warnings`; `cargo publish --dry-run --workspace`; and the tests and
 the `no_std` build on the MSRV (1.89). `scripts/release-check.sh` adds the
 pre-publish release gate (workspace version alignment, per-crate license files,
 `CHANGELOG.md`, `cargo deny`, and optional `cargo semver-checks`), and
-`scripts/publish.sh` publishes all 16 crates in dependency order (`--dry-run`
+`scripts/publish.sh` publishes all 17 crates in dependency order (`--dry-run`
 by default, `--execute` to upload with resumable rate-limit handling).
 
 ## License

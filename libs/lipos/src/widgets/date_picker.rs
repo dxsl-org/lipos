@@ -33,8 +33,17 @@ struct Picker {
 }
 
 impl Picker {
+    fn ordered_range(&self) -> (Date, Date) {
+        let (a, b) = *self.range.borrow();
+        if a <= b {
+            (a, b)
+        } else {
+            (b, a)
+        }
+    }
+
     fn allowed(&self, d: Date) -> bool {
-        let (lo, hi) = *self.range.borrow();
+        let (lo, hi) = self.ordered_range();
         d.is_valid() && d >= lo && d <= hi
     }
 
@@ -45,7 +54,7 @@ impl Picker {
         } else {
             self.today.borrow().unwrap_or_default()
         };
-        let (lo, hi) = *self.range.borrow();
+        let (lo, hi) = self.ordered_range();
         self.cursor.set(start.clamp(lo, hi));
         self.popup.show();
     }
@@ -65,7 +74,7 @@ impl Picker {
 
     /// Move the open calendar's day, staying in the range.
     fn move_to(&self, d: Date) {
-        let (lo, hi) = *self.range.borrow();
+        let (lo, hi) = self.ordered_range();
         self.cursor.set(d.clamp(lo, hi));
     }
 }

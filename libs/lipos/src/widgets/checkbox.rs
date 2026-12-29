@@ -151,6 +151,10 @@ impl Node for Checkbox {
         self.focus.as_ref().is_some_and(crate::FocusHandle::take)
     }
 
+    fn paint_overflow(&self) -> f32 {
+        4.0
+    }
+
     fn accessibility(&self, node: &mut crate::access::AccessNode) {
         node.role = Some(crate::access::AccessRole::CheckBox);
         node.label.clone_from(&self.label.get());
@@ -208,7 +212,7 @@ impl Node for Checkbox {
             .focus
             .as_ref()
             .map_or_else(Vec::new, |f| f.watch(&region));
-        let bounds = self.bounds_cache.get();
+        let bounds = self.bounds_cache.get().inflate(4.0);
         let region2 = region.clone();
         let region3 = region.clone();
         let h1 = self.checked.subscribe(move || {

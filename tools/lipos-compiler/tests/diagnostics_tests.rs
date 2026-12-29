@@ -124,6 +124,89 @@ fn names_that_would_break_the_generated_rust_are_errors() {
             .contains("already a name here")
     );
     assert!(msgs("component T { T { } }")[0].contains("cannot contain itself"));
+
+    // Multi-hop mutual component recursion (2-hop and 3-hop).
+    let two_hop = msgs("component A { B {} } component B { A {} }");
+    assert_eq!(two_hop.len(), 1, "{two_hop:?}");
+    assert!(
+        two_hop[0].contains("cannot contain itself: A → B → A"),
+        "{two_hop:?}"
+    );
+    let three_hop = msgs(
+        "component A { Column { B {} } } component B { if true { C {} } } component C { A {} }",
+    );
+    assert_eq!(three_hop.len(), 1, "{three_hop:?}");
+    assert!(
+        three_hop[0].contains("cannot contain itself: A → B → C → A"),
+        "{three_hop:?}"
+    );
+
+    // Reserved Rust prelude names cannot be declared as components, structs, or enums.
+    for prelude in [
+        "Default",
+        "Option",
+        "None",
+        "Some",
+        "Clone",
+        "Copy",
+        "Debug",
+        "PartialEq",
+        "Eq",
+        "Result",
+        "Ok",
+        "Err",
+        "Box",
+        "Vec",
+        "String",
+    ] {
+        let comp_err = msgs(&format!("component {prelude} {{ Text {{}} }}"));
+        assert!(
+            comp_err.iter().any(|m| m.contains("generated code uses")),
+            "component {prelude}: {comp_err:?}"
+        );
+        let struct_err = msgs(&format!(
+            "struct {prelude} {{ x: int }} component T {{ Text {{}} }}"
+        ));
+        assert!(
+            struct_err.iter().any(|m| m.contains("generated code uses")),
+            "struct {prelude}: {struct_err:?}"
+        );
+        let enum_err = msgs(&format!(
+            "enum {prelude} {{ A }} component T {{ Text {{}} }}"
+        ));
+        assert!(
+            enum_err.iter().any(|m| m.contains("generated code uses")),
+            "enum {prelude}: {enum_err:?}"
+        );
+    }
+
+    // Reserved inherent method names and `on_<cb>` collisions.
+    assert!(msgs("component T { pub fn new() { } Text {} }")[0]
+        .contains("method name the generated component uses"));
+    assert!(msgs("component T { pub fn into_node() { } Text {} }")[0]
+        .contains("method name the generated component uses"));
+    assert!(
+        msgs("component T { pub fn with_children() { } Column { slot; } }")[0]
+            .contains("method name the generated component uses")
+    );
+    assert!(
+        msgs("component T { pub fn set_children() { } Column { slot; } }")[0]
+            .contains("method name the generated component uses")
+    );
+    // Without `slot;`, `with_children` and `set_children` are not generated.
+    compile(
+        "component T { pub fn with_children() { } pub fn set_children() { } Text {} }",
+        &Options::default(),
+    )
+    .expect("with_children/set_children allowed without slot;");
+    assert!(
+        msgs("component T { callback saved(); pub fn on_saved() { } Text {} }")[0]
+            .contains("collides with the generated `on_saved` setter")
+    );
+    assert!(
+        msgs("component T { pub fn on_saved() { } callback saved(); Text {} }")[0]
+            .contains("collides with the generated `on_saved` setter")
+    );
 }
 
 #[test]
@@ -137,4 +220,55 @@ fn every_problem_is_reported_with_file_line_and_snippet() {
     );
     let non_ascii = errors("component T { Text { text: 1 × 2; } }").remove(0);
     assert!(non_ascii.message.contains("unexpected character `×`"));
+    let rendered = non_ascii.to_string();
+    let underline = rendered.lines().last().unwrap();
+    assert_eq!(
+        underline.chars().filter(|&c| c == '^').count(),
+        1,
+        "single non-ASCII char `×` should get 1 caret, got:\n{rendered}"
+    );
+
+    // Multi-byte UTF-8 span underline counts Unicode scalar chars, not UTF-8 bytes.
+    let utf8_diag = errors("component T { Text { text: \"Tiếng Việt\" + 1; } }").remove(0);
+    let utf8_rendered = utf8_diag.to_string();
+    let utf8_underline = utf8_rendered.lines().last().unwrap();
+    assert_eq!(
+        utf8_underline.chars().filter(|&c| c == '^').count(),
+        "\"Tiếng Việt\" + 1".chars().count(),
+        "underline should match Unicode scalar char count, got:\n{utf8_rendered}"
+    );
+}
+
+#[test]
+fn rust_block_with_utf8_escaped_chars_and_raw_c_string_compiles() {
+    let src = r##"component T {
+    Button {
+        text: "go";
+        clicked => {
+            rust { /* Tiếng Việt */ let α = '\''; let c = cr#"a } b"#; match α { '\''|'{' => {} _ => {} } }
+        }
+    }
+}"##;
+    let out = compile(src, &Options::default()).expect("utf8 rust block compiles");
+    assert!(out.rust.contains(r##"cr#"a } b"#"##));
+}
+
+#[test]
+fn cli_rejects_check_and_in_place_without_fmt() {
+    let bin = env!("CARGO_BIN_EXE_lipos-compiler");
+    for flag in ["--check", "-i", "--in-place"] {
+        let output = std::process::Command::new(bin)
+            .args([flag, "nonexistent.lipos"])
+            .output()
+            .expect("spawn lipos-compiler");
+        assert!(
+            !output.status.success(),
+            "expected non-zero exit for `{flag}` without `--fmt`"
+        );
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("--fmt"),
+            "expected `--fmt` hint in stderr for `{flag}`, got: {stderr}"
+        );
+    }
 }

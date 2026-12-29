@@ -214,10 +214,25 @@ impl Node for Dropdown {
         self.bounds.get()
     }
 
+    fn paint_overflow(&self) -> f32 {
+        4.0
+    }
+
     fn is_focusable(&self) -> bool {
         true
     }
 
+    fn activate(&mut self, cx: &EventCx<'_>) -> bool {
+        self.open_popup(cx);
+        true
+    }
+
+    fn accessibility(&self, node: &mut crate::access::AccessNode) {
+        node.role = Some(crate::access::AccessRole::Button);
+        node.label.clone_from(&self.selected.get());
+        node.clickable = true;
+        node.focusable = true;
+    }
     fn paint(&self, cx: &mut RenderCtx<'_>) {
         let b = self.bounds.get();
         let theme = cx.theme;
@@ -236,17 +251,21 @@ impl Node for Dropdown {
                 let was = self.hovered;
                 self.hovered = self.bounds.get().contains(*pos);
                 if was != self.hovered {
-                    cx.repaint(self.bounds.get());
+                    cx.repaint(self.bounds.get().inflate(4.0));
                 }
                 false
             }
             Event::MousePress {
                 pos,
                 button: MouseButton::Left,
-            } if self.bounds.get().contains(*pos) => {
+            }
+            | Event::TouchEnd { pos, .. }
+                if self.bounds.get().contains(*pos) =>
+            {
                 self.open_popup(cx);
                 true
             }
+            Event::TouchBegin { pos, .. } if self.bounds.get().contains(*pos) => true,
             Event::KeyPress {
                 key: KeyCode::Enter | KeyCode::Space | KeyCode::Down,
                 ..
@@ -259,7 +278,7 @@ impl Node for Dropdown {
     }
 
     fn collect_dirty_handles(&mut self, region: DirtyRegion) -> Vec<SubscriptionHandle> {
-        let b = self.bounds.get();
+        let b = self.bounds.get().inflate(4.0);
         let r2 = region.clone();
         alloc::vec![
             self.selected.subscribe(move || {
@@ -296,6 +315,8 @@ struct DropdownPopup {
     anchor: Rect,
     bounds: Cell<Rect>,
     hovered: Option<usize>,
+    touch_start_y: Option<f32>,
+    touch_moved: bool,
     item_height: f32,
 }
 
@@ -316,6 +337,8 @@ impl DropdownPopup {
             anchor,
             bounds: Cell::new(Rect::ZERO),
             hovered: None,
+            touch_start_y: None,
+            touch_moved: false,
             item_height: crate::theme::Metrics::DEFAULT.menu_row_height,
         };
         popup.rebuild_rows();
@@ -467,6 +490,14 @@ impl Node for DropdownPopup {
         self.bounds.get()
     }
 
+    fn paint_overflow(&self) -> f32 {
+        36.0
+    }
+
+    fn is_focusable(&self) -> bool {
+        true
+    }
+
     fn paint(&self, cx: &mut RenderCtx<'_>) {
         let b = self.bounds.get();
         let current = self.selected.get();
@@ -586,6 +617,48 @@ impl Node for DropdownPopup {
                 }
                 cx.pop_overlay();
                 true
+            }
+            Event::TouchBegin { pos, .. } if b.contains(*pos) => {
+                self.touch_start_y = Some(pos.y);
+                self.touch_moved = false;
+                true
+            }
+            Event::TouchMove { pos, .. } => {
+                if let Some(prev_y) = self.touch_start_y {
+                    let dy = pos.y - prev_y;
+                    if dy.abs() > 4.0 {
+                        self.touch_moved = true;
+                    }
+                    if self.touch_moved {
+                        self.touch_start_y = Some(pos.y);
+                        let next = (self.scroll_y - dy).clamp(0.0, self.max_scroll());
+                        if (next - self.scroll_y).abs() > 0.01 {
+                            self.scroll_y = next;
+                            cx.repaint(b);
+                        }
+                    }
+                    true
+                } else {
+                    false
+                }
+            }
+            Event::TouchEnd { pos, .. } => {
+                let was_touch = self.touch_start_y.take().is_some();
+                let moved = self.touch_moved;
+                self.touch_moved = false;
+                if was_touch && !moved && b.contains(*pos) {
+                    if let Some(row_idx) = self.row_at_y(pos.y - b.y + self.scroll_y) {
+                        if self.is_selectable_row(row_idx) {
+                            return self.commit_row(row_idx, cx);
+                        }
+                    }
+                }
+                was_touch
+            }
+            Event::TouchCancel { .. } => {
+                self.touch_start_y = None;
+                self.touch_moved = false;
+                false
             }
             Event::KeyPress { key, .. } => match key {
                 KeyCode::Down => {

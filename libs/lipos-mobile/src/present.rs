@@ -42,6 +42,11 @@ pub trait MobilePresent {
     fn fits(&self, _width: u32, _height: u32) -> bool {
         true
     }
+
+    /// Whether a previous presentation failed transiently and still needs a retry.
+    fn is_stale(&self) -> bool {
+        false
+    }
 }
 
 /// Raw native window + display handles supplied by Android (`ANativeWindow`)

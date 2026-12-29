@@ -4,17 +4,30 @@
   "injectionSelector": "L:source.rust -comment -string",
   "patterns": [
     {
-      "name": "meta.embedded.block.lipos",
-      "begin": "\\b(?:lipos::)?lipos!\\s*\\(\\s*r(#*)\"",
+      "name": "meta.macro.lipos.rust",
+      "begin": "\\b(?:lipos::)?lipos!\\s*\\(",
       "beginCaptures": {
         "0": { "name": "meta.macro.lipos.rust" }
       },
-      "end": "\"\\1\\s*\\)",
+      "end": "\\)",
       "endCaptures": {
         "0": { "name": "meta.macro.lipos.rust" }
       },
       "patterns": [
-        { "include": "source.lipos" }
+        {
+          "begin": "r(#*)\"",
+          "beginCaptures": {
+            "0": { "name": "punctuation.definition.string.begin.rust" }
+          },
+          "end": "\"\\1",
+          "endCaptures": {
+            "0": { "name": "punctuation.definition.string.end.rust" }
+          },
+          "contentName": "meta.embedded.block.lipos",
+          "patterns": [
+            { "include": "source.lipos" }
+          ]
+        }
       ]
     }
   ]

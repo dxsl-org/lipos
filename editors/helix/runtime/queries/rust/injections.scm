@@ -1,3 +1,4 @@
+; inherits: rust
 ; SPDX-License-Identifier: MIT OR Apache-2.0
 ; Inject `.lipos` highlighting inside Rust `lipos!(r#"..."#)` and `lipos::lipos!(r#"..."#)` macro invocations.
 

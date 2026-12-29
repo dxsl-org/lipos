@@ -4,7 +4,7 @@ version = "0.5.2"
 edition = "2021"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
-description = "Cargo subcommand for Lipos mobile toolchains, Android/iOS project scaffolding, and builds"
+description = "Cargo subcommand for Lipos .lipos formatting, live hot-reload previews, and native Android/iOS builds"
 repository = "https://github.com/dxsl-org/lipos"
 documentation = "https://docs.rs/cargo-lipos"
 readme = "README.md"
@@ -12,8 +12,15 @@ keywords = ["lipos", "mobile", "android", "ios", "cargo-subcommand"]
 categories = ["development-tools::cargo-plugins", "gui"]
 
 [dependencies]
+lipos = { path = "../../libs/lipos", version = "0.5.2", features = ["std", "image-decode", "svg", "qr", "color-glyphs"] }
 lipos-android = { path = "../../libs/lipos-android", version = "0.5.2", default-features = false }
+lipos-compiler = { path = "../lipos-compiler", version = "0.5.2" }
+lipos-designs = { path = "../../libs/lipos-designs", version = "0.5.2" }
 lipos-ios = { path = "../../libs/lipos-ios", version = "0.5.2", default-features = false }
+lipos-preview = { path = "../lipos-preview", version = "0.5.2" }
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+lipos-winit = { path = "../../libs/lipos-winit", version = "0.5.2" }
 
 [package.metadata.docs.rs]
 all-features = true

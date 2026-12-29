@@ -122,9 +122,32 @@ pub fn plan_ios_dev(opts: &BuildOptions) -> Result<Vec<CommandSpec>, String> {
     Ok(plan)
 }
 
+/// Synchronize the engine-owned `LiposShell.swift` and `lipos_ios.h` bridges
+/// in an existing `mobile/ios` tree without touching user-owned `project.yml` or `Info.plist`.
+pub fn sync_ios_bridges(dir: &Path) -> Result<(), String> {
+    for (rel, expected) in [
+        (
+            "mobile/ios/Sources/LiposShell.swift",
+            lipos_ios::SWIFT_SHELL_SOURCE,
+        ),
+        ("mobile/ios/Sources/lipos_ios.h", lipos_ios::C_HEADER_SOURCE),
+    ] {
+        let target = dir.join(rel);
+        if target.is_file() {
+            let cur = fs::read_to_string(&target).unwrap_or_default();
+            if cur != expected {
+                fs::write(&target, expected)
+                    .map_err(|e| format!("failed to sync {}: {e}", target.display()))?;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Execute an iOS build, staging `lib<crate>.a` into `mobile/ios/libs/` between
 /// `cargo build` and `xcodebuild`.
 pub fn run_ios_build(opts: &BuildOptions) -> Result<(), String> {
+    sync_ios_bridges(&opts.dir)?;
     let plan = plan_ios_build(opts)?;
     execute_plan(&plan[..1])?;
     stage_ios_staticlib(opts)?;
@@ -133,6 +156,7 @@ pub fn run_ios_build(opts: &BuildOptions) -> Result<(), String> {
 
 /// Execute an iOS dev build + simulator install & launch.
 pub fn run_ios_dev(opts: &BuildOptions) -> Result<(), String> {
+    sync_ios_bridges(&opts.dir)?;
     let plan = plan_ios_dev(opts)?;
     execute_plan(&plan[..1])?;
     stage_ios_staticlib(opts)?;
@@ -178,7 +202,8 @@ fn read_ios_lib_name(ios_dir: &Path) -> Result<Option<String>, String> {
 fn resolve_cargo_target_dir(dir: &Path) -> Result<PathBuf, String> {
     if let Ok(explicit) = std::env::var("CARGO_TARGET_DIR") {
         if !explicit.is_empty() {
-            return Ok(PathBuf::from(explicit));
+            let p = PathBuf::from(explicit);
+            return Ok(if p.is_absolute() { p } else { dir.join(p) });
         }
     }
     let out = Command::new("cargo")
