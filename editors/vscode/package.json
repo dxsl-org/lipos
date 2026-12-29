@@ -2,7 +2,7 @@
   "name": "lipos-lang",
   "displayName": "Lipos UI Language",
   "description": "Syntax highlighting (with Rust ↔ .lipos injection) and lipos-lsp language server support for Lipos (.lipos) UI files.",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "publisher": "dxsl-org",
   "license": "MIT OR Apache-2.0",
   "repository": {

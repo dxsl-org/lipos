@@ -7,6 +7,8 @@ version may break the API).
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-29
+
 ### Added
 
 - Desktop workbench & rich-text widgets and APIs (`lipos`, `lipos-winit`,
@@ -730,6 +732,7 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
 - `examples/`: 21 feature examples, the 7GUIs tasks and four demo apps, each
   frame-checked and tested in CI.
 
+[0.5.3]: https://github.com/dxsl-org/lipos/releases/tag/v0.5.3
 [0.5.2]: https://github.com/dxsl-org/lipos/releases/tag/v0.5.2
 [0.5.1]: https://github.com/dxsl-org/lipos/releases/tag/v0.5.1
 [0.5.0]: https://github.com/dxsl-org/lipos/releases/tag/v0.5.0
