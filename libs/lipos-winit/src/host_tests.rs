@@ -107,3 +107,104 @@ fn host_focus_by_id_raises_the_target_window() {
     windows.focus_requested();
     assert_eq!(windows.len(), 2);
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn x11_fallback_probes_wayland_socket_reachability() {
+    use std::ffi::OsStr;
+    use std::os::fd::AsRawFd;
+    use std::os::unix::net::UnixListener;
+
+    let s = OsStr::new;
+    let dir = std::env::temp_dir().join(format!("lipos-wayland-probe-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let sock_path = dir.join("wayland-live");
+    let listener = UnixListener::bind(&sock_path).unwrap();
+
+    // Live Wayland socket (relative via XDG_RUNTIME_DIR or absolute) must NOT fall back.
+    assert!(!super::should_fallback_to_x11(
+        Some(s("wayland-live")),
+        None,
+        Some(dir.as_os_str()),
+        Some(s(":0")),
+    ));
+    assert!(!super::should_fallback_to_x11(
+        Some(sock_path.as_os_str()),
+        None,
+        None,
+        Some(s(":0")),
+    ));
+
+    // Stale / missing Wayland socket or non-absolute XDG_RUNTIME_DIR falls back when DISPLAY is set.
+    assert!(super::should_fallback_to_x11(
+        Some(s("wayland-missing")),
+        None,
+        Some(dir.as_os_str()),
+        Some(s(":0")),
+    ));
+    assert!(super::should_fallback_to_x11(
+        Some(s("wayland-live")),
+        None,
+        Some(s("relative/runtime")),
+        Some(s(":0")),
+    ));
+    assert!(super::should_fallback_to_x11(
+        Some(s("wayland-live")),
+        None,
+        None,
+        Some(s(":0")),
+    ));
+
+    // Without a non-empty DISPLAY, never force X11.
+    assert!(!super::should_fallback_to_x11(
+        Some(s("wayland-missing")),
+        None,
+        Some(dir.as_os_str()),
+        None,
+    ));
+    assert!(!super::should_fallback_to_x11(
+        Some(s("wayland-missing")),
+        None,
+        Some(dir.as_os_str()),
+        Some(s("")),
+    ));
+
+    // Neither WAYLAND_DISPLAY nor WAYLAND_SOCKET set -> winit already picks X11.
+    assert!(!super::should_fallback_to_x11(
+        None,
+        None,
+        Some(dir.as_os_str()),
+        Some(s(":0")),
+    ));
+    assert!(!super::should_fallback_to_x11(
+        Some(s("")),
+        Some(s("")),
+        Some(dir.as_os_str()),
+        Some(s(":0")),
+    ));
+
+    // Open WAYLAND_SOCKET fd stays on Wayland; invalid or empty WAYLAND_SOCKET falls back.
+    let live_fd = listener.as_raw_fd().to_string();
+    assert!(!super::should_fallback_to_x11(
+        None,
+        Some(s(&live_fd)),
+        None,
+        Some(s(":0")),
+    ));
+    assert!(super::should_fallback_to_x11(
+        None,
+        Some(s("99999")),
+        None,
+        Some(s(":0")),
+    ));
+    assert!(super::should_fallback_to_x11(
+        Some(s("wayland-live")),
+        Some(s("")),
+        Some(dir.as_os_str()),
+        Some(s(":0")),
+    ));
+
+    drop(listener);
+    let _ = std::fs::remove_dir_all(&dir);
+}

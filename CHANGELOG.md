@@ -7,6 +7,37 @@ version may break the API).
 
 ## [Unreleased]
 
+### Fixed
+
+- Linux X11 & Wayland custom-chrome window grabs (`lipos-winit`): guard
+  `WinitPlatform::begin_window_drag` and `begin_window_resize` against
+  same-frame press+release taps (e.g. Linux touchpad tap-to-click) so X11 window
+  managers never enter a stuck `_NET_WM_MOVERESIZE` grab and Wayland double-click
+  maximize works reliably; emit a synthetic off-window `MouseRelease` after OS
+  move/resize grabs consume the physical button release.
+- Linux X11 pointer grab recovery (`lipos-winit`): preserve the last in-window
+  cursor position when an X11 grab-induced `CursorLeft` precedes a replayed
+  `MouseInput(Pressed)` so clicks on tabs and controls are not routed to
+  `(-1, -1)`.
+- Linux stale Wayland fallback & XDG Portal timeout (`lipos-winit`): probe
+  Wayland socket reachability before `winit`'s one-shot
+  `EventLoopBuilder::build()` call and automatically fall back to X11 when
+  `WAYLAND_DISPLAY`/`WAYLAND_SOCKET` cannot connect while `DISPLAY` is set;
+  only fall back from `org.freedesktop.portal.Settings.ReadOne` to `Read` on
+  `UnknownMethod` errors.
+- Keyboard `Tab` & `Ctrl+Tab` routing (`lipos`): offer `KeyCode::Tab` /
+  `Shift+Tab` to the focused widget (`KeyArea::on_key_pressed`,
+  `TextEdit::on_key_down`) before stepping focus, and route `Ctrl+Tab` /
+  `Ctrl+Shift+Tab` through `unhandled_key` even when no widget is focused so
+  `TabWidget` switches pages immediately after window launch.
+- Tab, menu, and context-menu widgets (`lipos`): add `Event::TouchBegin` (for
+  Linux touchscreens where `winit` suppresses pointer emulation), AT-SPI
+  `AccessAction::Click`, `Node::translate`, and pointer hover cursors across
+  `TabBar`, `TabWidget`, `DynamicTabStrip`, and `MenuBar`; add
+  `DynamicTabStrip::focus_handle` and accessible tab parts; give inner widgets
+  (`DynamicTabStrip::on_tab_context_menu`, `TreeView::on_context_menu`)
+  priority over outer `ContextMenuArea` on right-click.
+
 ## [0.5.3] - 2026-12-29
 
 ### Added

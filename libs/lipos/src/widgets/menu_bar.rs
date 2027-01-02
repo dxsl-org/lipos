@@ -232,12 +232,27 @@ impl Node for MenuBar {
     }
 
     fn event(&mut self, event: &Event, cx: &EventCx<'_>) -> bool {
+        if let Event::Access(crate::access::AccessRequest {
+            action: crate::access::AccessAction::Click,
+            part: Some(i),
+        }) = event
+        {
+            if *i < self.bar.menus.len() {
+                if self.bar.open.get().is_some() {
+                    cx.pop_overlay();
+                }
+                self.bar.show(*i, cx);
+                cx.repaint(self.bounds);
+            }
+            return true;
+        }
         let hit = |p: Point| self.bar.titles.borrow().iter().position(|r| r.contains(p));
         match event {
             Event::MousePress {
                 pos,
                 button: MouseButton::Left,
-            } => match hit(*pos) {
+            }
+            | Event::TouchBegin { pos, .. } => match hit(*pos) {
                 Some(i) if self.bar.just_closed.take() == Some(i) => true,
                 Some(i) => {
                     self.bar.show(i, cx);

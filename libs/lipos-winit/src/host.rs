@@ -59,9 +59,7 @@ impl Host {
     /// not start, or a window or its surface could not be made or presented
     /// to (the loop ends at the first such error).
     pub fn run(self) -> Result<(), Error> {
-        let event_loop = EventLoop::<Wake>::with_user_event()
-            .build()
-            .map_err(|e| Error::EventLoop(e.to_string()))?;
+        let event_loop = build_event_loop()?;
         event_loop.set_control_flow(ControlFlow::Wait);
         let mut runner = Runner {
             windows: Windows::new(self.shared),
@@ -363,6 +361,90 @@ impl ApplicationHandler<Wake> for Runner {
         let next = self.windows.about_to_wait();
         event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
     }
+}
+
+/// Build the winit event loop, falling back to X11 on Linux when a stale
+/// `WAYLAND_DISPLAY` / `WAYLAND_SOCKET` cannot connect while `DISPLAY` is set.
+///
+/// `winit 0.30` marks its process-global `EVENT_LOOP_CREATED` flag before
+/// attempting backend connection and does not reset it on error, so calling
+/// `builder.build()` twice always fails with `RecreationAttempt`. We probe
+/// Wayland reachability beforehand and select `with_x11()` prior to the single
+/// `build()` call.
+fn build_event_loop() -> Result<EventLoop<Wake>, Error> {
+    let mut builder = EventLoop::<Wake>::with_user_event();
+    #[cfg(target_os = "linux")]
+    if should_fallback_to_x11(
+        std::env::var_os("WAYLAND_DISPLAY").as_deref(),
+        std::env::var_os("WAYLAND_SOCKET").as_deref(),
+        std::env::var_os("XDG_RUNTIME_DIR").as_deref(),
+        std::env::var_os("DISPLAY").as_deref(),
+    ) {
+        use winit::platform::x11::EventLoopBuilderExtX11;
+        builder.with_x11();
+    }
+    builder.build().map_err(|e| Error::EventLoop(e.to_string()))
+}
+
+/// Whether Linux event loop creation should force X11 before `build()`:
+/// `winit` prefers Wayland whenever `WAYLAND_DISPLAY` or `WAYLAND_SOCKET` is
+/// non-empty, so when Wayland cannot connect while `DISPLAY` is set, forcing
+/// X11 prevents a startup crash.
+#[cfg(target_os = "linux")]
+pub(crate) fn should_fallback_to_x11(
+    wayland_display: Option<&std::ffi::OsStr>,
+    wayland_socket: Option<&std::ffi::OsStr>,
+    xdg_runtime_dir: Option<&std::ffi::OsStr>,
+    x11_display: Option<&std::ffi::OsStr>,
+) -> bool {
+    let nonempty = |v: Option<&std::ffi::OsStr>| v.is_some_and(|s| !s.is_empty());
+    if !nonempty(x11_display) {
+        return false;
+    }
+    if !nonempty(wayland_display) && !nonempty(wayland_socket) {
+        return false;
+    }
+    !wayland_can_connect(wayland_display, wayland_socket, xdg_runtime_dir)
+}
+
+/// Mirrors `wayland-client`'s `Connection::connect_to_env()` reachability check
+/// without consuming `WAYLAND_SOCKET`.
+#[cfg(target_os = "linux")]
+fn wayland_can_connect(
+    wayland_display: Option<&std::ffi::OsStr>,
+    wayland_socket: Option<&std::ffi::OsStr>,
+    xdg_runtime_dir: Option<&std::ffi::OsStr>,
+) -> bool {
+    use std::os::unix::net::UnixStream;
+    use std::path::{Path, PathBuf};
+
+    if let Some(ws) = wayland_socket {
+        let Some(fd) = ws.to_str().and_then(|s| s.parse::<i32>().ok()) else {
+            return false;
+        };
+        if fd < 0 {
+            return false;
+        }
+        return std::fs::symlink_metadata(format!("/proc/self/fd/{fd}")).is_ok();
+    }
+
+    let Some(wd) = wayland_display.filter(|s| !s.is_empty()) else {
+        return false;
+    };
+    let name = Path::new(wd);
+    let socket_path = if name.is_absolute() {
+        PathBuf::from(name)
+    } else {
+        let Some(dir) = xdg_runtime_dir.filter(|s| !s.is_empty()) else {
+            return false;
+        };
+        let dir = Path::new(dir);
+        if !dir.is_absolute() {
+            return false;
+        }
+        dir.join(name)
+    };
+    UnixStream::connect(&socket_path).is_ok()
 }
 
 #[cfg(test)]

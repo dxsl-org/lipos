@@ -90,6 +90,7 @@ struct TabLayout {
 
 /// Signal-driven horizontal tab bar for dynamic document/viewer tabs.
 pub struct DynamicTabStrip {
+    focus: Option<crate::FocusHandle>,
     tabs: Value<Vec<TabEntry>>,
     active: Value<String>,
     max_tab_width: Value<f32>,
@@ -114,6 +115,7 @@ impl DynamicTabStrip {
         let active: Value<String> = active.into();
         let last_active = active.get().clone();
         Self {
+            focus: None,
             tabs: tabs.into(),
             active,
             max_tab_width: Value::constant(200.0),
@@ -170,6 +172,12 @@ impl DynamicTabStrip {
         f: impl Fn(&str, Point) -> Option<Menu> + 'static,
     ) -> Self {
         self.on_context_menu = Some(Rc::new(f));
+        self
+    }
+
+    /// Let `handle.focus()` give this tab strip the keyboard focus.
+    pub fn focus_handle(mut self, handle: &crate::FocusHandle) -> Self {
+        self.focus = Some(handle.clone());
         self
     }
 
@@ -319,8 +327,42 @@ impl Node for DynamicTabStrip {
         self.bounds
     }
 
+    fn translate(&mut self, d: Point) -> bool {
+        self.bounds = self.bounds.offset(d.x, d.y);
+        self.tabs_area = self.tabs_area.offset(d.x, d.y);
+        for tl in &mut self.tab_rects {
+            tl.rect = tl.rect.offset(d.x, d.y);
+            tl.close_rect = tl.close_rect.offset(d.x, d.y);
+        }
+        self.trailing.as_mut().is_none_or(|t| t.translate(d))
+    }
+
     fn is_focusable(&self) -> bool {
         true
+    }
+
+    fn take_focus_request(&mut self) -> bool {
+        self.focus.as_ref().is_some_and(crate::FocusHandle::take)
+    }
+
+    fn accessibility(&self, node: &mut crate::access::AccessNode) {
+        use crate::access::{AccessNode, AccessRole};
+        node.role = Some(AccessRole::Group);
+        let sx = self.scroll_x.get();
+        let active_id = self.active.get();
+        node.parts = self
+            .tabs
+            .get()
+            .iter()
+            .zip(&self.tab_rects)
+            .map(|(tab, tl)| {
+                let mut part = AccessNode::new(AccessRole::Button, tab.title.clone());
+                part.bounds = tl.rect.offset(-sx, 0.0);
+                part.clickable = true;
+                part.selected = Some(tab.id == *active_id);
+                part
+            })
+            .collect();
     }
 
     fn paint(&self, cx: &mut RenderCtx<'_>) {
@@ -420,6 +462,18 @@ impl Node for DynamicTabStrip {
     }
 
     fn event(&mut self, event: &Event, cx: &EventCx<'_>) -> bool {
+        if let Event::Access(crate::access::AccessRequest {
+            action: crate::access::AccessAction::Click,
+            part: Some(i),
+        }) = event
+        {
+            let id = self.tabs.get().get(*i).map(|t| t.id.clone());
+            if let Some(id) = id {
+                self.select_id(&id, cx);
+                self.reveal_active(*i);
+            }
+            return true;
+        }
         if let Some(trailing) = &mut self.trailing {
             if trailing.event(event, cx) {
                 return true;
@@ -433,7 +487,18 @@ impl Node for DynamicTabStrip {
                 self.hovered_close = self
                     .hovered_tab
                     .filter(|&i| self.tab_rects[i].close_rect.offset(-sx, 0.0).contains(*pos));
+                if self.hovered_tab.is_some() {
+                    cx.set_cursor(crate::platform::CursorIcon::Pointer);
+                }
                 if prev != (self.hovered_tab, self.hovered_close) {
+                    cx.repaint(self.bounds);
+                }
+                false
+            }
+            Event::Blur => {
+                let had_hover =
+                    self.hovered_tab.take().is_some() | self.hovered_close.take().is_some();
+                if had_hover {
                     cx.repaint(self.bounds);
                 }
                 false
@@ -464,7 +529,10 @@ impl Node for DynamicTabStrip {
             Event::MousePress {
                 pos,
                 button: MouseButton::Left,
-            } if self.tabs_area.contains(*pos) => {
+            }
+            | Event::TouchBegin { pos, .. }
+                if self.tabs_area.contains(*pos) =>
+            {
                 if let Some(idx) = self.tab_index_at(*pos) {
                     let tab = self.tabs.get()[idx].clone();
                     if tab.closable
@@ -562,16 +630,21 @@ impl Node for DynamicTabStrip {
     }
 
     fn collect_dirty_handles(&mut self, region: DirtyRegion) -> Vec<SubscriptionHandle> {
+        let mut handles = self
+            .focus
+            .as_ref()
+            .map_or_else(Vec::new, |f| f.watch(&region));
         let r1 = region.clone();
         let r2 = region.clone();
-        alloc::vec![
+        handles.extend([
             self.tabs
                 .subscribe(move || r1.borrow_mut().request_layout()),
             self.active
                 .subscribe(move || r2.borrow_mut().request_layout()),
             self.max_tab_width
                 .subscribe(move || region.borrow_mut().request_layout()),
-        ]
+        ]);
+        handles
     }
 
     fn child_count(&self) -> usize {
@@ -656,5 +729,83 @@ mod tests {
         // Pinned trailing button remains clickable on the far right.
         h.click(345.0, 16.0);
         assert_eq!(trail_hits.get(), 1);
+    }
+
+    #[test]
+    fn dynamic_tab_strip_handles_touch_blur_focus_handle_and_nested_context_menu() {
+        use crate::widgets::ContextMenuArea;
+
+        let entries = alloc::vec![
+            TabEntry::new("t1", "Tab One"),
+            TabEntry::new("t2", "Tab Two"),
+        ];
+        let tabs = Signal::new(entries);
+        let active = Signal::new(String::from("t1"));
+        let closed: Rc<RefCell<Vec<String>>> = Rc::default();
+        let cl = closed.clone();
+        let tab_ctx = Rc::new(Cell::new(0u32));
+        let tc = tab_ctx.clone();
+        let outer_ctx = Rc::new(Cell::new(0u32));
+        let oc = outer_ctx.clone();
+        let focus = crate::FocusHandle::default();
+
+        let strip = DynamicTabStrip::new(&tabs, &active)
+            .focus_handle(&focus)
+            .on_closed(move |id| cl.borrow_mut().push(String::from(id)))
+            .on_tab_context_menu(move |_id, _pos| {
+                let tc = tc.clone();
+                Some(
+                    Menu::new("Tab")
+                        .item(MenuItem::new("Pin").on_activated(move || tc.set(tc.get() + 1))),
+                )
+            });
+        let wrapped = ContextMenuArea::new(
+            strip,
+            Menu::new("Outer")
+                .item(MenuItem::new("OuterAction").on_activated(move || oc.set(oc.get() + 1))),
+        );
+
+        let mut h = Harness::new(wrapped, (360, 80));
+        h.frame();
+
+        // Touch tap on second tab selects it.
+        h.app().tick(&[
+            Event::TouchBegin {
+                pos: Point::new(135.0, 16.0),
+                finger_id: 1,
+            },
+            Event::TouchEnd {
+                pos: Point::new(135.0, 16.0),
+                finger_id: 1,
+            },
+        ]);
+        assert_eq!(*active.get(), "t2");
+
+        // Hover then blur clears hover cleanly without panic.
+        h.hover(40.0, 16.0);
+        h.app().tick(&[Event::Blur]);
+
+        // FocusHandle focuses strip so Delete closes active tab t2.
+        focus.focus();
+        h.frame();
+        h.press(KeyCode::Delete);
+        assert_eq!(*closed.borrow(), alloc::vec![String::from("t2")]);
+
+        // Right-clicking a tab inside an outer ContextMenuArea opens the tab's own menu, not the outer menu.
+        h.app().tick(&[
+            Event::MousePress {
+                pos: Point::new(40.0, 16.0),
+                button: MouseButton::Right,
+            },
+            Event::MouseRelease {
+                pos: Point::new(40.0, 16.0),
+                button: MouseButton::Right,
+            },
+        ]);
+        h.frame();
+        h.press(KeyCode::Down);
+        h.press(KeyCode::Enter);
+        assert_eq!(tab_ctx.get(), 1);
+        assert_eq!(outer_ctx.get(), 0);
     }
 }

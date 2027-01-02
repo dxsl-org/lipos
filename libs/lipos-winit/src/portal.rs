@@ -34,16 +34,26 @@ async fn connect() -> Option<Connection> {
 }
 
 async fn read(bus: &Connection, namespace: &str, key: &str) -> Option<OwnedVariant> {
-    // `ReadOne` is portal version 2; the older `Read` wraps the value in one
-    // more variant.
+    // `ReadOne` is portal version 2; fall back to the older `Read` (which wraps
+    // the value in one more variant) only when `ReadOne` itself is unknown, so
+    // an absent or timed-out portal does not stall for two timeouts.
     let args = (namespace, key);
-    for method in ["ReadOne", "Read"] {
-        let call = bus.call_method(Some(DESTINATION), PATH, Some(INTERFACE), method, &args);
-        if let Ok(reply) = call.await {
-            return unwrap(reply.body().deserialize().ok()?);
+    match bus
+        .call_method(Some(DESTINATION), PATH, Some(INTERFACE), "ReadOne", &args)
+        .await
+    {
+        Ok(reply) => unwrap(reply.body().deserialize().ok()?),
+        Err(zbus::Error::MethodError(name, _, _))
+            if name.as_str() == "org.freedesktop.DBus.Error.UnknownMethod" =>
+        {
+            let reply = bus
+                .call_method(Some(DESTINATION), PATH, Some(INTERFACE), "Read", &args)
+                .await
+                .ok()?;
+            unwrap(reply.body().deserialize().ok()?)
         }
+        Err(_) => None,
     }
-    None
 }
 
 fn unwrap(value: OwnedVariant) -> Option<OwnedVariant> {

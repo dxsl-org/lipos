@@ -10,7 +10,7 @@
 //! - while the app has timers (animations, toasts) ticks continue every
 //!   `FRAME`; otherwise the window sleeps until the next input.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -79,6 +79,16 @@ pub struct Embedded {
     /// Files dragged or dropped since the last flush.
     files: crate::files::FileBatch,
     cursor: Point,
+    /// Last pointer position observed inside the window; restored if a grab-induced
+    /// `CursorLeft` (such as X11 `XI_Leave` with `XINotifyGrab`) arrives right before
+    /// a replayed `MouseInput(Pressed)` without an intervening `CursorMoved`.
+    last_cursor: Option<Point>,
+    /// Whether the pointer is currently reported inside the window.
+    cursor_inside: bool,
+    /// Live physical left-button state shared with `WinitPlatform`.
+    left_down: Rc<Cell<bool>>,
+    /// Set by `WinitPlatform` when an OS move/resize took over the pointer grab.
+    system_grab: Rc<Cell<bool>>,
     mods: Modifiers,
     /// Which typed text an input method leaves to key events.
     ime: crate::ime_gate::ImeGate,
@@ -146,10 +156,17 @@ impl Embedded {
             size.width,
             size.height,
         )?;
+        let left_down = Rc::new(Cell::new(false));
+        let system_grab = Rc::new(Cell::new(false));
         let mut app = make(Box::new(TargetRenderer::from_shared(back.clone())));
         app.set_scale(window.scale_factor() as f32);
         app.set_window_state(geometry::state(&window));
-        app.set_platform(Box::new(WinitPlatform::new(window.clone(), opener)));
+        app.set_platform(Box::new(WinitPlatform::new(
+            window.clone(),
+            opener,
+            left_down.clone(),
+            system_grab.clone(),
+        )));
         // Readers name the window by its title; X11 and Wayland report none
         // (`App::set_access_name` sets one).
         app.set_access_name(window.title());
@@ -168,6 +185,10 @@ impl Embedded {
             pending: Vec::new(),
             files: Default::default(),
             cursor: Point::new(0.0, 0.0),
+            last_cursor: None,
+            cursor_inside: false,
+            left_down,
+            system_grab,
             mods: Modifiers::default(),
             ime: Default::default(),
             last_frame: Instant::now(),
@@ -293,6 +314,8 @@ impl Embedded {
                 } else {
                     self.mods = Modifiers::default();
                     self.ime = Default::default();
+                    self.left_down.set(false);
+                    self.system_grab.set(false);
                     self.pending.push(Event::Blur);
                 }
                 self.app.set_window_focused(*focused);
@@ -303,15 +326,32 @@ impl Embedded {
                 self.pending.push(Event::ModifiersChanged(self.mods));
             }
             WindowEvent::CursorMoved { position, .. } => {
-                self.cursor = Point::new(position.x as f32, position.y as f32);
-                self.pending.push(Event::MouseMove { pos: self.cursor });
+                let pt = Point::new(position.x as f32, position.y as f32);
+                self.cursor = pt;
+                self.last_cursor = Some(pt);
+                self.cursor_inside = true;
+                self.pending.push(Event::MouseMove { pos: pt });
             }
             WindowEvent::CursorLeft { .. } => {
                 // Off every widget, so hover ends.
+                self.cursor_inside = false;
                 self.cursor = Point::new(-1.0, -1.0);
                 self.pending.push(Event::MouseMove { pos: self.cursor });
             }
             WindowEvent::MouseInput { state, button, .. } => {
+                if *button == winit::event::MouseButton::Left {
+                    let pressed = *state == ElementState::Pressed;
+                    self.left_down.set(pressed);
+                    if pressed {
+                        self.system_grab.set(false);
+                    }
+                }
+                if *state == ElementState::Pressed && !self.cursor_inside {
+                    if let Some(last) = self.last_cursor {
+                        self.cursor = last;
+                        self.cursor_inside = true;
+                    }
+                }
                 self.pending
                     .extend(input::button(*button, *state, self.cursor));
             }
@@ -405,9 +445,21 @@ impl Embedded {
         let dt = now.duration_since(self.last_frame).as_millis();
         self.last_frame = now;
         let events = std::mem::take(&mut self.pending);
-        let rendered = self
+        let mut rendered = self
             .app
             .tick_with_dt(&events, u32::try_from(dt).unwrap_or(u32::MAX));
+        if self.system_grab.take() {
+            // The OS window manager consumed `ButtonRelease` for its move/resize
+            // grab: release internal button state off-window without activating
+            // any control.
+            rendered |= self.app.tick_with_dt(
+                &[Event::MouseRelease {
+                    pos: Point::new(-1.0, -1.0),
+                    button: lipos::event::MouseButton::Left,
+                }],
+                0,
+            );
+        }
         #[cfg(feature = "accesskit")]
         if let Some(access) = &mut self.access {
             access.after_frame(&mut self.app);

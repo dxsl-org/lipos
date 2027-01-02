@@ -129,6 +129,14 @@ impl Node for TabWidget {
         self.bounds.get()
     }
 
+    fn translate(&mut self, d: Point) -> bool {
+        self.bounds.set(self.bounds.get().offset(d.x, d.y));
+        let bar_ok = self.bar.translate(d);
+        let current = self.current();
+        let page_ok = self.pages.get_mut(current).is_none_or(|p| p.translate(d));
+        bar_ok && page_ok
+    }
+
     fn paint(&self, cx: &mut RenderCtx<'_>) {
         self.bar.paint(cx);
         if let Some(page) = self.pages.get(self.current()) {

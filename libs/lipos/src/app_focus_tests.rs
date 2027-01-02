@@ -141,3 +141,93 @@ fn tab_and_enter_reach_rows_of_a_virtual_list() {
     assert_eq!(clicked.get(), 1);
     assert_eq!(app.focus.list.len(), 2, "one stop per bound row");
 }
+
+#[test]
+fn focused_key_area_and_text_edit_on_key_down_can_consume_tab() {
+    use crate::widgets::KeyArea;
+
+    let tab_hits = Rc::new(Cell::new(0u32));
+    let th = tab_hits.clone();
+    let consume = Rc::new(Cell::new(true));
+    let c = consume.clone();
+    let btn_hits = Rc::new(Cell::new(0u32));
+    let bh = btn_hits.clone();
+
+    let mut a = app(crate::column![
+        KeyArea::new(crate::widgets::Space::new(80.0, 24.0)).on_key_pressed(move |k| {
+            if k.key == "Tab" {
+                th.set(th.get() + 1);
+                return c.get();
+            }
+            false
+        }),
+        Button::new("Next").on_clicked(move || bh.set(bh.get() + 1)),
+    ]);
+
+    click_nth(&mut a, 0);
+    key(&mut a, KeyCode::Tab, false);
+    key(&mut a, KeyCode::Tab, true);
+    assert_eq!(tab_hits.get(), 2, "KeyArea receives Tab and Shift+Tab");
+    // Focus remained on KeyArea because handler returned true.
+    key(&mut a, KeyCode::Enter, false);
+    assert_eq!(btn_hits.get(), 0);
+
+    // Returning false falls through to normal focus traversal.
+    consume.set(false);
+    key(&mut a, KeyCode::Tab, false);
+    key(&mut a, KeyCode::Enter, false);
+    assert_eq!(btn_hits.get(), 1);
+
+    // TextEdit::on_key_down can also intercept Tab (e.g. autocomplete).
+    let draft = Signal::new(String::from("/he"));
+    let completed = Rc::new(Cell::new(0u32));
+    let comp = completed.clone();
+    let other_hits = Rc::new(Cell::new(0u32));
+    let oh = other_hits.clone();
+    let mut b = app(crate::column![
+        TextEdit::new(&draft).on_key_down(move |k| {
+            if k.key == "Tab" && !k.shift {
+                comp.set(comp.get() + 1);
+                return true;
+            }
+            false
+        }),
+        Button::new("Send").on_clicked(move || oh.set(oh.get() + 1)),
+    ]);
+    click_nth(&mut b, 0);
+    key(&mut b, KeyCode::Tab, false);
+    assert_eq!(completed.get(), 1);
+    key(&mut b, KeyCode::Enter, false);
+    assert_eq!(other_hits.get(), 0, "focus stayed in TextEdit");
+    // Shift+Tab returned false, so focus moves to Send.
+    key(&mut b, KeyCode::Tab, true);
+    key(&mut b, KeyCode::Enter, false);
+    assert_eq!(other_hits.get(), 1);
+}
+
+#[test]
+fn ctrl_tab_switches_tab_widget_even_when_nothing_is_focused() {
+    use crate::widgets::{TabWidget, Text};
+
+    let tab = Signal::new(0);
+    let mut app = app(TabWidget::new(&tab)
+        .tab("One", Text::new("First page"))
+        .tab("Two", Text::new("Second page"))
+        .tab("Three", Text::new("Third page")));
+
+    let ctrl_tab = Modifiers::new(false, true, false, false);
+    app.tick(&[Event::KeyPress {
+        key: KeyCode::Tab,
+        modifiers: ctrl_tab,
+    }]);
+    assert_eq!(*tab.get(), 1);
+
+    // Click non-focusable page text to clear focus, then press Ctrl+Shift+Tab.
+    click(&mut app, Rect::new(10.0, 60.0, 4.0, 4.0));
+    let ctrl_shift_tab = Modifiers::new(true, true, false, false);
+    app.tick(&[Event::KeyPress {
+        key: KeyCode::Tab,
+        modifiers: ctrl_shift_tab,
+    }]);
+    assert_eq!(*tab.get(), 0);
+}

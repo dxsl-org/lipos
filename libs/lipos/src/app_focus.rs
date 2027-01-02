@@ -175,11 +175,12 @@ impl App {
             modifiers,
         } = ev
         {
+            if self.send_to_focused(ev) {
+                return;
+            }
             // Ctrl+Tab is a key for widgets (switching tabs), not focus movement.
             if modifiers.ctrl {
-                if !self.send_to_focused(ev) {
-                    self.bubble_key(ev);
-                }
+                self.bubble_key(ev);
                 return;
             }
             let next = self.focus.step(modifiers.shift);
@@ -328,13 +329,20 @@ impl App {
     /// from the nearest up; `true` once one takes it.
     fn bubble_key(&mut self, ev: &Event) -> bool {
         let Some(path) = self.focus.current.clone() else {
-            if matches!(
+            let allow_unfocused = matches!(
                 ev,
                 Event::KeyPress {
                     key: crate::event::KeyCode::Escape,
                     ..
                 }
-            ) {
+            ) || matches!(
+                ev,
+                Event::KeyPress {
+                    key: crate::event::KeyCode::Tab,
+                    modifiers,
+                } if modifiers.ctrl
+            );
+            if allow_unfocused {
                 let actions = Rc::clone(&self.action_queue);
                 let platform = Rc::clone(&self.platform);
                 let region = Rc::clone(&self.dirty_region);

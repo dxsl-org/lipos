@@ -2,7 +2,7 @@
 //! The system clipboard, input method, mouse cursor and window control for a
 //! Lipos app in a winit window.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use std::any::Any;
@@ -23,18 +23,34 @@ pub(crate) struct WinitPlatform {
     opener: Option<WindowOpener>,
     system: RefCell<Option<arboard::Clipboard>>,
     local: RefCell<Option<String>>,
+    /// Whether the left mouse button is physically held down as of the latest
+    /// `WindowEvent::MouseInput`. Guards `begin_window_drag` /
+    /// `begin_window_resize` against stale clicks/touchpad taps whose release
+    /// already arrived before the frame flushed (which would otherwise trap
+    /// Linux X11 window managers in a stuck `_NET_WM_MOVERESIZE` grab).
+    left_down: Rc<Cell<bool>>,
+    /// Set when an OS window move/resize takes over the pointer grab so
+    /// `Embedded` resets `App::mouse_buttons` (the WM consumes `ButtonRelease`).
+    system_grab: Rc<Cell<bool>>,
     /// The regions the window's hit-test subclass reads, once installed.
     #[cfg(all(windows, feature = "win-chrome"))]
     chrome: RefCell<Option<crate::windows_chrome::Regions>>,
 }
 
 impl WinitPlatform {
-    pub(crate) fn new(window: Rc<Window>, opener: Option<WindowOpener>) -> Self {
+    pub(crate) fn new(
+        window: Rc<Window>,
+        opener: Option<WindowOpener>,
+        left_down: Rc<Cell<bool>>,
+        system_grab: Rc<Cell<bool>>,
+    ) -> Self {
         Self {
             window,
             opener,
             system: RefCell::new(arboard::Clipboard::new().ok()),
             local: RefCell::new(None),
+            left_down,
+            system_grab,
             #[cfg(all(windows, feature = "win-chrome"))]
             chrome: RefCell::new(None),
         }
@@ -111,11 +127,19 @@ impl Platform for WinitPlatform {
     // Window control is best effort: a system that refuses it (Wayland
     // without the protocol, a tiling manager) leaves the window as it is.
     fn begin_window_drag(&self) {
+        if !self.left_down.replace(false) {
+            return;
+        }
+        self.system_grab.set(true);
         let _ = self.window.drag_window();
     }
 
     fn begin_window_resize(&self, edge: ResizeEdge) {
         if let Some(direction) = direction(edge) {
+            if !self.left_down.replace(false) {
+                return;
+            }
+            self.system_grab.set(true);
             let _ = self.window.drag_resize_window(direction);
         }
     }

@@ -289,3 +289,44 @@ fn extended_widgets_expose_accessible_parts_and_actions() {
         .access_action(otp_id, AccessAction::SetValue(String::from("9876"))));
     assert_eq!(*otp.get(), "9876");
 }
+
+#[test]
+fn tab_widget_dynamic_tab_strip_and_menu_bar_handle_access_click() {
+    use crate::widgets::{DynamicTabStrip, Menu, MenuBar, MenuItem, TabEntry, TabWidget};
+
+    let tab = Signal::new(0);
+    let dyn_tabs = Signal::new(alloc::vec![
+        TabEntry::new("a", "Alpha"),
+        TabEntry::new("b", "Beta"),
+    ]);
+    let dyn_active = Signal::new(String::from("a"));
+    let menu_hit = Rc::new(Cell::new(false));
+    let mh = menu_hit.clone();
+
+    let ui = crate::column![
+        MenuBar::new([
+            Menu::new("File").item(MenuItem::new("Open").on_activated(move || mh.set(true)))
+        ]),
+        TabWidget::new(&tab)
+            .tab("General", Text::new("G"))
+            .tab("Display", Text::new("D")),
+        DynamicTabStrip::new(&dyn_tabs, &dyn_active),
+    ];
+    let mut h = Harness::new(ui, (360, 240));
+    let m = activate(&mut h);
+
+    let display = m.find(AccessRole::Button, "Display");
+    assert!(h.app().access_action(display, AccessAction::Click));
+    assert_eq!(*tab.get(), 1);
+
+    let beta = m.find(AccessRole::Button, "Beta");
+    assert!(h.app().access_action(beta, AccessAction::Click));
+    assert_eq!(*dyn_active.get(), "b");
+
+    let file = m.find(AccessRole::MenuItem, "File");
+    assert!(h.app().access_action(file, AccessAction::Click));
+    h.frame();
+    h.press(KeyCode::Down);
+    h.press(KeyCode::Enter);
+    assert!(menu_hit.get(), "MenuBar opened via AccessAction::Click");
+}

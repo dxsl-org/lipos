@@ -108,6 +108,14 @@ impl Node for TabBar {
         self.bounds.get()
     }
 
+    fn translate(&mut self, d: Point) -> bool {
+        self.bounds.set(self.bounds.get().offset(d.x, d.y));
+        for (x, _) in self.spans.borrow_mut().iter_mut() {
+            *x += d.x;
+        }
+        true
+    }
+
     fn accessibility(&self, node: &mut crate::access::AccessNode) {
         use crate::access::{AccessNode, AccessRole};
         node.role = Some(AccessRole::Group);
@@ -149,7 +157,23 @@ impl Node for TabBar {
 
     fn event(&mut self, event: &Event, cx: &EventCx<'_>) -> bool {
         let selection = self.selection.borrow();
+        if let Event::Access(crate::access::AccessRequest {
+            action: crate::access::AccessAction::Click,
+            part: Some(i),
+        }) = event
+        {
+            if selection.select(*i) {
+                cx.repaint(self.bounds.get());
+            }
+            return true;
+        }
         let changed = match event {
+            Event::MouseMove { pos } => {
+                if self.tab_at(*pos).is_some() {
+                    cx.set_cursor(crate::platform::CursorIcon::Pointer);
+                }
+                return false;
+            }
             Event::MousePress {
                 pos,
                 button: MouseButton::Left,

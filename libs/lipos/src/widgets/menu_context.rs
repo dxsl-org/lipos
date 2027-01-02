@@ -81,19 +81,35 @@ impl Node for ContextMenuArea {
     }
 
     fn event(&mut self, event: &Event, cx: &EventCx<'_>) -> bool {
-        let inside = |p: &Point| self.child.bounds().contains(*p);
         match event {
             Event::MousePress {
                 pos,
                 button: MouseButton::Right,
-            } if inside(pos) => {
-                self.pressed.set(true);
-                true
+            } => {
+                if self.child.event(event, cx) {
+                    self.pressed.set(false);
+                    return true;
+                }
+                if self.child.bounds().contains(*pos) {
+                    self.pressed.set(true);
+                    return true;
+                }
+                false
             }
             Event::MouseRelease {
                 pos,
                 button: MouseButton::Right,
-            } if self.pressed.replace(false) => inside(pos) && self.open(*pos, cx),
+            } => {
+                if self.pressed.replace(false) {
+                    self.child.bounds().contains(*pos) && self.open(*pos, cx)
+                } else {
+                    self.child.event(event, cx)
+                }
+            }
+            Event::Blur => {
+                self.pressed.set(false);
+                self.child.event(event, cx)
+            }
             _ => self.child.event(event, cx),
         }
     }
