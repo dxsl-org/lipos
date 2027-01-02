@@ -75,6 +75,7 @@ pub(crate) mod repeat;
 pub(crate) mod responsive_box;
 pub(crate) mod safe_area;
 pub(crate) mod scroll_area;
+pub(crate) mod scrollbar;
 pub(crate) mod segmented_control;
 mod selectable_area;
 mod selectable_area_input;

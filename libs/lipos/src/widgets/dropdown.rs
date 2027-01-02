@@ -18,6 +18,7 @@ extern crate alloc;
 use alloc::{rc::Rc, string::String, vec::Vec};
 use core::cell::Cell;
 
+use super::scrollbar::{self, ScrollbarAction, ScrollbarBar, ScrollbarDrag};
 use crate::canvas::{Paint, Radii};
 use crate::dirty::DirtyRegion;
 use crate::event::{Event, EventCx, KeyCode, MouseButton};
@@ -317,6 +318,7 @@ struct DropdownPopup {
     hovered: Option<usize>,
     touch_start_y: Option<f32>,
     touch_moved: bool,
+    scrollbar_drag: Cell<Option<ScrollbarDrag>>,
     item_height: f32,
 }
 
@@ -339,6 +341,7 @@ impl DropdownPopup {
             hovered: None,
             touch_start_y: None,
             touch_moved: false,
+            scrollbar_drag: Cell::new(None),
             item_height: crate::theme::Metrics::DEFAULT.menu_row_height,
         };
         popup.rebuild_rows();
@@ -383,6 +386,18 @@ impl DropdownPopup {
 
     fn max_scroll(&self) -> f32 {
         (self.content_h - self.bounds.get().h).max(0.0)
+    }
+
+    fn v_scrollbar(&self) -> Option<ScrollbarBar> {
+        let b = self.bounds.get();
+        ScrollbarBar::vertical(
+            b.y,
+            b.h,
+            self.content_h,
+            20.0,
+            self.scroll_y,
+            ScrollbarBar::right_hit(b, b.y, b.h, BAR_W + 2.0),
+        )
     }
 
     fn is_selectable_row(&self, row_idx: usize) -> bool {
@@ -560,14 +575,16 @@ impl Node for DropdownPopup {
         }
 
         // Scrollbar thumb when content overflows.
-        let max_s = self.max_scroll();
-        if max_s > 0.0 && b.h > 0.0 {
-            let thumb_h = (b.h * b.h / self.content_h).clamp(20.0, b.h);
-            let ty = b.y + (scroll / max_s) * (b.h - thumb_h);
+        if let Some(v) = self.v_scrollbar() {
+            let alpha = if self.scrollbar_drag.get().is_some() {
+                195
+            } else {
+                120
+            };
             cx.canvas.fill_round_rect(
-                Rect::new(b.x + b.w - BAR_W - 1.0, ty, BAR_W, thumb_h),
+                Rect::new(b.x + b.w - BAR_W - 1.0, v.thumb_start, BAR_W, v.thumb_len),
                 Radii::all(BAR_W * 0.5),
-                &Paint::from(theme.text_secondary().with_alpha(120)),
+                &Paint::from(theme.text_secondary().with_alpha(alpha)),
             );
         }
         cx.canvas.pop_clip();
@@ -575,11 +592,39 @@ impl Node for DropdownPopup {
 
     fn event(&mut self, event: &Event, cx: &EventCx<'_>) -> bool {
         let b = self.bounds.get();
+        let v_bar = self.v_scrollbar();
+        if matches!(event, Event::Blur) && self.scrollbar_drag.take().is_some() {
+            cx.repaint(b);
+        }
+        match scrollbar::handle_event(&self.scrollbar_drag, v_bar, None, event, cx) {
+            ScrollbarAction::ScrollTo {
+                offset,
+                drag_changed,
+                ..
+            } => {
+                let next = offset.clamp(0.0, self.max_scroll());
+                let changed = (next - self.scroll_y).abs() > 0.01 || self.hovered.is_some();
+                self.hovered = None;
+                self.scroll_y = next;
+                if changed || drag_changed {
+                    cx.repaint(b);
+                }
+                return true;
+            }
+            ScrollbarAction::Consumed { drag_changed } => {
+                let had_hover = self.hovered.take().is_some();
+                if drag_changed || had_hover {
+                    cx.repaint(b);
+                }
+                return true;
+            }
+            ScrollbarAction::None => {}
+        }
 
         match event {
             Event::MouseMove { pos } => {
                 let was = self.hovered;
-                if b.contains(*pos) {
+                if b.contains(*pos) && !scrollbar::hit_any(v_bar, None, *pos) {
                     let hit = self.row_at_y(pos.y - b.y + self.scroll_y);
                     self.hovered = hit.filter(|&i| self.is_selectable_row(i));
                 } else {

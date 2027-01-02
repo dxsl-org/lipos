@@ -15,6 +15,7 @@ extern crate alloc;
 use alloc::{boxed::Box, collections::BTreeMap, rc::Rc, vec::Vec};
 use core::cell::{Cell, RefCell};
 
+use super::scrollbar::{self, ScrollbarAction, ScrollbarBar, ScrollbarDrag};
 use super::touch_scroll::{TouchScrollAction, TouchScroller};
 use crate::dirty::{Clock, DirtyRegion};
 use crate::event::{Event, EventCx, ScrollUnit};
@@ -87,6 +88,7 @@ pub struct MessageList {
     remeasure: Vec<u64>,
     motion: Rc<Motion>,
     touch: Rc<TouchScroller>,
+    scrollbar_drag: Cell<Option<ScrollbarDrag>>,
     shared: Rc<RefCell<Shared>>,
     at_bottom: Signal<bool>,
     /// Rows built so far (tests count them).
@@ -121,6 +123,7 @@ impl MessageList {
             remeasure: Vec::new(),
             motion: Rc::new(Motion::default()),
             touch: Rc::new(TouchScroller::in_place()),
+            scrollbar_drag: Cell::new(None),
             shared: Rc::new(RefCell::new(Shared::default())),
             at_bottom: Signal::new(true),
             builds: Rc::new(Cell::new(0)),
@@ -148,6 +151,19 @@ impl MessageList {
         } else {
             0.0
         }
+    }
+
+    fn v_scrollbar(&self) -> Option<ScrollbarBar> {
+        let b = self.bounds;
+        let total = self.heights.total();
+        ScrollbarBar::vertical(
+            b.y,
+            b.h,
+            total,
+            24.0,
+            self.scroll_y,
+            ScrollbarBar::right_hit(b, b.y, b.h, 6.0),
+        )
     }
 
     fn rows_mut(&mut self) -> impl DoubleEndedIterator<Item = &mut dyn Node> {
@@ -285,14 +301,15 @@ impl Node for MessageList {
                 }
             }
         }
-        let total = self.heights.total();
-        if total > b.h && b.h > 0.0 {
+        if let Some(v) = self.v_scrollbar() {
             let bar = self.bar_w();
-            let thumb_h = (b.h * b.h / total).max(24.0).min(b.h);
-            let max = (total - b.h).max(1.0);
-            let y = b.y + (self.scroll_y / max) * (b.h - thumb_h);
-            let thumb = Rect::new(b.x + b.w - bar, y, bar - 1.0, thumb_h);
-            let color = cx.theme.text_secondary().with_alpha(110);
+            let thumb = Rect::new(b.x + b.w - bar, v.thumb_start, bar - 1.0, v.thumb_len);
+            let alpha = if self.scrollbar_drag.get().is_some() {
+                190
+            } else {
+                110
+            };
+            let color = cx.theme.text_secondary().with_alpha(alpha);
             cx.canvas.fill_round_rect(
                 thumb,
                 crate::canvas::Radii::all(bar / 2.0),
@@ -303,6 +320,38 @@ impl Node for MessageList {
     }
 
     fn event(&mut self, event: &Event, cx: &EventCx<'_>) -> bool {
+        if matches!(event, Event::Blur) && self.scrollbar_drag.take().is_some() {
+            cx.repaint(self.bounds);
+        }
+        match scrollbar::handle_event(&self.scrollbar_drag, self.v_scrollbar(), None, event, cx) {
+            ScrollbarAction::ScrollTo {
+                offset,
+                drag_changed,
+                ..
+            } => {
+                self.touch.stop_fling();
+                self.motion.stop();
+                let step = self.scroll_y - offset;
+                if step.abs() > 0.01 {
+                    self.motion.jump(step);
+                    cx.relayout_in_place();
+                } else if drag_changed {
+                    cx.repaint(self.bounds);
+                }
+                return true;
+            }
+            ScrollbarAction::Consumed { drag_changed } => {
+                if self.scrollbar_drag.get().is_some() {
+                    self.touch.stop_fling();
+                    self.motion.stop();
+                }
+                if drag_changed {
+                    cx.repaint(self.bounds);
+                }
+                return true;
+            }
+            ScrollbarAction::None => {}
+        }
         if let Event::Scroll {
             pos, delta_y, unit, ..
         } = *event

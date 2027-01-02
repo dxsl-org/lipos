@@ -9,6 +9,7 @@ use core::cell::Cell;
 use lipos_raster::icons::LineIcon;
 
 use super::menu::{Menu, MenuPopup};
+use super::scrollbar::{self, ScrollbarAction, ScrollbarBar, ScrollbarDrag};
 use super::touch_scroll::{TouchScrollAction, TouchScroller};
 use crate::canvas::{Color, Paint, Radii};
 use crate::dirty::{Clock, DirtyRegion};
@@ -137,6 +138,9 @@ pub struct TreeView {
     width: Length,
     height: Length,
     scroll_y: Cell<f32>,
+    bar_w: Cell<f32>,
+    thumb_min: Cell<f32>,
+    scrollbar_drag: Cell<Option<ScrollbarDrag>>,
     touch: Rc<TouchScroller>,
     tap_finger: Cell<Option<u64>>,
     hovered_row: Option<usize>,
@@ -168,6 +172,9 @@ impl TreeView {
             width: Length::Fill,
             height: Length::Fixed(180.0),
             scroll_y: Cell::new(0.0),
+            bar_w: Cell::new(crate::theme::Metrics::DEFAULT.scrollbar_width),
+            thumb_min: Cell::new(crate::theme::Metrics::DEFAULT.scroll_thumb_min),
+            scrollbar_drag: Cell::new(None),
             touch: Rc::new(TouchScroller::repaint_only()),
             tap_finger: Cell::new(None),
             hovered_row: None,
@@ -314,6 +321,20 @@ impl TreeView {
         (total - self.bounds.get().h).max(0.0)
     }
 
+    fn v_scrollbar(&self) -> Option<ScrollbarBar> {
+        let b = self.bounds.get();
+        let total = self.visible.len() as f32 * self.item_height;
+        let sb_w = self.bar_w.get();
+        ScrollbarBar::vertical(
+            b.y,
+            b.h,
+            total,
+            self.thumb_min.get(),
+            self.scroll_y.get(),
+            ScrollbarBar::right_hit(b, b.y, b.h, sb_w + 2.0),
+        )
+    }
+
     fn clamp_scroll(&self) {
         self.scroll_y
             .set(self.scroll_y.get().clamp(0.0, self.max_scroll()));
@@ -395,7 +416,9 @@ impl TreeView {
 }
 
 impl Node for TreeView {
-    fn layout(&mut self, constraints: Constraints, _cx: &mut crate::layout::LayoutCx<'_>) -> Size {
+    fn layout(&mut self, constraints: Constraints, cx: &mut crate::layout::LayoutCx<'_>) -> Size {
+        self.bar_w.set(cx.theme.metrics().scrollbar_width);
+        self.thumb_min.set(cx.theme.metrics().scroll_thumb_min);
         let w = self.width.resolve(constraints.max.w, 220.0);
         let h = self.height.resolve(constraints.max.h, 180.0);
         let size = constraints.constrain(Size::new(w, h));
@@ -493,14 +516,9 @@ impl Node for TreeView {
             }
         }
 
-        let total_h = self.visible.len() as f32 * self.item_height;
-        if total_h > b.h {
-            let m = theme.metrics();
-            let sb_w = m.scrollbar_width;
-            let thumb_h = ((b.h / total_h) * b.h).max(m.scroll_thumb_min).min(b.h);
-            let max_s = (total_h - b.h).max(1.0);
-            let thumb_y = b.y + (scroll_y / max_s) * (b.h - thumb_h);
-            let thumb = Rect::new(b.x + b.w - sb_w - 2.0, thumb_y, sb_w, thumb_h);
+        if let Some(v) = self.v_scrollbar() {
+            let sb_w = self.bar_w.get();
+            let thumb = Rect::new(b.x + b.w - sb_w - 2.0, v.thumb_start, sb_w, v.thumb_len);
             theme.look().scrollbar(cx, None, thumb);
         }
 
@@ -587,9 +605,28 @@ impl Node for TreeView {
             }
             return true;
         }
+        let v_bar = self.v_scrollbar();
+        match scrollbar::handle_event(&self.scrollbar_drag, v_bar, None, event, cx) {
+            ScrollbarAction::ScrollTo { offset, .. } => {
+                self.touch.stop_fling();
+                self.hovered_row = None;
+                self.scroll_y.set(offset.clamp(0.0, self.max_scroll()));
+                cx.repaint(b);
+                return true;
+            }
+            ScrollbarAction::Consumed { .. } => {
+                self.touch.stop_fling();
+                return true;
+            }
+            ScrollbarAction::None => {}
+        }
         match event {
             Event::MouseMove { pos } => {
-                let next = self.row_at(*pos);
+                let next = if scrollbar::hit_any(v_bar, None, *pos) {
+                    None
+                } else {
+                    self.row_at(*pos)
+                };
                 if next != self.hovered_row {
                     self.hovered_row = next;
                     cx.repaint(b);

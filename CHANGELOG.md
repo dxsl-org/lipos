@@ -7,6 +7,17 @@ version may break the API).
 
 ## [Unreleased]
 
+### Added
+
+- Mouse click-and-drag scrolling across all scrollable widgets (`lipos`): added
+  a shared `no_std` scrollbar interaction controller supporting thumb grab
+  without jump (1:1 anchored drag even when the pointer leaves widget bounds),
+  track click jump-and-drag in one gesture, minimum `8 px` pointer hit strips on
+  narrow overlay scrollbars, active drag thumb contrast, hover suppression, and
+  double/triple-click guards across `ScrollArea` (vertical & horizontal),
+  `ListView`, `VirtualListView`, `TreeView`, `CodeView`, `TableView`,
+  `MessageList`, `Dropdown` popups, and `ZoomPanArea`.
+
 ## [0.5.4] - 2027-01-02
 
 ### Fixed

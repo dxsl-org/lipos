@@ -7,6 +7,7 @@ use alloc::{boxed::Box, rc::Rc, string::String, vec::Vec};
 use core::cell::Cell;
 use core::ops::Range;
 
+use super::scrollbar::{self, ScrollAxis, ScrollbarAction, ScrollbarBar, ScrollbarDrag};
 use crate::canvas::{Paint, Radii};
 use crate::dirty::DirtyRegion;
 use crate::event::{Event, EventCx, ScrollUnit};
@@ -101,6 +102,7 @@ pub struct ZoomPanArea {
     width: Length,
     height: Length,
     scroll: Cell<Point>,
+    scrollbar_drag: Cell<Option<ScrollbarDrag>>,
     effective_scale: Cell<f32>,
     content_origin: Cell<Point>,
     bounds: Cell<Rect>,
@@ -120,6 +122,7 @@ impl ZoomPanArea {
             width: Length::Fill,
             height: Length::Fill,
             scroll: Cell::new(Point::ZERO),
+            scrollbar_drag: Cell::new(None),
             effective_scale: Cell::new(1.0),
             content_origin: Cell::new(Point::ZERO),
             bounds: Cell::new(Rect::ZERO),
@@ -202,6 +205,50 @@ impl ZoomPanArea {
         let s = self.effective_scale.get().max(MIN_ZOOM);
         Point::new((p.x - o.x) / s, (p.y - o.y) / s)
     }
+
+    fn v_scrollbar(&self) -> Option<ScrollbarBar> {
+        let b = self.bounds.get();
+        let max_s = self.max_scroll();
+        if max_s.y <= 0.0 {
+            return None;
+        }
+        let ss = self.scaled_size();
+        let hit_h = if max_s.x > 0.0 {
+            (b.h - BAR_W).max(0.0)
+        } else {
+            b.h
+        };
+        ScrollbarBar::vertical(
+            b.y,
+            b.h,
+            ss.h,
+            20.0,
+            self.scroll.get().y,
+            ScrollbarBar::right_hit(b, b.y, hit_h, BAR_W),
+        )
+    }
+
+    fn h_scrollbar(&self) -> Option<ScrollbarBar> {
+        let b = self.bounds.get();
+        let max_s = self.max_scroll();
+        if max_s.x <= 0.0 {
+            return None;
+        }
+        let ss = self.scaled_size();
+        let hit_w = if max_s.y > 0.0 {
+            (b.w - BAR_W).max(0.0)
+        } else {
+            b.w
+        };
+        ScrollbarBar::horizontal(
+            b.x,
+            b.w,
+            ss.w,
+            20.0,
+            self.scroll.get().x,
+            ScrollbarBar::bottom_hit(b, b.x, hit_w, BAR_W),
+        )
+    }
 }
 
 impl Node for ZoomPanArea {
@@ -281,25 +328,29 @@ impl Node for ZoomPanArea {
         self.child.paint(cx);
 
         // Subtle scrollbars when zoomed content overflows viewport.
-        let max_s = self.max_scroll();
-        let cur = self.scroll.get();
-        let ss = self.scaled_size();
-        if max_s.y > 0.0 && b.h > 0.0 {
-            let th = (b.h * b.h / ss.h).clamp(20.0, b.h);
-            let ty = b.y + (cur.y / max_s.y) * (b.h - th);
+        let dragging = self.scrollbar_drag.get();
+        if let Some(v) = self.v_scrollbar() {
+            let alpha = if dragging.is_some_and(|d| d.axis == ScrollAxis::Vertical) {
+                190
+            } else {
+                110
+            };
             cx.canvas.fill_round_rect(
-                Rect::new(b.x + b.w - BAR_W, ty, BAR_W - 1.0, th),
+                Rect::new(b.x + b.w - BAR_W, v.thumb_start, BAR_W - 1.0, v.thumb_len),
                 Radii::all(BAR_W * 0.5),
-                &Paint::from(theme.text_secondary().with_alpha(110)),
+                &Paint::from(theme.text_secondary().with_alpha(alpha)),
             );
         }
-        if max_s.x > 0.0 && b.w > 0.0 {
-            let tw = (b.w * b.w / ss.w).clamp(20.0, b.w);
-            let tx = b.x + (cur.x / max_s.x) * (b.w - tw);
+        if let Some(h) = self.h_scrollbar() {
+            let alpha = if dragging.is_some_and(|d| d.axis == ScrollAxis::Horizontal) {
+                190
+            } else {
+                110
+            };
             cx.canvas.fill_round_rect(
-                Rect::new(tx, b.y + b.h - BAR_W, tw, BAR_W - 1.0),
+                Rect::new(h.thumb_start, b.y + b.h - BAR_W, h.thumb_len, BAR_W - 1.0),
                 Radii::all(BAR_W * 0.5),
-                &Paint::from(theme.text_secondary().with_alpha(110)),
+                &Paint::from(theme.text_secondary().with_alpha(alpha)),
             );
         }
         cx.canvas.pop_clip();
@@ -307,6 +358,39 @@ impl Node for ZoomPanArea {
 
     fn event(&mut self, event: &Event, cx: &EventCx<'_>) -> bool {
         let b = self.bounds.get();
+        if matches!(event, Event::Blur) && self.scrollbar_drag.take().is_some() {
+            cx.repaint(b);
+        }
+        match scrollbar::handle_event(
+            &self.scrollbar_drag,
+            self.v_scrollbar(),
+            self.h_scrollbar(),
+            event,
+            cx,
+        ) {
+            ScrollbarAction::ScrollTo {
+                axis,
+                offset,
+                drag_changed,
+            } => {
+                let cur = self.scroll.get();
+                let delta = match axis {
+                    ScrollAxis::Vertical => Point::new(0.0, cur.y - offset),
+                    ScrollAxis::Horizontal => Point::new(cur.x - offset, 0.0),
+                };
+                if !self.scroll_by(delta, cx) && drag_changed {
+                    cx.repaint(b);
+                }
+                return true;
+            }
+            ScrollbarAction::Consumed { drag_changed } => {
+                if drag_changed {
+                    cx.repaint(b);
+                }
+                return true;
+            }
+            ScrollbarAction::None => {}
+        }
         if let Event::Scroll {
             pos,
             delta_x,

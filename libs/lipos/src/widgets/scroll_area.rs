@@ -22,9 +22,10 @@ use crate::canvas::Radii;
 use alloc::{boxed::Box, rc::Rc, vec::Vec};
 use core::cell::Cell;
 
+use super::scrollbar::{self, ScrollAxis, ScrollbarAction, ScrollbarBar, ScrollbarDrag};
 use super::touch_scroll::{TouchScrollAction, TouchScroller};
 use crate::dirty::{Clock, DirtyRegion};
-use crate::event::{Event, EventCx};
+use crate::event::{Event, EventCx, MouseButton};
 use crate::layout::{Constraints, LayoutCx, Point, Rect, Size, UNBOUNDED};
 use crate::node::Node;
 use crate::render_ctx::RenderCtx;
@@ -53,6 +54,10 @@ pub struct ScrollArea {
     laid_at: Cell<Point>,
     /// Scroll bar width from the theme at the last layout or measure.
     bar_w: Cell<f32>,
+    /// Minimum scroll thumb length from the theme at the last layout or measure.
+    thumb_min: Cell<f32>,
+    /// Active mouse drag on the vertical or horizontal scrollbar.
+    scrollbar_drag: Cell<Option<ScrollbarDrag>>,
     /// Shared touch-drag and fling physics.
     touch: Rc<TouchScroller>,
 }
@@ -72,6 +77,8 @@ impl ScrollArea {
             scrolled: Cell::new(false),
             laid_at: Cell::new(Point::ZERO),
             bar_w: Cell::new(crate::theme::Metrics::DEFAULT.scrollbar_width),
+            thumb_min: Cell::new(crate::theme::Metrics::DEFAULT.scroll_thumb_min),
+            scrollbar_drag: Cell::new(None),
             touch: Rc::new(TouchScroller::in_place()),
         }
     }
@@ -125,6 +132,38 @@ impl ScrollArea {
         (self.content_height.get() - self.bounds_cache.get().h).max(0.0)
     }
 
+    fn v_scrollbar(&self) -> Option<ScrollbarBar> {
+        let b = self.bounds_cache.get();
+        let bar_w = self.bar_w.get();
+        let has_h = self.horizontal && self.content_width.get() > (b.w - bar_w);
+        let hit_h = if has_h { (b.h - bar_w).max(0.0) } else { b.h };
+        ScrollbarBar::vertical(
+            b.y,
+            b.h,
+            self.content_height.get(),
+            self.thumb_min.get(),
+            self.scroll_y.get(),
+            ScrollbarBar::right_hit(b, b.y, hit_h, bar_w),
+        )
+    }
+
+    fn h_scrollbar(&self) -> Option<ScrollbarBar> {
+        if !self.horizontal {
+            return None;
+        }
+        let b = self.bounds_cache.get();
+        let bar_w = self.bar_w.get();
+        let room = (b.w - bar_w).max(1.0);
+        ScrollbarBar::horizontal(
+            b.x,
+            room,
+            self.content_width.get(),
+            self.thumb_min.get(),
+            self.scroll_x.get(),
+            ScrollbarBar::bottom_hit(b, b.x, room, bar_w),
+        )
+    }
+
     /// Shift scroll offsets by `delta` (positive moves content down/right,
     /// reducing scroll offset) and request an in-place layout + repaint.
     fn apply_scroll_delta(&self, delta: Point, cx: Option<&EventCx<'_>>) -> bool {
@@ -162,6 +201,7 @@ impl ScrollArea {
 impl Node for ScrollArea {
     fn layout(&mut self, constraints: Constraints, cx: &mut LayoutCx<'_>) -> Size {
         self.bar_w.set(cx.theme.metrics().scrollbar_width);
+        self.thumb_min.set(cx.theme.metrics().scroll_thumb_min);
         self.last.set(Some(constraints));
         self.scrolled.set(false);
         let max = self.content_max(constraints);
@@ -186,6 +226,7 @@ impl Node for ScrollArea {
 
     fn measure(&mut self, constraints: Constraints, cx: &mut LayoutCx<'_>) -> Size {
         self.bar_w.set(cx.theme.metrics().scrollbar_width);
+        self.thumb_min.set(cx.theme.metrics().scroll_thumb_min);
         let content = self.child.measure(
             Constraints::new(constraints.origin, self.content_max(constraints)),
             cx,
@@ -267,7 +308,6 @@ impl Node for ScrollArea {
 
     fn paint(&self, cx: &mut RenderCtx<'_>) {
         let b = self.bounds_cache.get();
-        let scroll = self.scroll_y.get();
 
         // Clip to viewport — hides child content that scrolled out of view
         cx.canvas.push_clip(b, Radii::ZERO);
@@ -279,41 +319,27 @@ impl Node for ScrollArea {
         cx.canvas.pop_clip();
 
         // Scrollbar — only rendered when content overflows
-        let content_h = self.content_height.get();
-        if content_h > b.h {
+        if let Some(v) = self.v_scrollbar() {
             let track = Rect {
                 x: b.x + b.w - self.bar_w.get(),
                 y: b.y,
                 w: self.bar_w.get(),
                 h: b.h,
             };
-
-            let max_scroll = (content_h - b.h).max(1.0);
-            let thumb_ratio = b.h / content_h;
-            let thumb_h = (thumb_ratio * b.h)
-                .max(cx.theme.metrics().scroll_thumb_min)
-                .min(b.h);
-            let thumb_top = b.y + (scroll / max_scroll) * (b.h - thumb_h);
             let thumb = Rect {
                 x: track.x + 1.0,
-                y: thumb_top.clamp(b.y, b.y + b.h - thumb_h),
+                y: v.thumb_start,
                 w: self.bar_w.get() - 2.0,
-                h: thumb_h,
+                h: v.thumb_len,
             };
             let theme = cx.theme;
             theme.look().scrollbar(cx, Some(track), thumb);
         }
-        let content_w = self.content_width.get();
-        if self.horizontal && content_w > b.w - self.bar_w.get() {
-            let room = (b.w - self.bar_w.get()).max(1.0);
-            let thumb_w = (room * room / content_w)
-                .max(cx.theme.metrics().scroll_thumb_min)
-                .min(room);
-            let x = b.x + self.scroll_x.get() / (content_w - room).max(1.0) * (room - thumb_w);
+        if let Some(h) = self.h_scrollbar() {
             let thumb = Rect::new(
-                x,
+                h.thumb_start,
                 b.y + b.h - self.bar_w.get() + 1.0,
-                thumb_w,
+                h.thumb_len,
                 self.bar_w.get() - 2.0,
             );
             let theme = cx.theme;
@@ -323,6 +349,46 @@ impl Node for ScrollArea {
 
     fn event(&mut self, event: &Event, cx: &EventCx<'_>) -> bool {
         let b = self.bounds_cache.get();
+        let bar_w = self.bar_w.get();
+        let v_bar = self.v_scrollbar();
+        let h_bar = self.h_scrollbar();
+
+        // Outside the dedicated `bar_w` gutter (in the optional 2 px comfort
+        // margin of a narrow scrollbar), let nested children claim presses first.
+        if self.scrollbar_drag.get().is_none() {
+            if let Event::MousePress {
+                pos,
+                button: MouseButton::Left,
+            } = event
+            {
+                let in_v_gutter = v_bar.is_some() && pos.x >= b.x + b.w - bar_w;
+                let in_h_gutter = h_bar.is_some() && pos.y >= b.y + b.h - bar_w;
+                if !in_v_gutter
+                    && !in_h_gutter
+                    && scrollbar::hit_any(v_bar, h_bar, *pos)
+                    && self.child.event(event, cx)
+                {
+                    return true;
+                }
+            }
+        }
+
+        match scrollbar::handle_event(&self.scrollbar_drag, v_bar, h_bar, event, cx) {
+            ScrollbarAction::ScrollTo { axis, offset, .. } => {
+                self.touch.stop_fling();
+                let delta = match axis {
+                    ScrollAxis::Vertical => Point::new(0.0, self.scroll_y.get() - offset),
+                    ScrollAxis::Horizontal => Point::new(self.scroll_x.get() - offset, 0.0),
+                };
+                self.apply_scroll_delta(delta, Some(cx));
+                return true;
+            }
+            ScrollbarAction::Consumed { .. } => {
+                self.touch.stop_fling();
+                return true;
+            }
+            ScrollbarAction::None => {}
+        }
 
         match event {
             Event::Scroll {
@@ -490,5 +556,102 @@ mod tests {
             },
         ]);
         assert_eq!(taps.get(), 1, "the right end came into view");
+    }
+
+    #[test]
+    fn dragging_vertical_and_horizontal_scrollbars_scrolls_smoothly() {
+        use crate::event::{Event, MouseButton};
+        use crate::layout::Point;
+        use crate::prelude::*;
+        use crate::testing::Harness;
+
+        // Vertical thumb drag + track click.
+        let top_hits = alloc::rc::Rc::new(core::cell::Cell::new(0u32));
+        let bot_hits = alloc::rc::Rc::new(core::cell::Cell::new(0u32));
+        let th = top_hits.clone();
+        let bh = bot_hits.clone();
+        let tall = crate::column![
+            TouchArea::new(Space::new(180.0, 50.0)).on_tapped(move || th.set(th.get() + 1)),
+            Space::new(180.0, 800.0),
+            TouchArea::new(Space::new(180.0, 50.0)).on_tapped(move || bh.set(bh.get() + 1)),
+        ]
+        .gap(0.0);
+        // Viewport 200x200, content height 900 -> max_scroll = 700, thumb_h = 200*200/900 ≈ 44.44.
+        let mut h = Harness::new(ScrollArea::new(tall), (200, 200));
+        h.frame();
+
+        // Grab thumb near top (x = 197, y = 10) -> no jump, child not clicked.
+        h.send(&[Event::MousePress {
+            pos: Point::new(197.0, 10.0),
+            button: MouseButton::Left,
+        }]);
+        h.frame();
+        assert_eq!(top_hits.get(), 0, "pressing scrollbar must not hit child");
+
+        // Drag all the way to bottom (even with pointer far outside X = -40) and release.
+        h.send(&[
+            Event::MouseMove {
+                pos: Point::new(-40.0, 195.0),
+            },
+            Event::MouseRelease {
+                pos: Point::new(-40.0, 195.0),
+                button: MouseButton::Left,
+            },
+        ]);
+        h.frame();
+
+        // Bottom TouchArea is now visible at y = 150..200.
+        h.click(50.0, 175.0);
+        assert_eq!(
+            bot_hits.get(),
+            1,
+            "bottom child became clickable after dragging thumb down"
+        );
+
+        // Click near top of track (y = 10) -> jumps back to top; top TouchArea clickable again.
+        h.send(&[
+            Event::MousePress {
+                pos: Point::new(197.0, 10.0),
+                button: MouseButton::Left,
+            },
+            Event::MouseRelease {
+                pos: Point::new(197.0, 10.0),
+                button: MouseButton::Left,
+            },
+        ]);
+        h.frame();
+        h.click(50.0, 20.0);
+        assert_eq!(top_hits.get(), 1, "track click jumped back to top");
+
+        // Horizontal thumb drag.
+        let right_hits = alloc::rc::Rc::new(core::cell::Cell::new(0u32));
+        let rh = right_hits.clone();
+        let wide = crate::row![
+            Space::new(400.0, 60.0),
+            TouchArea::new(Space::new(60.0, 60.0)).on_tapped(move || rh.set(rh.get() + 1)),
+        ]
+        .gap(0.0);
+        let mut hh = Harness::new(ScrollArea::new(wide).horizontal(), (200, 100));
+        hh.frame();
+        hh.send(&[
+            Event::MousePress {
+                pos: Point::new(20.0, 97.0),
+                button: MouseButton::Left,
+            },
+            Event::MouseMove {
+                pos: Point::new(190.0, 97.0),
+            },
+            Event::MouseRelease {
+                pos: Point::new(190.0, 97.0),
+                button: MouseButton::Left,
+            },
+        ]);
+        hh.frame();
+        hh.click(160.0, 30.0);
+        assert_eq!(
+            right_hits.get(),
+            1,
+            "rightmost child became clickable after dragging horizontal thumb"
+        );
     }
 }

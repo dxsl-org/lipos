@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Pointer and keys of a [`TableView`](super::TableView).
 
+use super::super::scrollbar::{self, ScrollAxis, ScrollbarAction};
 use super::{TableCell, TableView, EDGE, MIN_COL, SCROLL_SPEED};
 use crate::event::{Event, EventCx, KeyCode, MouseButton};
 use crate::layout::Point;
@@ -60,6 +61,37 @@ pub(super) fn event<T: Clone + 'static>(
 ) -> bool {
     let b = t.bounds;
     let in_header = |p: Point| b.contains(p) && p.y < b.y + t.row_h;
+    if matches!(event, Event::Blur) && t.scrollbar_drag.take().is_some() {
+        cx.repaint(b);
+    }
+    let (v_bar, h_bar) = (t.v_scrollbar(), t.h_scrollbar());
+    if t.resizing.get().is_none() {
+        match scrollbar::handle_event(&t.scrollbar_drag, v_bar, h_bar, event, cx) {
+            ScrollbarAction::ScrollTo {
+                axis,
+                offset,
+                drag_changed,
+            } => {
+                if t.hovered_cell.take().is_some() || drag_changed {
+                    cx.repaint(b);
+                }
+                let s = t.scroll.get();
+                let to = match axis {
+                    ScrollAxis::Vertical => Point::new(s.x, offset),
+                    ScrollAxis::Horizontal => Point::new(offset, s.y),
+                };
+                t.scroll_to(to, cx);
+                return true;
+            }
+            ScrollbarAction::Consumed { drag_changed } => {
+                if drag_changed {
+                    cx.repaint(b);
+                }
+                return true;
+            }
+            ScrollbarAction::None => {}
+        }
+    }
     match event {
         Event::MouseMove { pos } => {
             if let Some((col, from, w)) = t.resizing.get() {
@@ -73,7 +105,11 @@ pub(super) fn event<T: Clone + 'static>(
             if in_header(*pos) && edge_at(t, pos.x).is_some() {
                 cx.set_cursor(CursorIcon::ResizeHorizontal);
             }
-            let next_hover = row_at(t, pos.y).and_then(|r| column_at(t, pos.x).map(|c| (r, c)));
+            let next_hover = if scrollbar::hit_any(v_bar, h_bar, *pos) {
+                None
+            } else {
+                row_at(t, pos.y).and_then(|r| column_at(t, pos.x).map(|c| (r, c)))
+            };
             if next_hover != t.hovered_cell.get() {
                 t.hovered_cell.set(next_hover);
                 cx.repaint(b);

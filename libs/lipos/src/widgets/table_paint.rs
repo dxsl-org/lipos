@@ -172,20 +172,33 @@ pub(super) fn table<T: Clone + 'static>(t: &TableView<T>, cx: &mut RenderCtx<'_>
     cx.canvas.pop_clip();
 
     // Scroll bars, when the content overflows.
-    let thumb = theme.text_secondary().with_alpha(140);
-    let total_h = rows.len() as f32 * t.row_h;
-    if total_h > body.h && body.h > 0.0 {
-        let h = (body.h * body.h / total_h).max(16.0).min(body.h);
-        let y = body.y + (body.h - h) * s.y / (total_h - body.h);
-        cx.canvas
-            .fill_rect(Rect::new(b.x + b.w - BAR + 1.0, y, BAR - 2.0, h), thumb);
+    let dragging = t.scrollbar_drag.get();
+    if let Some(v) = t.v_scrollbar() {
+        let alpha =
+            if dragging.is_some_and(|d| d.axis == super::super::scrollbar::ScrollAxis::Vertical) {
+                200
+            } else {
+                140
+            };
+        let thumb = theme.text_secondary().with_alpha(alpha);
+        cx.canvas.fill_rect(
+            Rect::new(b.x + b.w - BAR + 1.0, v.thumb_start, BAR - 2.0, v.thumb_len),
+            thumb,
+        );
     }
-    let total_w = t.content_w();
-    if total_w > body.w && body.w > 0.0 {
-        let w = (body.w * body.w / total_w).max(16.0).min(body.w);
-        let x = body.x + (body.w - w) * s.x / (total_w - body.w);
-        cx.canvas
-            .fill_rect(Rect::new(x, b.y + b.h - BAR + 1.0, w, BAR - 2.0), thumb);
+    if let Some(h) = t.h_scrollbar() {
+        let alpha = if dragging
+            .is_some_and(|d| d.axis == super::super::scrollbar::ScrollAxis::Horizontal)
+        {
+            200
+        } else {
+            140
+        };
+        let thumb = theme.text_secondary().with_alpha(alpha);
+        cx.canvas.fill_rect(
+            Rect::new(h.thumb_start, b.y + b.h - BAR + 1.0, h.thumb_len, BAR - 2.0),
+            thumb,
+        );
     }
     cx.canvas.stroke_round_rect(
         b,

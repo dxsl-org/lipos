@@ -21,6 +21,7 @@ use crate::canvas::Radii;
 use alloc::{boxed::Box, rc::Rc, vec::Vec};
 use core::cell::Cell;
 
+use super::scrollbar::{self, ScrollbarAction, ScrollbarBar, ScrollbarDrag};
 use super::touch_scroll::{TouchScrollAction, TouchScroller};
 use crate::dirty::{Clock, DirtyRegion};
 use crate::event::{Event, EventCx, MouseButton};
@@ -91,6 +92,8 @@ pub struct ListView {
     touch: Rc<TouchScroller>,
     /// Touch finger that began inside bounds (prevents stray `TouchEnd` row taps).
     tap_finger: Cell<Option<u64>>,
+    /// Active mouse drag on the vertical scrollbar.
+    scrollbar_drag: Cell<Option<ScrollbarDrag>>,
     /// Width (natural: 200 px).
     width: Length,
     /// Height (natural: every row).
@@ -126,6 +129,7 @@ impl ListView {
             hovered_index: Cell::new(None),
             touch: Rc::new(TouchScroller::repaint_only()),
             tap_finger: Cell::new(None),
+            scrollbar_drag: Cell::new(None),
         }
     }
 
@@ -172,6 +176,22 @@ impl ListView {
                 (total_h - b.h).max(0.0)
             }
         }
+    }
+
+    fn v_scrollbar(&self) -> Option<ScrollbarBar> {
+        let b = self.bounds_cache.get();
+        let content_h: f32 = match &self.item_heights {
+            None => self.items.get().len() as f32 * self.item_height,
+            Some(heights_sig) => heights_sig.get().iter().sum(),
+        };
+        ScrollbarBar::vertical(
+            b.y,
+            b.h,
+            content_h,
+            20.0,
+            self.scroll_offset.get(),
+            ScrollbarBar::right_hit(b, b.y, b.h, 4.0),
+        )
     }
 
     /// Return the item index at screen position `pos`, or `None` if outside bounds.
@@ -340,23 +360,15 @@ impl Node for ListView {
 
         cx.canvas.pop_clip();
 
-        // Draw scrollbar when content overflows.  Use total content height from
-        // whichever mode is active.
-        let content_h = match &self.item_heights {
-            None => self.items.get().len() as f32 * self.item_height,
-            Some(heights_sig) => heights_sig.get().iter().sum(),
-        };
-        if content_h > b.h {
+        // Draw scrollbar when content overflows.
+        if let Some(v) = self.v_scrollbar() {
             let bar_w = 4.0_f32;
             let bar_x = b.x + b.w - bar_w;
-            let thumb_h = (b.h / content_h * b.h).max(20.0);
-            let scroll_range = content_h - b.h;
-            let thumb_y = if scroll_range > 0.0 {
-                b.y + (scroll / scroll_range) * (b.h - thumb_h)
+            let thumb_color = if self.scrollbar_drag.get().is_some() {
+                cx.theme.text_secondary().with_alpha(190)
             } else {
-                b.y
+                cx.theme.border()
             };
-            let thumb_y = thumb_y.min(b.y + b.h - thumb_h);
 
             cx.canvas.fill_rect(
                 Rect {
@@ -370,11 +382,11 @@ impl Node for ListView {
             cx.canvas.fill_rect(
                 Rect {
                     x: bar_x,
-                    y: thumb_y,
+                    y: v.thumb_start,
                     w: bar_w,
-                    h: thumb_h,
+                    h: v.thumb_len,
                 },
-                cx.theme.border(),
+                thumb_color,
             );
         }
     }
@@ -392,6 +404,34 @@ impl Node for ListView {
         }
 
         let b = self.bounds_cache.get();
+        let v_bar = self.v_scrollbar();
+        if matches!(event, Event::Blur) && self.scrollbar_drag.take().is_some() {
+            cx.repaint(b);
+        }
+        match scrollbar::handle_event(&self.scrollbar_drag, v_bar, None, event, cx) {
+            ScrollbarAction::ScrollTo {
+                offset,
+                drag_changed,
+                ..
+            } => {
+                self.touch.stop_fling();
+                self.hovered_index.set(None);
+                self.scroll_offset.set(offset.clamp(0.0, self.max_scroll()));
+                if drag_changed || before != (self.scroll_offset.get(), self.hovered_index.get()) {
+                    cx.repaint(b);
+                }
+                return true;
+            }
+            ScrollbarAction::Consumed { drag_changed } => {
+                self.touch.stop_fling();
+                if drag_changed {
+                    cx.repaint(b);
+                }
+                return true;
+            }
+            ScrollbarAction::None => {}
+        }
+
         let consumed = match event {
             Event::Scroll {
                 pos, delta_y, unit, ..
@@ -403,9 +443,13 @@ impl Node for ListView {
                 true
             }
             Event::MouseMove { pos } => {
-                // Update hover index; returns None automatically when pointer is outside bounds.
-                // Do NOT consume — parent may also need this event.
-                self.hovered_index.set(self.item_at(*pos));
+                // Update hover index; returns None automatically when pointer is outside bounds
+                // or resting over the scrollbar. Do NOT consume — parent may also need this event.
+                if scrollbar::hit_any(v_bar, None, *pos) {
+                    self.hovered_index.set(None);
+                } else {
+                    self.hovered_index.set(self.item_at(*pos));
+                }
                 false
             }
             Event::MousePress {
@@ -654,6 +698,7 @@ pub struct VirtualListView {
     scroll_y: f32,
     touch: Rc<TouchScroller>,
     tap_finger: Cell<Option<u64>>,
+    scrollbar_drag: Cell<Option<ScrollbarDrag>>,
     slot_count: usize,
     slots: Vec<VirtualSlot>,
     selected: Signal<Option<usize>>,
@@ -698,6 +743,7 @@ impl VirtualListView {
             scroll_y: 0.0,
             touch: Rc::new(TouchScroller::in_place()),
             tap_finger: Cell::new(None),
+            scrollbar_drag: Cell::new(None),
             slot_count: 0,
             slots: Vec::new(),
             selected: Signal::new(None),
@@ -768,6 +814,18 @@ impl VirtualListView {
     fn max_scroll(&self) -> f32 {
         let b = self.bounds_cache.get();
         (self.total_content_height() - b.h).max(0.0)
+    }
+
+    fn v_scrollbar(&self) -> Option<ScrollbarBar> {
+        let b = self.bounds_cache.get();
+        ScrollbarBar::vertical(
+            b.y,
+            b.h,
+            self.total_content_height(),
+            20.0,
+            self.scroll_y,
+            ScrollbarBar::right_hit(b, b.y, b.h, 6.0),
+        )
     }
 
     fn clamp_scroll(&mut self) {
@@ -920,18 +978,14 @@ impl crate::node::Node for VirtualListView {
         cx.canvas.pop_clip();
 
         // Scrollbar — drawn outside clip so it appears on top of content.
-        let total_h = self.total_content_height();
-        if total_h > b.h {
+        if let Some(v) = self.v_scrollbar() {
             let bar_w = 6.0_f32;
             let bar_x = b.x + b.w - bar_w;
-            let thumb_h = (b.h / total_h * b.h).max(20.0);
-            let scroll_range = total_h - b.h;
-            let thumb_y = if scroll_range > 0.0 {
-                b.y + (self.scroll_y / scroll_range) * (b.h - thumb_h)
+            let thumb_color = if self.scrollbar_drag.get().is_some() {
+                cx.theme.text_secondary().with_alpha(190)
             } else {
-                b.y
+                cx.theme.border()
             };
-            let thumb_y = thumb_y.min(b.y + b.h - thumb_h);
 
             // Track
             cx.canvas.fill_rect(
@@ -947,11 +1001,11 @@ impl crate::node::Node for VirtualListView {
             cx.canvas.fill_rect(
                 Rect {
                     x: bar_x,
-                    y: thumb_y,
+                    y: v.thumb_start,
                     w: bar_w,
-                    h: thumb_h,
+                    h: v.thumb_len,
                 },
-                cx.theme.border(),
+                thumb_color,
             );
         }
     }
@@ -964,7 +1018,34 @@ impl crate::node::Node for VirtualListView {
         }
 
         let b = self.bounds_cache.get();
+        let v_bar = self.v_scrollbar();
+        if matches!(event, crate::event::Event::Blur) && self.scrollbar_drag.take().is_some() {
+            cx.repaint(b);
+        }
         let consumed = 'handled: {
+            match scrollbar::handle_event(&self.scrollbar_drag, v_bar, None, event, cx) {
+                ScrollbarAction::ScrollTo {
+                    offset,
+                    drag_changed,
+                    ..
+                } => {
+                    self.touch.stop_fling();
+                    self.scroll_y = offset;
+                    self.clamp_scroll();
+                    if drag_changed {
+                        cx.repaint(b);
+                    }
+                    break 'handled true;
+                }
+                ScrollbarAction::Consumed { drag_changed } => {
+                    self.touch.stop_fling();
+                    if drag_changed {
+                        cx.repaint(b);
+                    }
+                    break 'handled true;
+                }
+                ScrollbarAction::None => {}
+            }
             match event {
                 crate::event::Event::Scroll {
                     pos, delta_y, unit, ..

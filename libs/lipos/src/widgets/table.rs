@@ -7,6 +7,7 @@ extern crate alloc;
 use alloc::{boxed::Box, rc::Rc, string::String, vec::Vec};
 use core::cell::Cell;
 
+use super::scrollbar::{ScrollbarBar, ScrollbarDrag};
 use crate::canvas::Color;
 use crate::dirty::DirtyRegion;
 use crate::event::{Event, EventCx};
@@ -132,6 +133,8 @@ pub struct TableView<T: Clone + 'static> {
     scroll: Cell<Point>,
     /// A column being resized: (column, press x, width then).
     resizing: Cell<Option<(usize, f32, f32)>>,
+    /// Active mouse drag on the vertical or horizontal scrollbar.
+    scrollbar_drag: Cell<Option<ScrollbarDrag>>,
     /// Bumped by every change of the rows; kept so it keeps following them.
     revision: Option<Signal<u64>>,
     focus: Option<crate::FocusHandle>,
@@ -156,6 +159,7 @@ impl<T: Clone + 'static> TableView<T> {
             row_h: 24.0,
             scroll: Cell::new(Point::ZERO),
             resizing: Cell::new(None),
+            scrollbar_drag: Cell::new(None),
             revision: None,
             focus: None,
         }
@@ -248,6 +252,32 @@ impl<T: Clone + 'static> TableView<T> {
             self.scroll.set(to);
             cx.repaint(self.bounds);
         }
+    }
+
+    fn v_scrollbar(&self) -> Option<ScrollbarBar> {
+        let body = self.body();
+        let total_h = self.row_count() as f32 * self.row_h;
+        ScrollbarBar::vertical(
+            body.y,
+            body.h,
+            total_h,
+            16.0,
+            self.scroll.get().y,
+            ScrollbarBar::right_hit(self.bounds, body.y, body.h, BAR),
+        )
+    }
+
+    fn h_scrollbar(&self) -> Option<ScrollbarBar> {
+        let body = self.body();
+        let total_w = self.content_w();
+        ScrollbarBar::horizontal(
+            body.x,
+            body.w,
+            total_w,
+            16.0,
+            self.scroll.get().x,
+            ScrollbarBar::bottom_hit(self.bounds, body.x, body.w, BAR),
+        )
     }
 
     /// Each column's left edge on screen, after horizontal scrolling.

@@ -9,6 +9,7 @@ use core::cell::Cell;
 use core::ops::Range;
 
 use super::markdown::CodeStyle;
+use super::scrollbar::{self, ScrollAxis, ScrollbarAction, ScrollbarBar, ScrollbarDrag};
 use super::text::SelectableText;
 use super::touch_scroll::{TouchScrollAction, TouchScroller};
 use crate::canvas::{Color, Paint, Radii};
@@ -42,6 +43,7 @@ pub struct CodeView {
     height: Length,
     scroll_y: Cell<f32>,
     scroll_x: Cell<f32>,
+    scrollbar_drag: Cell<Option<ScrollbarDrag>>,
     touch: Rc<TouchScroller>,
     cached_src: String,
     cached_lang: String,
@@ -101,6 +103,7 @@ impl CodeView {
             height: Length::Fixed(240.0),
             scroll_y: Cell::new(0.0),
             scroll_x: Cell::new(0.0),
+            scrollbar_drag: Cell::new(None),
             touch: Rc::new(TouchScroller::repaint_only()),
             cached_src: normalized,
             cached_lang: String::new(),
@@ -244,6 +247,49 @@ impl CodeView {
     fn max_scroll_y(&self) -> f32 {
         let total = self.line_starts.len() as f32 * self.row_h.get();
         (total - self.bounds.get().h).max(0.0)
+    }
+
+    fn v_scrollbar(&self) -> Option<ScrollbarBar> {
+        let b = self.bounds.get();
+        let total = self.line_starts.len() as f32 * self.row_h.get().max(1.0);
+        let hit_h = if self.max_scroll_x() > 0.0 {
+            (b.h - BAR_W).max(0.0)
+        } else {
+            b.h
+        };
+        ScrollbarBar::vertical(
+            b.y,
+            b.h,
+            total,
+            20.0,
+            self.scroll_y.get(),
+            ScrollbarBar::right_hit(b, b.y, hit_h, BAR_W),
+        )
+    }
+
+    fn h_scrollbar(&self) -> Option<ScrollbarBar> {
+        let max_x = self.max_scroll_x();
+        if max_x <= 0.0 {
+            return None;
+        }
+        let b = self.bounds.get();
+        let gutter = self.gutter_width();
+        let code_w = (b.w - gutter).max(0.0);
+        let track_w = (code_w - BAR_W).max(0.0);
+        if track_w <= 0.0 {
+            return None;
+        }
+        let total_w = self.max_cols as f32 * self.char_w.get() + TEXT_PAD_X * 2.0;
+        let thumb_w = (track_w * track_w / total_w).clamp(24.0, track_w);
+        ScrollbarBar::from_parts(
+            ScrollAxis::Horizontal,
+            b.x + gutter,
+            track_w,
+            thumb_w,
+            max_x,
+            self.scroll_x.get(),
+            ScrollbarBar::bottom_hit(b, b.x + gutter, track_w, BAR_W),
+        )
     }
 
     fn max_scroll_x(&self) -> f32 {
@@ -449,29 +495,38 @@ impl Node for CodeView {
         }
 
         // Vertical scrollbar.
-        let max_y = self.max_scroll_y();
-        if max_y > 0.0 && b.h > 0.0 {
-            let total = self.line_starts.len() as f32 * row_h;
-            let thumb_h = (b.h * b.h / total).clamp(20.0, b.h);
-            let ty = b.y + (scroll_y / max_y) * (b.h - thumb_h);
+        if let Some(v) = self.v_scrollbar() {
+            let alpha = if self
+                .scrollbar_drag
+                .get()
+                .is_some_and(|d| d.axis == ScrollAxis::Vertical)
+            {
+                190
+            } else {
+                110
+            };
             cx.canvas.fill_round_rect(
-                Rect::new(b.x + b.w - BAR_W, ty, BAR_W - 1.0, thumb_h),
+                Rect::new(b.x + b.w - BAR_W, v.thumb_start, BAR_W - 1.0, v.thumb_len),
                 Radii::all(BAR_W * 0.5),
-                &Paint::from(theme.text_secondary().with_alpha(110)),
+                &Paint::from(theme.text_secondary().with_alpha(alpha)),
             );
         }
 
         // Horizontal scrollbar.
-        let max_x = self.max_scroll_x();
-        if max_x > 0.0 && code_clip.w > 0.0 {
-            let total_w = self.max_cols as f32 * self.char_w.get() + TEXT_PAD_X * 2.0;
-            let track_w = (code_clip.w - BAR_W).max(0.0);
-            let thumb_w = (track_w * track_w / total_w).clamp(24.0, track_w);
-            let tx = code_clip.x + (scroll_x / max_x) * (track_w - thumb_w);
+        if let Some(h) = self.h_scrollbar() {
+            let alpha = if self
+                .scrollbar_drag
+                .get()
+                .is_some_and(|d| d.axis == ScrollAxis::Horizontal)
+            {
+                190
+            } else {
+                110
+            };
             cx.canvas.fill_round_rect(
-                Rect::new(tx, b.y + b.h - BAR_W, thumb_w, BAR_W - 1.0),
+                Rect::new(h.thumb_start, b.y + b.h - BAR_W, h.thumb_len, BAR_W - 1.0),
                 Radii::all(BAR_W * 0.5),
-                &Paint::from(theme.text_secondary().with_alpha(110)),
+                &Paint::from(theme.text_secondary().with_alpha(alpha)),
             );
         }
 
@@ -483,6 +538,50 @@ impl Node for CodeView {
     fn event(&mut self, event: &Event, cx: &EventCx<'_>) -> bool {
         self.apply_touch_step();
         let b = self.bounds.get();
+        if matches!(event, Event::Blur) && self.scrollbar_drag.take().is_some() {
+            cx.repaint(b);
+        }
+        match scrollbar::handle_event(
+            &self.scrollbar_drag,
+            self.v_scrollbar(),
+            self.h_scrollbar(),
+            event,
+            cx,
+        ) {
+            ScrollbarAction::ScrollTo {
+                axis,
+                offset,
+                drag_changed,
+            } => {
+                self.touch.stop_fling();
+                let changed = match axis {
+                    ScrollAxis::Vertical => {
+                        let next = offset.clamp(0.0, self.max_scroll_y());
+                        let diff = (next - self.scroll_y.get()).abs() > 0.01;
+                        self.scroll_y.set(next);
+                        diff
+                    }
+                    ScrollAxis::Horizontal => {
+                        let next = offset.clamp(0.0, self.max_scroll_x());
+                        let diff = (next - self.scroll_x.get()).abs() > 0.01;
+                        self.scroll_x.set(next);
+                        diff
+                    }
+                };
+                if changed || drag_changed {
+                    cx.repaint(b);
+                }
+                return true;
+            }
+            ScrollbarAction::Consumed { drag_changed } => {
+                self.touch.stop_fling();
+                if drag_changed {
+                    cx.repaint(b);
+                }
+                return true;
+            }
+            ScrollbarAction::None => {}
+        }
         match event {
             Event::Scroll {
                 pos,
