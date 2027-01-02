@@ -7,6 +7,8 @@ version may break the API).
 
 ## [Unreleased]
 
+## [0.5.5] - 2027-01-02
+
 ### Added
 
 - Mouse click-and-drag scrolling across all scrollable widgets (`lipos`): added
@@ -776,6 +778,7 @@ as ViUI; 0.3.0 is its first version as a standalone toolkit.
 - `examples/`: 21 feature examples, the 7GUIs tasks and four demo apps, each
   frame-checked and tested in CI.
 
+[0.5.5]: https://github.com/dxsl-org/lipos/releases/tag/v0.5.5
 [0.5.4]: https://github.com/dxsl-org/lipos/releases/tag/v0.5.4
 [0.5.3]: https://github.com/dxsl-org/lipos/releases/tag/v0.5.3
 [0.5.2]: https://github.com/dxsl-org/lipos/releases/tag/v0.5.2

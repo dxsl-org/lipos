@@ -1,6 +1,6 @@
 {
   "name": "tree-sitter-lipos",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "description": "Lipos .lipos UI language grammar for tree-sitter",
   "license": "MIT OR Apache-2.0",
   "repository": {

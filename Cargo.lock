@@ -615,7 +615,7 @@ dependencies = [
 
 [[package]]
 name = "cargo-lipos"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "lipos",
  "lipos-android",
@@ -2022,7 +2022,7 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "lipos"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "ab_glyph_rasterizer",
  "gif",
@@ -2042,7 +2042,7 @@ dependencies = [
 
 [[package]]
 name = "lipos-android"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "android-activity",
  "jni 0.21.1",
@@ -2053,21 +2053,21 @@ dependencies = [
 
 [[package]]
 name = "lipos-build"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "lipos-compiler",
 ]
 
 [[package]]
 name = "lipos-compiler"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "syn 2.0.119",
 ]
 
 [[package]]
 name = "lipos-designs"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "lipos",
 ]
@@ -2091,11 +2091,11 @@ dependencies = [
 
 [[package]]
 name = "lipos-fonts"
-version = "0.5.4"
+version = "0.5.5"
 
 [[package]]
 name = "lipos-ios"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "accesskit",
  "accesskit_ios",
@@ -2106,7 +2106,7 @@ dependencies = [
 
 [[package]]
 name = "lipos-lsp"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "lipos-compiler",
  "lsp-server",
@@ -2119,7 +2119,7 @@ dependencies = [
 
 [[package]]
 name = "lipos-macros"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "lipos",
  "lipos-compiler",
@@ -2129,7 +2129,7 @@ dependencies = [
 
 [[package]]
 name = "lipos-mobile"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
@@ -2160,7 +2160,7 @@ dependencies = [
 
 [[package]]
 name = "lipos-preview"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "lipos",
  "lipos-compiler",
@@ -2168,11 +2168,11 @@ dependencies = [
 
 [[package]]
 name = "lipos-raster"
-version = "0.5.4"
+version = "0.5.5"
 
 [[package]]
 name = "lipos-text"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "ab_glyph",
  "ab_glyph_rasterizer",
@@ -2190,7 +2190,7 @@ dependencies = [
 
 [[package]]
 name = "lipos-webview"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "gtk",
  "http",
@@ -2202,7 +2202,7 @@ dependencies = [
 
 [[package]]
 name = "lipos-winit"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -4240,7 +4240,7 @@ checksum = "009994f150cc0cd50ff54917d5bc8bffe8cad10ca10d81c34da2ec421ae61782"
 
 [[package]]
 name = "tree-sitter-lipos"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "cc",
  "lipos-compiler",
