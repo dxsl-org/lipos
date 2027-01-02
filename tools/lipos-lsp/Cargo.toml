@@ -1,6 +1,6 @@
 [package]
 name = "lipos-lsp"
-version = "0.5.3"
+version = "0.5.4"
 edition = "2021"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -20,8 +20,8 @@ name = "lipos_lsp"
 path = "src/lib.rs"
 
 [dependencies]
-lipos-compiler = { path = "../lipos-compiler", version = "0.5.3" }
-tree-sitter-lipos = { path = "../tree-sitter-lipos", version = "0.5.3" }
+lipos-compiler = { path = "../lipos-compiler", version = "0.5.4" }
+tree-sitter-lipos = { path = "../tree-sitter-lipos", version = "0.5.4" }
 tree-sitter = "0.25"
 lsp-server = "0.7"
 lsp-types = "0.95"
